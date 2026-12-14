@@ -6,13 +6,14 @@ import { Tooltip } from './Tooltip'
 type TopBarProps = {
   state: GameState
   muted: boolean
-  activeDrawer: 'templates' | 'forces' | 'setup' | null
+  activeDrawer: 'templates' | 'forces' | 'log' | 'setup' | null
   onToggleMute: () => void
   onTogglePause: () => void
   onSetSpeed: (speed: 1 | 2 | 3 | 5) => void
   onCycleStance: (next: RealmStance) => void
   onOpenTemplates: () => void
   onOpenForces: () => void
+  onOpenLog: () => void
   onOpenSetup: () => void
 }
 
@@ -28,6 +29,7 @@ export const TopBar = ({
   onCycleStance,
   onOpenTemplates,
   onOpenForces,
+  onOpenLog,
   onOpenSetup,
 }: TopBarProps) => {
   const player = state.factions[state.playerFactionId]
@@ -96,6 +98,16 @@ export const TopBar = ({
               onClick={onOpenForces}
             >
               <GameIcon id="manpower" size={22} /> Forces ({playerSquadCount})
+            </button>
+          </Tooltip>
+
+          <Tooltip title="Chronicle Log" body="View recent battles, camp bounties, conquests, and retreats.">
+            <button
+              className={`btn ${activeDrawer === 'log' ? 'btn-active' : ''}`}
+              style={{ padding: '3px 9px' }}
+              onClick={onOpenLog}
+            >
+              Log
             </button>
           </Tooltip>
 

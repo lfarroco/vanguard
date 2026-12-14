@@ -520,48 +520,6 @@ export const LeftSidebar = ({
         )}
       </div>
 
-      <div
-        className="wc3-well"
-        style={{
-          height: 120,
-          padding: '5px 7px',
-          overflowY: 'auto',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 3,
-          flexShrink: 0,
-        }}
-      >
-        {state.events.slice(0, 10).map((ev) => (
-          <div
-            key={ev.id}
-            style={{
-              fontSize: 10,
-              color:
-                ev.kind === 'conquest'
-                  ? '#4ade80'
-                  : ev.kind === 'combat'
-                    ? '#fca5a5'
-                    : ev.kind === 'shatter'
-                      ? '#f87171'
-                      : '#d6cbb8',
-              cursor: ev.provinceId ? 'pointer' : 'default',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-            onClick={() => {
-              if (ev.provinceId && state.provinces[ev.provinceId]) {
-                onFocusPosition(state.provinces[ev.provinceId].center)
-              }
-            }}
-          >
-            <span style={{ color: '#8a6d3b', marginRight: 4 }}>[T{ev.tick}]</span>
-            {ev.text}
-          </div>
-        ))}
-      </div>
-
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5, flexShrink: 0 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 4 }}>
           <button

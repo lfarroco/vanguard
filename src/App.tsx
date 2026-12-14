@@ -29,6 +29,7 @@ import {
 import { BattlePanel } from './ui/BattlePanel'
 import { ForcesDrawer } from './ui/ForcesDrawer'
 import { LeftSidebar } from './ui/LeftSidebar'
+import { LogDrawer } from './ui/LogDrawer'
 import { MapOverlays, type LootPopupItem } from './ui/MapOverlays'
 import { SetupModal } from './ui/SetupModal'
 import { TemplateModal } from './ui/TemplateModal'
@@ -50,7 +51,7 @@ export const App = () => {
   const [overlayRegistry, setOverlayRegistry] = useState<OverlayRegistry | null>(null)
   const [selectionBox, setSelectionBox] = useState<SelectionBoxRect | null>(null)
   const [lootPopups, setLootPopups] = useState<LootPopupItem[]>([])
-  const [activeDrawer, setActiveDrawer] = useState<'templates' | 'forces' | 'setup' | null>(null)
+  const [activeDrawer, setActiveDrawer] = useState<'templates' | 'forces' | 'log' | 'setup' | null>(null)
   const [mapMode, setMapMode] = useState<MapMode>('political')
   const [muted, setMuted] = useState<boolean>(() => isSfxMuted())
 
@@ -326,6 +327,7 @@ export const App = () => {
         onOpenForces={() =>
           setActiveDrawer((prev) => (prev === 'forces' ? null : 'forces'))
         }
+        onOpenLog={() => setActiveDrawer((prev) => (prev === 'log' ? null : 'log'))}
         onOpenSetup={() => setActiveDrawer((prev) => (prev === 'setup' ? null : 'setup'))}
       />
 
@@ -370,6 +372,14 @@ export const App = () => {
             setSelectedProvinceId(null)
             setSelectedSquadIds(ids)
           }}
+          onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
+          onClose={() => setActiveDrawer(null)}
+        />
+      )}
+
+      {activeDrawer === 'log' && (
+        <LogDrawer
+          state={gameState}
           onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
           onClose={() => setActiveDrawer(null)}
         />
