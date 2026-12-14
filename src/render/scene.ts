@@ -1,26 +1,22 @@
 import * as THREE from 'three'
 import { getSquadWorldPosition } from '../game/simulation'
-import type { Battle, GameState, MapMode, Province, Squad, UnitTypeId, Vec2 } from '../game/types'
+import type { GameState, MapMode, Province, Squad, UnitTypeId, Vec2 } from '../game/types'
 import { TERRAIN_MODIFIERS, UNIT_TYPE_LIST } from '../game/units'
-
-export type ScreenMarker = {
-  id: string
-  x: number
-  y: number
-  visible: boolean
-}
-
-export type ProjectedOverlayData = {
-  provinces: Record<string, ScreenMarker>
-  squads: Record<string, ScreenMarker>
-  battles: Record<string, ScreenMarker>
-}
 
 export type SelectionBoxRect = {
   x1: number
   y1: number
   x2: number
   y2: number
+}
+
+export type OverlayAnchorTarget =
+  | { kind: 'province'; id: string; el: HTMLElement }
+  | { kind: 'squadGroup'; squadIds: string[]; el: HTMLElement }
+  | { kind: 'battle'; id: string; el: HTMLElement }
+
+export type OverlayRegistry = {
+  setTarget: (key: string, target: OverlayAnchorTarget | null) => void
 }
 
 export type SceneCallbacks = {
@@ -31,7 +27,6 @@ export type SceneCallbacks = {
   onOrderMove: (targetProvinceId: string) => void
   onHoverProvince: (provinceId: string | null) => void
   onSelectionBoxChange: (rect: SelectionBoxRect | null) => void
-  onProjectedUpdate: (data: ProjectedOverlayData) => void
 }
 
 export type SceneController = {
@@ -42,6 +37,7 @@ export type SceneController = {
     selectedBattleId: string | null,
     mapMode: MapMode,
   ) => void
+  overlayRegistry: OverlayRegistry
   focusPosition: (pos: Vec2) => void
   dispose: () => void
 }
@@ -1463,17 +1459,78 @@ export const createSceneController = (
   }
 
   const projVec = new THREE.Vector3()
+  const overlayTargets = new Map<string, OverlayAnchorTarget>()
+
+  const updateOverlayDomPositions = () => {
+    const w = container.clientWidth
+    const h = container.clientHeight
+    for (const target of overlayTargets.values()) {
+      if (target.kind === 'province') {
+        const prov = currentState.provinces[target.id]
+        if (!prov) {
+          target.el.style.display = 'none'
+          continue
+        }
+        projVec.set(prov.center.x, prov.elevation + 0.18, prov.center.z)
+        const p = projectPoint(projVec, w, h)
+        if (!p.visible) {
+          target.el.style.display = 'none'
+        } else {
+          target.el.style.display = ''
+          target.el.style.transform = `translate3d(${p.x}px, ${p.y + 18}px, 0)`
+        }
+      } else if (target.kind === 'squadGroup') {
+        let sumX = 0
+        let sumY = 0
+        let sumZ = 0
+        let count = 0
+        for (const sqId of target.squadIds) {
+          const vis = squadVisuals[sqId]
+          if (!vis) continue
+          sumX += vis.group.position.x
+          sumY += vis.group.position.y + 1.48
+          sumZ += vis.group.position.z
+          count += 1
+        }
+        if (count === 0) {
+          target.el.style.display = 'none'
+          continue
+        }
+        projVec.set(sumX / count, sumY / count, sumZ / count)
+        const p = projectPoint(projVec, w, h)
+        if (!p.visible) {
+          target.el.style.display = 'none'
+        } else {
+          target.el.style.display = ''
+          target.el.style.transform = `translate3d(${p.x}px, ${p.y - 6}px, 0)`
+        }
+      } else if (target.kind === 'battle') {
+        const vis = battleVisuals[target.id]
+        if (!vis) {
+          target.el.style.display = 'none'
+          continue
+        }
+        projVec.set(vis.group.position.x, vis.group.position.y + 1.0, vis.group.position.z)
+        const p = projectPoint(projVec, w, h)
+        if (!p.visible) {
+          target.el.style.display = 'none'
+        } else {
+          target.el.style.display = ''
+          target.el.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`
+        }
+      }
+    }
+  }
+
   let rafId = 0
   let lastTime = performance.now()
   let elapsed = 0
-  let frameCount = 0
 
   const animate = (now: number) => {
     rafId = requestAnimationFrame(animate)
     const dt = Math.min(0.05, (now - lastTime) / 1000)
     lastTime = now
     elapsed += dt
-    frameCount += 1
 
     const panStep = cameraDistance * 0.72 * dt
     const forwardX = -Math.sin(cameraAzimuth)
@@ -1558,44 +1615,22 @@ export const createSceneController = (
     }
 
     renderer.render(scene, camera)
-
-    if (frameCount % 2 === 0) {
-      const w = container.clientWidth
-      const h = container.clientHeight
-      const projectedProvs: Record<string, ScreenMarker> = {}
-      const projectedSquads: Record<string, ScreenMarker> = {}
-      const projectedBattles: Record<string, ScreenMarker> = {}
-
-      for (const prov of Object.values(currentState.provinces)) {
-        projVec.set(prov.center.x, prov.elevation + 0.18, prov.center.z)
-        const p = projectPoint(projVec, w, h)
-        projectedProvs[prov.id] = { id: prov.id, ...p }
-      }
-
-      for (const [id, vis] of Object.entries(squadVisuals)) {
-        projVec.set(vis.group.position.x, vis.group.position.y + 1.48, vis.group.position.z)
-        const p = projectPoint(projVec, w, h)
-        projectedSquads[id] = { id, ...p }
-      }
-
-      for (const bat of Object.values(currentState.battles) as Battle[]) {
-        const vis = battleVisuals[bat.id]
-        if (!vis) continue
-        projVec.set(vis.group.position.x, vis.group.position.y + 1.0, vis.group.position.z)
-        const p = projectPoint(projVec, w, h)
-        projectedBattles[bat.id] = { id: bat.id, ...p }
-      }
-
-      callbacks.onProjectedUpdate({
-        provinces: projectedProvs,
-        squads: projectedSquads,
-        battles: projectedBattles,
-      })
-    }
+    updateOverlayDomPositions()
   }
 
   syncVisualEntities()
   rafId = requestAnimationFrame(animate)
+
+  const overlayRegistry: OverlayRegistry = {
+    setTarget: (key, target) => {
+      if (target) {
+        overlayTargets.set(key, target)
+        updateOverlayDomPositions()
+      } else {
+        overlayTargets.delete(key)
+      }
+    },
+  }
 
   return {
     syncState: (state, selectedProvinceId, selectedSquadIds, selectedBattleId, mapMode) => {
@@ -1605,7 +1640,9 @@ export const createSceneController = (
       currentSelectedBattle = selectedBattleId
       currentMapMode = mapMode
       syncVisualEntities()
+      updateOverlayDomPositions()
     },
+    overlayRegistry,
     focusPosition: (pos) => {
       cameraTarget.x = THREE.MathUtils.clamp(pos.x, -20, 20)
       cameraTarget.z = THREE.MathUtils.clamp(pos.z, -14, 14)

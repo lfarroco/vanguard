@@ -22,7 +22,7 @@ import type {
 } from './game/types'
 import {
   createSceneController,
-  type ProjectedOverlayData,
+  type OverlayRegistry,
   type SceneController,
   type SelectionBoxRect,
 } from './render/scene'
@@ -44,19 +44,13 @@ const SPEED_MS: Record<1 | 2 | 3 | 5, number> = {
   5: 100,
 }
 
-const EMPTY_PROJECTED: ProjectedOverlayData = {
-  provinces: {},
-  squads: {},
-  battles: {},
-}
-
 export const App = () => {
   const [gameState, setGameState] = useState<GameState>(() => createInitialGameState(1042, 'standard'))
   const [selectedProvinceId, setSelectedProvinceId] = useState<string | null>(null)
   const [selectedSquadIds, setSelectedSquadIds] = useState<string[]>([])
   const [selectedBattleId, setSelectedBattleId] = useState<string | null>(null)
   const [hoveredProvinceId, setHoveredProvinceId] = useState<string | null>(null)
-  const [projected, setProjected] = useState<ProjectedOverlayData>(EMPTY_PROJECTED)
+  const [overlayRegistry, setOverlayRegistry] = useState<OverlayRegistry | null>(null)
   const [selectionBox, setSelectionBox] = useState<SelectionBoxRect | null>(null)
   const [showTemplates, setShowTemplates] = useState(false)
   const [recruitProvinceId, setRecruitProvinceId] = useState<string | null>(null)
@@ -136,7 +130,7 @@ export const App = () => {
       const host = canvasHostRef.current
       if (!host) return
       controllerRef.current?.dispose()
-      controllerRef.current = createSceneController(host, initial, {
+      const controller = createSceneController(host, initial, {
         onSelectProvince: handleSelectProvince,
         onSelectSquad: handleSelectSquad,
         onSelectSquadsInBox: handleSelectSquadGroup,
@@ -144,8 +138,9 @@ export const App = () => {
         onOrderMove: handleOrderMove,
         onHoverProvince: setHoveredProvinceId,
         onSelectionBoxChange: setSelectionBox,
-        onProjectedUpdate: setProjected,
       })
+      controllerRef.current = controller
+      setOverlayRegistry(controller.overlayRegistry)
     },
     [
       handleSelectProvince,
@@ -308,7 +303,7 @@ export const App = () => {
 
       <MapOverlays
         state={gameState}
-        projected={projected}
+        overlayRegistry={overlayRegistry}
         selectedSquadIds={selectedSquadIds}
         onSelectSquadGroup={handleSelectSquadGroup}
         onSelectBattle={handleSelectBattle}
