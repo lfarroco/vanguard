@@ -209,7 +209,7 @@ describe('halfway combat simulation', () => {
 
   it('connects cities with sparse roads, blocks ground entry to impassable peaks, and applies off-road penalty', () => {
     const state = createInitialGameState(1042)
-    expect(Object.keys(state.provinces)).toHaveLength(50)
+    expect(Object.keys(state.provinces)).toHaveLength(49)
     expect(state.roadEdges.length).toBeGreaterThan(0)
     expect(state.roadEdges.length).toBeLessThan(45)
 
@@ -500,5 +500,42 @@ describe('halfway combat simulation', () => {
       expect(visible.has(nId)).toBe(true)
     }
     expect(visible.has(obsidianGate.id)).toBe(false)
+  })
+
+  it('generates a mirror-symmetric map and symmetric roads into Crownreach', () => {
+    const state = createInitialGameState(1042)
+    const provinces = Object.values(state.provinces)
+    const findMirror = (p: (typeof provinces)[number]) =>
+      provinces.reduce((best, q) => {
+        const dBest = (best.center.x + p.center.x) ** 2 + (best.center.z - p.center.z) ** 2
+        const dQ = (q.center.x + p.center.x) ** 2 + (q.center.z - p.center.z) ** 2
+        return dQ < dBest ? q : best
+      }, provinces[0])
+
+    for (const p of provinces) {
+      const m = findMirror(p)
+      expect(Math.abs(p.center.x + m.center.x)).toBeLessThan(0.05)
+      expect(Math.abs(p.center.z - m.center.z)).toBeLessThan(0.05)
+      expect(p.terrain).toBe(m.terrain)
+      expect(p.isCapital).toBe(m.isCapital)
+      expect(p.isControlPoint).toBe(m.isControlPoint)
+      expect(p.campReward?.tier ?? null).toBe(m.campReward?.tier ?? null)
+      expect(p.neighbors.length).toBe(m.neighbors.length)
+    }
+
+    const edgeSet = new Set(state.roadEdges.map(([a, b]) => (a < b ? `${a}:${b}` : `${b}:${a}`)))
+    for (const [a, b] of state.roadEdges) {
+      const ma = findMirror(state.provinces[a]).id
+      const mb = findMirror(state.provinces[b]).id
+      const mKey = ma < mb ? `${ma}:${mb}` : `${mb}:${ma}`
+      expect(edgeSet.has(mKey)).toBe(true)
+    }
+
+    const crownreach = provinces.find((p) => p.name === 'Crownreach')!
+    const crownRoadNeighbors = state.roadEdges
+      .filter(([a, b]) => a === crownreach.id || b === crownreach.id)
+      .map(([a, b]) => state.provinces[a === crownreach.id ? b : a])
+    expect(crownRoadNeighbors.some((n) => n.center.x < -0.5)).toBe(true)
+    expect(crownRoadNeighbors.some((n) => n.center.x > 0.5)).toBe(true)
   })
 })

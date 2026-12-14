@@ -70,10 +70,20 @@ const clipPolygonByHalfPlane = (
 }
 
 const createIslandBounds = (radiusX: number, radiusZ: number, sides: number, rng: () => number): Vec2[] => {
+  const half = sides / 2
+  const wobbles = new Array<number>(sides).fill(1)
+  for (let i = 0; i < sides; i++) {
+    const mirrorIdx = (half - i + sides) % sides
+    if (i <= mirrorIdx) {
+      const w = 0.92 + rng() * 0.14
+      wobbles[i] = w
+      wobbles[mirrorIdx] = w
+    }
+  }
   const pts: Vec2[] = []
   for (let i = 0; i < sides; i++) {
     const angle = (i / sides) * Math.PI * 2
-    const wobble = 0.9 + rng() * 0.18
+    const wobble = wobbles[i]
     pts.push({
       x: Math.cos(angle) * radiusX * wobble,
       z: Math.sin(angle) * radiusZ * wobble,
@@ -120,65 +130,60 @@ type SiteSeed = {
   camp: CampTier | null
 }
 
-const SITE_SEEDS: SiteSeed[] = [
-  { name: 'Valenhold', x: -22.2, z: 0.4, ownerId: 'valoria', terrain: 'citadel', isCapital: true, isControlPoint: true, camp: null },
-  { name: 'Sunspire', x: -17.4, z: 0.5, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
-  { name: 'Greenhollow', x: -21.8, z: 7.0, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
-  { name: 'Mistwood', x: -21.6, z: -6.4, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Oakhaven', x: -16.8, z: 6.4, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Dreadmoor', x: -16.8, z: -5.8, ownerId: 'neutral', terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Stonereach', x: -16.4, z: 12.2, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Wolfcrag', x: -16.2, z: -12.0, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+type MirroredSideSeed = {
+  leftName: string
+  rightName: string
+  x: number
+  z: number
+  terrain: TerrainType
+  isCapital: boolean
+  isControlPoint: boolean
+  camp: CampTier | null
+}
 
-  { name: 'Westmarch', x: -11.4, z: 12.4, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Silverbrook', x: -11.6, z: 6.0, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Amberfield', x: -11.8, z: 0.2, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Ashenford', x: -11.6, z: -5.6, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Ironcrag', x: -11.4, z: -11.8, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
+type MiddleSiteSeed = {
+  name: string
+  z: number
+  terrain: TerrainType
+  isControlPoint: boolean
+  camp: CampTier | null
+}
 
-  { name: 'Silverkeep', x: -6.0, z: 12.6, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
-  { name: 'Gilded Vale', x: -6.0, z: 6.6, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Brightwater', x: -6.2, z: 1.2, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Hammerfall', x: -6.0, z: -4.4, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Northwatch', x: -6.0, z: -10.2, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Frostpeak', x: -6.2, z: -15.2, ownerId: 'neutral', terrain: 'peaks', isCapital: false, isControlPoint: false, camp: null },
+const MIRRORED_SIDE_SEEDS: MirroredSideSeed[] = [
+  { leftName: 'Valenhold', rightName: 'Obsidian Gate', x: -22.2, z: 0.0, terrain: 'citadel', isCapital: true, isControlPoint: true, camp: null },
+  { leftName: 'Greenhollow', rightName: 'Scorchfield', x: -21.8, z: 6.8, terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
+  { leftName: 'Mistwood', rightName: 'Brimstone', x: -21.8, z: -6.8, terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
 
-  { name: 'Suncoast', x: -0.4, z: 13.8, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Briarheart', x: -0.2, z: 7.4, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'golems' },
-  { name: 'Highroad', x: -0.4, z: 3.0, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Crownreach', x: 0.0, z: -1.6, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'dragon' },
-  { name: 'Cinderfell', x: -0.2, z: -7.2, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'golems' },
-  { name: 'Redwatch', x: 0.0, z: -13.0, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { leftName: 'Sunspire', rightName: 'Cinderplains', x: -17.4, z: 0.0, terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
+  { leftName: 'Oakhaven', rightName: 'Starleaf', x: -16.8, z: 6.2, terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { leftName: 'Dreadmoor', rightName: 'Ashwatch', x: -16.8, z: -6.2, terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { leftName: 'Stonereach', rightName: 'Goldshore', x: -16.4, z: 12.2, terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { leftName: 'Wolfcrag', rightName: 'Redcliff', x: -16.4, z: -12.2, terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
 
-  { name: 'Amberbay', x: 5.6, z: 13.4, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Emerald Glade', x: 5.8, z: 7.6, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Mossridge', x: 5.8, z: 2.2, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Voidspire', x: 5.8, z: -3.6, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Stormpass', x: 5.8, z: -9.4, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Shadowmere', x: 6.0, z: -15.0, ownerId: 'neutral', terrain: 'peaks', isCapital: false, isControlPoint: false, camp: null },
+  { leftName: 'Pinehaven', rightName: 'Saltmarsh', x: -11.4, z: 16.2, terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { leftName: 'Silverkeep', rightName: 'Thornwood', x: -11.4, z: 11.8, terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
+  { leftName: 'Silverbrook', rightName: 'Willowfen', x: -11.6, z: 6.0, terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { leftName: 'Amberfield', rightName: 'Ashfields', x: -11.8, z: 0.0, terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { leftName: 'Ashenford', rightName: 'Nighthollow', x: -11.6, z: -6.0, terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { leftName: 'Ironcrag', rightName: 'Dreadspire', x: -11.4, z: -11.8, terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
+  { leftName: 'Coldpeak', rightName: 'Blackcrag', x: -11.4, z: -16.0, terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
 
-  { name: 'Thornwood', x: 11.4, z: 12.2, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
-  { name: 'Willowfen', x: 11.6, z: 6.2, ownerId: 'neutral', terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Ashfields', x: 11.8, z: 0.2, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Nighthollow', x: 11.6, z: -5.8, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Dreadspire', x: 11.4, z: -11.8, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
+  { leftName: 'Westmarch', rightName: 'Amberbay', x: -6.0, z: 13.0, terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { leftName: 'Gilded Vale', rightName: 'Emerald Glade', x: -6.0, z: 7.2, terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { leftName: 'Brightwater', rightName: 'Mossridge', x: -6.0, z: 1.8, terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { leftName: 'Hammerfall', rightName: 'Voidspire', x: -6.0, z: -3.8, terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { leftName: 'Northwatch', rightName: 'Stormpass', x: -6.0, z: -9.6, terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { leftName: 'Frostpeak', rightName: 'Shadowmere', x: -6.0, z: -15.2, terrain: 'peaks', isCapital: false, isControlPoint: false, camp: null },
+]
 
-  { name: 'Goldshore', x: 16.4, z: 12.0, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Starleaf', x: 16.8, z: 6.0, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Cinderplains', x: 17.4, z: -0.4, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
-  { name: 'Ashwatch', x: 16.8, z: -6.2, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Redcliff', x: 16.4, z: -12.0, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-
-  { name: 'Scorchfield', x: 21.8, z: 6.6, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
-  { name: 'Obsidian Gate', x: 22.2, z: -0.4, ownerId: 'ironhold', terrain: 'citadel', isCapital: true, isControlPoint: true, camp: null },
-  { name: 'Brimstone', x: 21.8, z: -6.8, ownerId: 'neutral', terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'bandits' },
-
-  { name: 'Pinehaven', x: -11.2, z: 16.2, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Southwatch', x: 0.2, z: 16.6, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Saltmarsh', x: 11.2, z: 16.0, ownerId: 'neutral', terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Coldpeak', x: -11.2, z: -15.8, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Blackcrag', x: 11.4, z: -15.8, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Titans Spine', x: -0.4, z: 10.6, ownerId: 'neutral', terrain: 'peaks', isCapital: false, isControlPoint: false, camp: null },
+const MIDDLE_SITE_SEEDS: MiddleSiteSeed[] = [
+  { name: 'Southwatch', z: 16.4, terrain: 'hills', isControlPoint: false, camp: 'ogres' },
+  { name: 'Suncoast', z: 12.8, terrain: 'plains', isControlPoint: false, camp: 'ogres' },
+  { name: 'Titans Spine', z: 9.0, terrain: 'peaks', isControlPoint: false, camp: null },
+  { name: 'Briarheart', z: 4.6, terrain: 'forest', isControlPoint: false, camp: 'golems' },
+  { name: 'Crownreach', z: -0.8, terrain: 'citadel', isControlPoint: true, camp: 'dragon' },
+  { name: 'Cinderfell', z: -6.8, terrain: 'hills', isControlPoint: false, camp: 'golems' },
+  { name: 'Redwatch', z: -13.0, terrain: 'mountains', isControlPoint: false, camp: 'ogres' },
 ]
 
 const TERRAIN_ELEVATION: Record<TerrainType, number> = {
@@ -253,11 +258,47 @@ export const generateProvinces = (seed = 1042): Record<string, Province> => {
   const rng = createSeededRandom(seed)
   const bounds = createIslandBounds(28.0, 18.6, 20, rng)
 
-  const jitteredSites = SITE_SEEDS.map((s) => ({
-    ...s,
-    x: s.x + (rng() - 0.5) * 0.9,
-    z: s.z + (rng() - 0.5) * 0.8,
+  const leftSites: SiteSeed[] = []
+  const rightSites: SiteSeed[] = []
+  for (const s of MIRRORED_SIDE_SEEDS) {
+    const jx = (rng() - 0.5) * 0.9
+    const jz = (rng() - 0.5) * 0.8
+    const lx = s.x + jx
+    const lz = s.z + jz
+    leftSites.push({
+      name: s.leftName,
+      x: lx,
+      z: lz,
+      ownerId: s.isCapital ? 'valoria' : 'neutral',
+      terrain: s.terrain,
+      isCapital: s.isCapital,
+      isControlPoint: s.isControlPoint,
+      camp: s.camp,
+    })
+    rightSites.push({
+      name: s.rightName,
+      x: -lx,
+      z: lz,
+      ownerId: s.isCapital ? 'ironhold' : 'neutral',
+      terrain: s.terrain,
+      isCapital: s.isCapital,
+      isControlPoint: s.isControlPoint,
+      camp: s.camp,
+    })
+  }
+
+  const middleSites: SiteSeed[] = MIDDLE_SITE_SEEDS.map((s) => ({
+    name: s.name,
+    x: 0,
+    z: s.z + (rng() - 0.5) * 0.7,
+    ownerId: 'neutral',
+    terrain: s.terrain,
+    isCapital: false,
+    isControlPoint: s.isControlPoint,
+    camp: s.camp,
   }))
+
+  const jitteredSites: SiteSeed[] = [...leftSites, ...middleSites, ...rightSites]
 
   const polygons: Vec2[][] = jitteredSites.map((site, i) => {
     let poly = bounds
@@ -348,10 +389,13 @@ const shortestRoadPath = (
   startId: string,
   goalId: string,
   provinces: Record<string, Province>,
+  allowedIds?: Set<string>,
 ): { path: string[]; cost: number } | null => {
   const dist: Record<string, number> = { [startId]: 0 }
   const prev: Record<string, string | null> = { [startId]: null }
-  const unvisited = new Set<string>(Object.keys(provinces))
+  const unvisited = new Set<string>(
+    allowedIds ? Array.from(allowedIds) : Object.keys(provinces),
+  )
 
   while (unvisited.size > 0) {
     let bestId: string | null = null
@@ -391,50 +435,92 @@ const shortestRoadPath = (
   return null
 }
 
+const findMirrorProvinceMap = (
+  provinces: Record<string, Province>,
+): Record<string, string> => {
+  const list = Object.values(provinces)
+  const mirrorMap: Record<string, string> = {}
+  for (const p of list) {
+    let bestId = p.id
+    let bestDistSq = Infinity
+    for (const q of list) {
+      const dx = q.center.x + p.center.x
+      const dz = q.center.z - p.center.z
+      const dSq = dx * dx + dz * dz
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq
+        bestId = q.id
+      }
+    }
+    mirrorMap[p.id] = bestId
+  }
+  return mirrorMap
+}
+
 export const generateCityRoads = (
   provinces: Record<string, Province>,
 ): Array<[string, string]> => {
-  const cities = Object.values(provinces)
+  const allCities = Object.values(provinces)
     .filter((p) => p.terrain === 'citadel' || p.isCapital || p.isControlPoint)
     .map((p) => p.id)
 
-  if (cities.length < 2) return []
+  if (allCities.length < 2) return []
 
-  const connected = new Set<string>([cities[0]])
-  const remaining = new Set<string>(cities.slice(1))
+  const mirrorMap = findMirrorProvinceMap(provinces)
+  const leftAndMiddleIds = new Set<string>(
+    Object.values(provinces)
+      .filter((p) => p.center.x <= 0.05)
+      .map((p) => p.id),
+  )
+  const leftAndMiddleCities = allCities.filter((id) => leftAndMiddleIds.has(id))
   const edgeSet = new Set<string>()
   const roadEdges: Array<[string, string]> = []
 
-  const addPathEdges = (path: string[]) => {
+  const addSingleEdge = (a: string, b: string) => {
+    if (a === b) return
+    const key = a < b ? `${a}:${b}` : `${b}:${a}`
+    if (!edgeSet.has(key)) {
+      edgeSet.add(key)
+      roadEdges.push(a < b ? [a, b] : [b, a])
+    }
+  }
+
+  const addMirroredPathEdges = (path: string[]) => {
     for (let i = 0; i < path.length - 1; i++) {
       const a = path[i]
       const b = path[i + 1]
-      const key = a < b ? `${a}:${b}` : `${b}:${a}`
-      if (!edgeSet.has(key)) {
-        edgeSet.add(key)
-        roadEdges.push(a < b ? [a, b] : [b, a])
+      addSingleEdge(a, b)
+      const ma = mirrorMap[a]
+      const mb = mirrorMap[b]
+      if (ma && mb && provinces[ma]?.neighbors.includes(mb)) {
+        addSingleEdge(ma, mb)
       }
     }
   }
 
-  while (remaining.size > 0) {
-    let bestTarget: string | null = null
-    let bestResult: { path: string[]; cost: number } | null = null
+  if (leftAndMiddleCities.length >= 2) {
+    const connected = new Set<string>([leftAndMiddleCities[0]])
+    const remaining = new Set<string>(leftAndMiddleCities.slice(1))
 
-    for (const src of connected) {
-      for (const dst of remaining) {
-        const res = shortestRoadPath(src, dst, provinces)
-        if (res && (!bestResult || res.cost < bestResult.cost)) {
-          bestResult = res
-          bestTarget = dst
+    while (remaining.size > 0) {
+      let bestTarget: string | null = null
+      let bestResult: { path: string[]; cost: number } | null = null
+
+      for (const src of connected) {
+        for (const dst of remaining) {
+          const res = shortestRoadPath(src, dst, provinces, leftAndMiddleIds)
+          if (res && (!bestResult || res.cost < bestResult.cost)) {
+            bestResult = res
+            bestTarget = dst
+          }
         }
       }
-    }
 
-    if (!bestTarget || !bestResult) break
-    addPathEdges(bestResult.path)
-    connected.add(bestTarget)
-    remaining.delete(bestTarget)
+      if (!bestTarget || !bestResult) break
+      addMirroredPathEdges(bestResult.path)
+      connected.add(bestTarget)
+      remaining.delete(bestTarget)
+    }
   }
 
   return roadEdges
