@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { estimateCombatOutcome } from '../game/combat'
 import {
   computeSuppliedProvinces,
@@ -133,17 +134,19 @@ export const MapOverlays = ({
   onSelectSquadGroup,
   onSelectBattle,
 }: MapOverlaysProps) => {
-  const visibleProvs = computeVisibleProvinces(
-    state.playerFactionId,
-    state.provinces,
-    state.squads,
+  const visibleProvs = useMemo(
+    () => computeVisibleProvinces(state.playerFactionId, state.provinces, state.squads),
+    [state.playerFactionId, state.provinces, state.squads],
   )
-  const groups = buildNameplateGroups(state, visibleProvs)
-  const suppliedByFaction: Record<FactionId, Set<string>> = {
-    valoria: computeSuppliedProvinces('valoria', state.provinces),
-    ironhold: computeSuppliedProvinces('ironhold', state.provinces),
-    neutral: new Set<string>(Object.keys(state.provinces)),
-  }
+  const groups = useMemo(() => buildNameplateGroups(state, visibleProvs), [state, visibleProvs])
+  const suppliedByFaction: Record<FactionId, Set<string>> = useMemo(
+    () => ({
+      valoria: computeSuppliedProvinces('valoria', state.provinces),
+      ironhold: computeSuppliedProvinces('ironhold', state.provinces),
+      neutral: new Set<string>(Object.keys(state.provinces)),
+    }),
+    [state.provinces],
+  )
 
   const playerSelectedIds = selectedSquadIds.filter((id) => {
     const sq = state.squads[id]

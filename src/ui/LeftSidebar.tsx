@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { estimateCombatOutcome } from '../game/combat'
 import {
   canRecruitInProvince,
@@ -66,11 +67,14 @@ export const LeftSidebar = ({
     (p) => p.ownerId === state.playerFactionId && p.isCapital,
   )
 
-  const suppliedByFaction: Record<FactionId, Set<string>> = {
-    valoria: computeSuppliedProvinces('valoria', state.provinces),
-    ironhold: computeSuppliedProvinces('ironhold', state.provinces),
-    neutral: new Set<string>(Object.keys(state.provinces)),
-  }
+  const suppliedByFaction: Record<FactionId, Set<string>> = useMemo(
+    () => ({
+      valoria: computeSuppliedProvinces('valoria', state.provinces),
+      ironhold: computeSuppliedProvinces('ironhold', state.provinces),
+      neutral: new Set<string>(Object.keys(state.provinces)),
+    }),
+    [state.provinces],
+  )
 
   const primarySq = squads[0] ?? null
   const isGroup = squads.length > 1

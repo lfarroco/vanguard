@@ -452,12 +452,9 @@ export const createSceneController = (
       return
     }
 
-    const provId = pickProvince(e.clientX, e.clientY)
-    if (provId !== hoveredProvId) {
-      hoveredProvId = provId
-      callbacks.onHoverProvince(provId)
-      updateProvinceHighlights()
-    }
+    pendingHoverX = e.clientX
+    pendingHoverY = e.clientY
+    hoverDirty = true
   }
 
   const onPointerUp = (e: PointerEvent) => {
@@ -530,12 +527,24 @@ export const createSceneController = (
   renderer.domElement.addEventListener('contextmenu', onContextMenu)
   renderer.domElement.addEventListener('wheel', onWheel, { passive: false })
 
+  let viewportW = Math.max(1, container.clientWidth)
+  let viewportH = Math.max(1, container.clientHeight)
+  let pendingHoverX = 0
+  let pendingHoverY = 0
+  let hoverDirty = false
+  let cachedVisibleProvs = computeVisibleProvinces(
+    initialState.playerFactionId,
+    initialState.provinces,
+    initialState.squads,
+  )
+
   const onResize = () => {
-    const w = Math.max(1, container.clientWidth)
-    const h = Math.max(1, container.clientHeight)
-    camera.aspect = w / h
+    viewportW = Math.max(1, container.clientWidth)
+    viewportH = Math.max(1, container.clientHeight)
+    camera.aspect = viewportW / viewportH
     camera.updateProjectionMatrix()
-    renderer.setSize(w, h)
+    renderer.setSize(viewportW, viewportH)
+    lastOverlayTransforms.clear()
   }
   window.addEventListener('resize', onResize)
 
@@ -545,13 +554,8 @@ export const createSceneController = (
       return sq && sq.factionId === currentState.playerFactionId && sq.status !== 'fighting' && sq.status !== 'retreating'
     })
 
-  const updateProvinceHighlights = () => {
+  const updateProvinceHighlights = (visibleProvs = cachedVisibleProvs) => {
     const canOrder = hasMovableSelection()
-    const visibleProvs = computeVisibleProvinces(
-      currentState.playerFactionId,
-      currentState.provinces,
-      currentState.squads,
-    )
     for (const prov of Object.values(currentState.provinces)) {
       const vis = provinceVisuals[prov.id]
       if (!vis) continue
@@ -636,6 +640,19 @@ export const createSceneController = (
     }
   }
 
+  const sharedArrowConeGeo = new THREE.ConeGeometry(0.18, 0.42, 5)
+  const sharedClashGeo = new THREE.OctahedronGeometry(0.22, 0)
+  const arrowMaterials = new Map<string, THREE.MeshBasicMaterial>()
+  const upAxis = new THREE.Vector3(0, 1, 0)
+  const getArrowMaterial = (color: string): THREE.MeshBasicMaterial => {
+    let mat = arrowMaterials.get(color)
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({ color })
+      arrowMaterials.set(color, mat)
+    }
+    return mat
+  }
+
   const addRouteSegment = (
     fromProv: Province,
     toProv: Province,
@@ -655,8 +672,8 @@ export const createSceneController = (
       new THREE.Vector3(toProv.center.x, yTo, toProv.center.z),
     )
 
+    const mat = getArrowMaterial(color)
     if (dashed) {
-      const mat = new THREE.MeshBasicMaterial({ color })
       const dashCount = 7
       for (let i = 0; i < dashCount; i++) {
         const t0 = i / dashCount
@@ -665,49 +682,60 @@ export const createSceneController = (
         const p1 = curve.getPoint(t1)
         const seg = new THREE.LineCurve3(p0, p1)
         const tube = new THREE.Mesh(new THREE.TubeGeometry(seg, 2, 0.042, 4, false), mat)
+        tube.userData.disposableGeo = true
         movementLinesGroup.add(tube)
       }
     } else {
       const tubeGeo = new THREE.TubeGeometry(curve, 18, 0.048, 5, false)
-      const tubeMat = new THREE.MeshBasicMaterial({ color })
-      movementLinesGroup.add(new THREE.Mesh(tubeGeo, tubeMat))
+      const tube = new THREE.Mesh(tubeGeo, mat)
+      tube.userData.disposableGeo = true
+      movementLinesGroup.add(tube)
     }
 
     const tipPos = curve.getPoint(0.9)
     const tipDir = curve.getTangent(0.9)
-    const arrowCone = new THREE.Mesh(
-      new THREE.ConeGeometry(0.18, 0.42, 5),
-      new THREE.MeshBasicMaterial({ color }),
-    )
+    const arrowCone = new THREE.Mesh(sharedArrowConeGeo, mat)
     arrowCone.position.copy(tipPos)
-    arrowCone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tipDir.normalize())
+    arrowCone.quaternion.setFromUnitVectors(upAxis, tipDir.normalize())
     movementLinesGroup.add(arrowCone)
 
     if (showClashDiamond) {
       const halfwayPos = curve.getPoint(0.5)
-      const clashMarker = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.22, 0),
-        new THREE.MeshBasicMaterial({ color: '#facc15' }),
-      )
+      const clashMarker = new THREE.Mesh(sharedClashGeo, getArrowMaterial('#facc15'))
       clashMarker.position.copy(halfwayPos)
       movementLinesGroup.add(clashMarker)
     }
   }
 
-  const rebuildMovementArrows = () => {
+  let lastRouteSignature = ''
+
+  const rebuildMovementArrows = (visibleProvs: Set<string>) => {
+    const sigParts: string[] = []
+    for (const sq of Object.values(currentState.squads)) {
+      if (!sq.movement) continue
+      const fromId = sq.movement.fromProvinceId
+      const toId = sq.movement.toProvinceId
+      if (
+        sq.factionId !== currentState.playerFactionId &&
+        !visibleProvs.has(fromId) &&
+        !visibleProvs.has(toId)
+      ) {
+        continue
+      }
+      const queued = sq.factionId === currentState.playerFactionId ? sq.movement.queuedPath.join(',') : ''
+      sigParts.push(`${sq.id}:${sq.status}:${fromId}>${toId}:${sq.movement.isRetreat ? 1 : 0}:${queued}`)
+    }
+    const nextSig = sigParts.join('|')
+    if (nextSig === lastRouteSignature) return
+    lastRouteSignature = nextSig
+
     while (movementLinesGroup.children.length > 0) {
       const child = movementLinesGroup.children[0]
       movementLinesGroup.remove(child)
-      if (child instanceof THREE.Mesh || child instanceof THREE.Line) {
+      if (child instanceof THREE.Mesh && child.userData.disposableGeo) {
         child.geometry.dispose()
       }
     }
-
-    const visibleProvs = computeVisibleProvinces(
-      currentState.playerFactionId,
-      currentState.provinces,
-      currentState.squads,
-    )
 
     for (const sq of Object.values(currentState.squads)) {
       if (!sq.movement) continue
@@ -839,87 +867,113 @@ export const createSceneController = (
         bat.originProvinceIds.some((oId) => visibleProvs.has(oId))
     }
 
-    updateProvinceHighlights()
-    rebuildMovementArrows()
+    cachedVisibleProvs = visibleProvs
+    updateProvinceHighlights(visibleProvs)
+    rebuildMovementArrows(visibleProvs)
   }
 
+  const projVec = new THREE.Vector3()
   const projectPoint = (worldVec: THREE.Vector3, width: number, height: number): { x: number; y: number; visible: boolean } => {
-    const v = worldVec.clone().project(camera)
-    const visible = v.z >= -1 && v.z <= 1
+    projVec.copy(worldVec).project(camera)
+    const visible = projVec.z >= -1 && projVec.z <= 1
     return {
-      x: (v.x * 0.5 + 0.5) * width,
-      y: (-v.y * 0.5 + 0.5) * height,
+      x: (projVec.x * 0.5 + 0.5) * width,
+      y: (-projVec.y * 0.5 + 0.5) * height,
       visible,
     }
   }
 
-  const projVec = new THREE.Vector3()
   const overlayTargets = new Map<string, OverlayAnchorTarget>()
+  const lastOverlayTransforms = new Map<string, string>()
+
+  const positionSingleOverlay = (key: string, target: OverlayAnchorTarget, w: number, h: number) => {
+    let wx = 0
+    let wy = 0
+    let wz = 0
+    let offsetY = 0
+    let valid = true
+
+    if (target.kind === 'province') {
+      const prov = currentState.provinces[target.id]
+      if (!prov) {
+        valid = false
+      } else {
+        wx = prov.center.x
+        wy = prov.elevation + 0.18
+        wz = prov.center.z
+        offsetY = 18
+      }
+    } else if (target.kind === 'squadGroup') {
+      let sumX = 0
+      let sumY = 0
+      let sumZ = 0
+      let count = 0
+      for (const sqId of target.squadIds) {
+        const vis = squadVisuals[sqId]
+        if (!vis) continue
+        sumX += vis.group.position.x
+        sumY += vis.group.position.y + 1.48
+        sumZ += vis.group.position.z
+        count += 1
+      }
+      if (count === 0) {
+        valid = false
+      } else {
+        wx = sumX / count
+        wy = sumY / count
+        wz = sumZ / count
+        offsetY = -6
+      }
+    } else {
+      const vis = battleVisuals[target.id]
+      if (!vis) {
+        valid = false
+      } else {
+        wx = vis.group.position.x
+        wy = vis.group.position.y + 1.0
+        wz = vis.group.position.z
+      }
+    }
+
+    if (!valid) {
+      if (lastOverlayTransforms.get(key) !== 'none') {
+        target.el.style.display = 'none'
+        lastOverlayTransforms.set(key, 'none')
+      }
+      return
+    }
+
+    projVec.set(wx, wy, wz).project(camera)
+    if (projVec.z < -1 || projVec.z > 1) {
+      if (lastOverlayTransforms.get(key) !== 'none') {
+        target.el.style.display = 'none'
+        lastOverlayTransforms.set(key, 'none')
+      }
+      return
+    }
+
+    const px = Math.round(((projVec.x * 0.5 + 0.5) * w) * 2) / 2
+    const py = Math.round(((-projVec.y * 0.5 + 0.5) * h + offsetY) * 2) / 2
+    const nextTransform = `translate3d(${px}px, ${py}px, 0)`
+    if (lastOverlayTransforms.get(key) !== nextTransform) {
+      if (lastOverlayTransforms.get(key) === 'none') {
+        target.el.style.display = ''
+      }
+      target.el.style.transform = nextTransform
+      lastOverlayTransforms.set(key, nextTransform)
+    }
+  }
 
   const updateOverlayDomPositions = () => {
-    const w = container.clientWidth
-    const h = container.clientHeight
-    for (const target of overlayTargets.values()) {
-      if (target.kind === 'province') {
-        const prov = currentState.provinces[target.id]
-        if (!prov) {
-          target.el.style.display = 'none'
-          continue
-        }
-        projVec.set(prov.center.x, prov.elevation + 0.18, prov.center.z)
-        const p = projectPoint(projVec, w, h)
-        if (!p.visible) {
-          target.el.style.display = 'none'
-        } else {
-          target.el.style.display = ''
-          target.el.style.transform = `translate3d(${p.x}px, ${p.y + 18}px, 0)`
-        }
-      } else if (target.kind === 'squadGroup') {
-        let sumX = 0
-        let sumY = 0
-        let sumZ = 0
-        let count = 0
-        for (const sqId of target.squadIds) {
-          const vis = squadVisuals[sqId]
-          if (!vis) continue
-          sumX += vis.group.position.x
-          sumY += vis.group.position.y + 1.48
-          sumZ += vis.group.position.z
-          count += 1
-        }
-        if (count === 0) {
-          target.el.style.display = 'none'
-          continue
-        }
-        projVec.set(sumX / count, sumY / count, sumZ / count)
-        const p = projectPoint(projVec, w, h)
-        if (!p.visible) {
-          target.el.style.display = 'none'
-        } else {
-          target.el.style.display = ''
-          target.el.style.transform = `translate3d(${p.x}px, ${p.y - 6}px, 0)`
-        }
-      } else if (target.kind === 'battle') {
-        const vis = battleVisuals[target.id]
-        if (!vis) {
-          target.el.style.display = 'none'
-          continue
-        }
-        projVec.set(vis.group.position.x, vis.group.position.y + 1.0, vis.group.position.z)
-        const p = projectPoint(projVec, w, h)
-        if (!p.visible) {
-          target.el.style.display = 'none'
-        } else {
-          target.el.style.display = ''
-          target.el.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`
-        }
-      }
+    for (const [key, target] of overlayTargets.entries()) {
+      positionSingleOverlay(key, target, viewportW, viewportH)
     }
   }
 
   let rafId = 0
   let lastTime = performance.now()
   let elapsed = 0
+  let frameCount = 0
 
   const animate = (now: number) => {
     rafId = requestAnimationFrame(animate)
@@ -961,13 +1015,26 @@ export const createSceneController = (
       if (c.group.position.x > 30) c.group.position.x = -30
     }
 
-    const posAttr = waterGeo.attributes.position
-    for (let i = 0; i < posAttr.count; i++) {
-      const x = posAttr.getX(i)
-      const z = posAttr.getZ(i)
-      posAttr.setY(i, waterBaseY[i] + Math.sin(x * 0.25 + elapsed * 1.4) * 0.08 + Math.cos(z * 0.3 + elapsed * 1.1) * 0.07)
+    frameCount += 1
+    if (hoverDirty && !isDragging && !isBoxSelecting) {
+      hoverDirty = false
+      const provId = pickProvince(pendingHoverX, pendingHoverY)
+      if (provId !== hoveredProvId) {
+        hoveredProvId = provId
+        callbacks.onHoverProvince(provId)
+        updateProvinceHighlights()
+      }
     }
-    posAttr.needsUpdate = true
+
+    if (frameCount % 3 === 0) {
+      const posAttr = waterGeo.attributes.position
+      for (let i = 0; i < posAttr.count; i++) {
+        const x = posAttr.getX(i)
+        const z = posAttr.getZ(i)
+        posAttr.setY(i, waterBaseY[i] + Math.sin(x * 0.25 + elapsed * 1.4) * 0.08 + Math.cos(z * 0.3 + elapsed * 1.1) * 0.07)
+      }
+      posAttr.needsUpdate = true
+    }
 
     const lerpAlpha = 1 - Math.exp(-10 * dt)
     for (const [id, vis] of Object.entries(squadVisuals)) {
@@ -1021,10 +1088,15 @@ export const createSceneController = (
   const overlayRegistry: OverlayRegistry = {
     setTarget: (key, target) => {
       if (target) {
+        const prev = overlayTargets.get(key)
         overlayTargets.set(key, target)
-        updateOverlayDomPositions()
+        if (!prev || prev.el !== target.el) {
+          lastOverlayTransforms.delete(key)
+        }
+        positionSingleOverlay(key, target, viewportW, viewportH)
       } else {
         overlayTargets.delete(key)
+        lastOverlayTransforms.delete(key)
       }
     },
   }
@@ -1054,6 +1126,11 @@ export const createSceneController = (
       renderer.domElement.removeEventListener('pointerdown', onPointerDown)
       renderer.domElement.removeEventListener('contextmenu', onContextMenu)
       renderer.domElement.removeEventListener('wheel', onWheel)
+      sharedArrowConeGeo.dispose()
+      sharedClashGeo.dispose()
+      for (const mat of arrowMaterials.values()) {
+        mat.dispose()
+      }
       renderer.dispose()
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement)
