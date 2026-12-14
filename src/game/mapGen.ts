@@ -178,13 +178,13 @@ const TERRAIN_ECONOMY: Record<
   TerrainType,
   { gold: number; mana: number; manpower: number }
 > = {
-  plains: { gold: 6, mana: 2, manpower: 9 },
-  forest: { gold: 5, mana: 4, manpower: 7 },
-  hills: { gold: 7, mana: 3, manpower: 6 },
-  mountains: { gold: 5, mana: 5, manpower: 4 },
+  plains: { gold: 6, mana: 2, manpower: 5 },
+  forest: { gold: 5, mana: 4, manpower: 4 },
+  hills: { gold: 7, mana: 3, manpower: 4 },
+  mountains: { gold: 5, mana: 5, manpower: 2 },
   peaks: { gold: 0, mana: 2, manpower: 0 },
-  marsh: { gold: 4, mana: 6, manpower: 5 },
-  citadel: { gold: 14, mana: 8, manpower: 16 },
+  marsh: { gold: 4, mana: 6, manpower: 3 },
+  citadel: { gold: 14, mana: 8, manpower: 10 },
 }
 
 export const createInitialFactions = (): Record<FactionId, Faction> => ({

@@ -375,7 +375,7 @@ export const LeftSidebar = ({
                 <GameIcon id="mana" size={18} /> +{selectedProv.manaIncome + (selectedProv.hasSpire ? 6 : 0)}
               </div>
               <div className="resource-pill" style={{ justifyContent: 'center' }}>
-                <GameIcon id="manpower" size={18} /> +{selectedProv.manpowerIncome + (selectedProv.hasMarket ? 6 : 0)}
+                <GameIcon id="manpower" size={18} /> +{selectedProv.manpowerIncome + (selectedProv.hasMarket ? 3 : 0)}
               </div>
             </div>
 

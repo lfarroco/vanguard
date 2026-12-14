@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { computeTemplateEditCost } from '../game/simulation'
 import type { FormationRow, FormationTemplate, GameState, UnitTypeId } from '../game/types'
 import {
   computeTemplateStats,
@@ -49,6 +50,9 @@ export const TemplateModal = ({
   const [selectedBrush, setSelectedBrush] = useState<UnitTypeId | null>('footmen')
 
   const stats = computeTemplateStats(draft)
+  const player = state.factions[state.playerFactionId]
+  const editCost = computeTemplateEditCost(state.templates[draft.id], draft)
+  const canAffordEdit = player.gold >= editCost.gold && player.mana >= editCost.mana
 
   const handleSelectExisting = (tpl: FormationTemplate) => {
     setDraft({
@@ -278,10 +282,10 @@ export const TemplateModal = ({
           <button
             className="btn btn-gold"
             style={{ flex: 1 }}
-            disabled={stats.unitCount === 0}
+            disabled={stats.unitCount === 0 || !canAffordEdit}
             onClick={handleSave}
           >
-            ✓ Save Formation
+            ✓ Save{editCost.gold > 0 || editCost.mana > 0 ? ` (${editCost.gold}g · ${editCost.mana}✦)` : ''}
           </button>
           {isSaved && playerTemplates.length > 1 && (
             <button

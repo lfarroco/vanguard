@@ -111,11 +111,33 @@ export const planAiActions = (state: GameState): AiAction[] => {
     }
 
     const idleSquads = factionSquads.filter(
-      (s) => s.status === 'idle' && s.org >= s.maxOrg * 0.65 && s.hp >= s.maxHp * 0.55,
+      (s) => s.status === 'idle' && s.org >= s.maxOrg * 0.6 && s.hp >= s.maxHp * 0.5,
+    )
+
+    const threatenedHub = ownedProvs.find(
+      (p) =>
+        (p.isCapital || p.terrain === 'citadel') &&
+        (p.siegeProgress > 0 ||
+          p.neighbors.some((nId) =>
+            Object.values(state.squads).some(
+              (other) =>
+                other.provinceId === nId &&
+                other.factionId !== factionId &&
+                other.factionId !== 'neutral',
+            ),
+          )),
     )
 
     const plannedMoves = new Set<string>()
     for (const sq of idleSquads) {
+      if (threatenedHub && sq.provinceId !== threatenedHub.id) {
+        const curProv = state.provinces[sq.provinceId]
+        if (curProv && curProv.neighbors.includes(threatenedHub.id)) {
+          plannedMoves.add(`${sq.id}->${threatenedHub.id}`)
+          actions.push({ type: 'move', squadId: sq.id, targetProvinceId: threatenedHub.id })
+          continue
+        }
+      }
       const target = pickAiMoveTarget(sq, state, plannedMoves)
       if (target) {
         plannedMoves.add(`${sq.id}->${target}`)
@@ -170,7 +192,8 @@ const pickAiMoveTarget = (
     })
 
     scored.sort((a, b) => b.score - a.score)
-    if (scored[0].score > -15 && !plannedMoves.has(`${sq.id}->${scored[0].id}`)) {
+    const minScore = state.tick < state.truceEndTick ? -45 : -15
+    if (scored[0].score > minScore && !plannedMoves.has(`${sq.id}->${scored[0].id}`)) {
       return scored[0].id
     }
     return null

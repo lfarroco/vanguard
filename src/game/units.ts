@@ -398,7 +398,7 @@ export const UPGRADE_DEFINITIONS: Record<
     icon: '⚒',
     goldCost: 120,
     manaCost: 0,
-    summary: '+6 Gold and +6 Manpower per income cycle.',
+    summary: '+6 Gold and +3 Manpower per income cycle.',
   },
   spire: {
     id: 'spire',

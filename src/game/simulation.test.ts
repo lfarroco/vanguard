@@ -12,6 +12,7 @@ import {
   issueMoveOrder,
   queueRecruitment,
   ROAD_MOVE_COST,
+  saveTemplate,
   setFactionStance,
 } from './simulation'
 import { isTemplateFlying, TERRAIN_MODIFIERS } from './units'
@@ -453,5 +454,32 @@ describe('halfway combat simulation', () => {
     }
     expect(sawSiege).toBe(true)
     expect(state.provinces[fortTargetId].ownerId).toBe('valoria')
+    expect(state.squads[lancer.id].hp).toBeLessThan(lancer.maxHp)
+  })
+
+  it('charges Gold and Mana to edit templates and leaves expanded squads under-strength until reinforced', () => {
+    let state = createInitialGameState(1042)
+    const vanguardTpl = state.templates['valoria-vanguard']
+    const vanguardSq = Object.values(state.squads).find(
+      (s) => s.templateId === vanguardTpl.id,
+    )!
+    const goldBefore = state.factions.valoria.gold
+    const manaBefore = state.factions.valoria.mana
+    const oldHp = vanguardSq.hp
+
+    const expandedTpl = {
+      ...vanguardTpl,
+      slots: vanguardTpl.slots.map((s) =>
+        s.row === 'flank' && s.col === 0 ? { ...s, unitType: 'knights' as const } : s,
+      ),
+    }
+
+    state = saveTemplate(state, expandedTpl)
+    expect(state.factions.valoria.gold).toBe(goldBefore - 20)
+    expect(state.factions.valoria.mana).toBe(manaBefore - 8)
+
+    const resizedSq = state.squads[vanguardSq.id]
+    expect(resizedSq.maxHp).toBeGreaterThan(oldHp)
+    expect(resizedSq.hp).toBe(oldHp)
   })
 })

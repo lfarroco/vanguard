@@ -5,6 +5,7 @@ import { createInitialGameState } from '../src/game/mapGen'
 import {
   advanceTick,
   buildProvinceUpgrade,
+  cancelMoveOrder,
   canRecruitInProvince,
   computeFactionUpkeep,
   computeSuppliedProvinces,
@@ -171,6 +172,12 @@ if (cmd === 'new') {
       `Move ${sqId} -> ${provId} (${target?.name}): status ${before} -> ${sq?.status}${fc ? ` | Forecast: ${fc.forecast} (${fc.ratio}x)` : ''}`,
     )
   }
+} else if (cmd === 'halt') {
+  const [sqId] = args
+  let state = loadState()
+  state = cancelMoveOrder(state, sqId)
+  saveState(state)
+  console.log(`Halted ${sqId}: status=${state.squads[sqId]?.status}`)
 } else if (cmd === 'upgrade') {
   const [provId, upg] = args
   let state = loadState()

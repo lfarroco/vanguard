@@ -243,15 +243,66 @@ export const cancelMoveOrder = (state: GameState, squadId: string): GameState =>
   }
 }
 
+export const computeTemplateEditCost = (
+  existing: FormationTemplate | undefined,
+  next: FormationTemplate,
+): { gold: number; mana: number } => {
+  if (!existing) {
+    return { gold: 35, mana: 10 }
+  }
+  let changedSlots = 0
+  for (const slot of next.slots) {
+    const prev = existing.slots.find((s) => s.row === slot.row && s.col === slot.col)
+    if ((prev?.unitType ?? null) !== (slot.unitType ?? null)) {
+      changedSlots += 1
+    }
+  }
+  if (changedSlots === 0) {
+    return { gold: 0, mana: 0 }
+  }
+  return {
+    gold: changedSlots * 20,
+    mana: changedSlots * 8,
+  }
+}
+
 export const saveTemplate = (state: GameState, template: FormationTemplate): GameState => {
   const stats = computeTemplateStats(template)
   if (stats.unitCount === 0) return state
+
+  const existing = state.templates[template.id]
+  const cost = computeTemplateEditCost(existing, template)
+  const faction = state.factions[template.factionId]
+  if (!faction || faction.gold < cost.gold || faction.mana < cost.mana) return state
+
+  const nextFaction: Faction = {
+    ...faction,
+    gold: faction.gold - cost.gold,
+    mana: faction.mana - cost.mana,
+  }
+
+  const nextSquads: Record<string, Squad> = { ...state.squads }
+  for (const sqId of Object.keys(nextSquads)) {
+    const sq = nextSquads[sqId]
+    if (sq.templateId !== template.id) continue
+    nextSquads[sqId] = {
+      ...sq,
+      maxHp: stats.maxHp,
+      hp: Math.min(sq.hp, stats.maxHp),
+      maxOrg: stats.maxOrg,
+      org: Math.min(sq.org, stats.maxOrg),
+      unitCounts: { ...stats.counts },
+    }
+  }
+
   return {
     ...state,
+    factions: { ...state.factions, [template.factionId]: nextFaction },
     templates: {
       ...state.templates,
       [template.id]: template,
     },
+    squads: nextSquads,
   }
 }
 
@@ -535,7 +586,7 @@ export const advanceTick = (state: GameState): GameState => {
       const inc = incomeMap[prov.ownerId]
       inc.gold += prov.goldIncome + (prov.hasMarket ? 6 : 0)
       inc.mana += prov.manaIncome + (prov.hasSpire ? 6 : 0)
-      inc.manpower += prov.manpowerIncome + (prov.hasMarket ? 6 : 0)
+      inc.manpower += prov.manpowerIncome + (prov.hasMarket ? 3 : 0)
     }
     const aiMult =
       state.difficulty === 'brutal' ? 1.3 : state.difficulty === 'skirmish' ? 0.8 : 1.0
@@ -616,10 +667,10 @@ export const advanceTick = (state: GameState): GameState => {
       const orgGain = 2.4 * stance.orgRecoveryMult * spireBonus * supplyOrgMult
       nextOrg = Math.min(sq.maxOrg, Number((nextOrg + orgGain).toFixed(1)))
     }
-    if (isSupplied && nextHp < sq.maxHp && faction && faction.manpower >= 2) {
+    if (isSupplied && nextHp < sq.maxHp && faction && faction.manpower >= 3) {
       const heal = Math.min(sq.maxHp - nextHp, 4.5)
       nextHp = Number((nextHp + heal).toFixed(1))
-      factions[sq.factionId] = { ...faction, manpower: Math.max(0, faction.manpower - 1) }
+      factions[sq.factionId] = { ...faction, manpower: Math.max(0, faction.manpower - 3) }
     }
     if (nextOrg !== sq.org || nextHp !== sq.hp) {
       squads[sqId] = { ...sq, org: nextOrg, hp: nextHp }
@@ -750,6 +801,7 @@ export const advanceTick = (state: GameState): GameState => {
 
   const siegeDamageByProv: Record<string, number> = {}
   const besiegersByProv: Record<string, string[]> = {}
+  const hasSiegeEngineByProv: Record<string, boolean> = {}
   for (const sq of Object.values(squads)) {
     if (sq.status !== 'sieging' || !sq.movement) continue
     const tId = sq.movement.toProvinceId
@@ -760,16 +812,33 @@ export const advanceTick = (state: GameState): GameState => {
     }
     const tpl = state.templates[sq.templateId]
     const siegePow = tpl ? computeTemplateStats(tpl).siegePower : 1
-    siegeDamageByProv[tId] = (siegeDamageByProv[tId] ?? 0) + 4.5 + siegePow * 1.15
+    if (siegePow >= 15) hasSiegeEngineByProv[tId] = true
+    siegeDamageByProv[tId] = (siegeDamageByProv[tId] ?? 0) + 2.6 + siegePow * 0.85
     besiegersByProv[tId] = [...(besiegersByProv[tId] ?? []), sq.id]
   }
 
   for (const prov of Object.values(provinces)) {
-    const dmg = siegeDamageByProv[prov.id] ?? 0
-    if (dmg > 0) {
-      const nextSiege = Math.min(100, Number((prov.siegeProgress + dmg).toFixed(1)))
+    const rawDmg = siegeDamageByProv[prov.id] ?? 0
+    if (rawDmg > 0) {
+      const toughness =
+        (prov.isCapital ? 2.4 : prov.terrain === 'citadel' ? 1.6 : 1.0) +
+        (prov.hasFort ? 0.55 : 0)
+      const effectiveDmg = rawDmg / toughness
+      const besiegers = besiegersByProv[prov.id] ?? []
+      const hasEngine = Boolean(hasSiegeEngineByProv[prov.id])
+      const garrisonAttrition =
+        (prov.isCapital ? 8.5 : prov.terrain === 'citadel' ? 5.5 : 3.5) * (hasEngine ? 0.45 : 1.0)
+
+      for (const bId of besiegers) {
+        const bSq = squads[bId]
+        if (!bSq) continue
+        const nextHp = Math.max(1, Number((bSq.hp - garrisonAttrition / besiegers.length).toFixed(1)))
+        const nextOrg = Math.max(4, Number((bSq.org - 0.8).toFixed(1)))
+        squads[bId] = { ...bSq, hp: nextHp, org: nextOrg }
+      }
+
+      const nextSiege = Math.min(100, Number((prov.siegeProgress + effectiveDmg).toFixed(1)))
       if (nextSiege >= 100) {
-        const besiegers = besiegersByProv[prov.id] ?? []
         const victorFaction = squads[besiegers[0]]?.factionId
         if (victorFaction) {
           provinces[prov.id] = {

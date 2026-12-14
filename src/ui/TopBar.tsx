@@ -62,7 +62,7 @@ export const TopBar = ({
   const goldIncome = grossGold - upkeep.gold
   const manaIncome = grossMana - upkeep.mana
   const manpowerIncome = ownedProvs.reduce(
-    (s, p) => s + p.manpowerIncome + (p.hasMarket ? 6 : 0),
+    (s, p) => s + p.manpowerIncome + (p.hasMarket ? 3 : 0),
     0,
   )
   const playerSquadCount = Object.values(state.squads).filter(
