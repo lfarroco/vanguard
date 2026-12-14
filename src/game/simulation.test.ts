@@ -7,6 +7,7 @@ import {
   canRecruitInProvince,
   computeEdgeMoveCost,
   computeSuppliedProvinces,
+  computeVisibleProvinces,
   findProvincePath,
   HALFWAY_THRESHOLD,
   issueMoveOrder,
@@ -204,8 +205,9 @@ describe('halfway combat simulation', () => {
 
   it('connects cities with sparse roads, blocks ground entry to impassable peaks, and applies off-road penalty', () => {
     const state = createInitialGameState(1042)
+    expect(Object.keys(state.provinces)).toHaveLength(50)
     expect(state.roadEdges.length).toBeGreaterThan(0)
-    expect(state.roadEdges.length).toBeLessThan(30)
+    expect(state.roadEdges.length).toBeLessThan(45)
 
     for (const [a, b] of state.roadEdges) {
       expect(TERRAIN_MODIFIERS[state.provinces[a].terrain].isImpassable).toBe(false)
@@ -481,5 +483,18 @@ describe('halfway combat simulation', () => {
     const resizedSq = state.squads[vanguardSq.id]
     expect(resizedSq.maxHp).toBeGreaterThan(oldHp)
     expect(resizedSq.hp).toBe(oldHp)
+  })
+
+  it('reveals controlled provinces and immediate neighbors under Fog of War while shrouding distant enemy territory', () => {
+    const state = createInitialGameState(1042)
+    const visible = computeVisibleProvinces('valoria', state.provinces, state.squads)
+    const valenhold = Object.values(state.provinces).find((p) => p.ownerId === 'valoria')!
+    const obsidianGate = Object.values(state.provinces).find((p) => p.ownerId === 'ironhold')!
+
+    expect(visible.has(valenhold.id)).toBe(true)
+    for (const nId of valenhold.neighbors) {
+      expect(visible.has(nId)).toBe(true)
+    }
+    expect(visible.has(obsidianGate.id)).toBe(false)
   })
 })

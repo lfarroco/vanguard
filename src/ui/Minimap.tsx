@@ -1,4 +1,4 @@
-import { getSquadWorldPosition } from '../game/simulation'
+import { computeVisibleProvinces, getSquadWorldPosition } from '../game/simulation'
 import type { GameState, MapMode, Vec2 } from '../game/types'
 import { TERRAIN_MODIFIERS } from '../game/units'
 
@@ -9,10 +9,10 @@ type MinimapProps = {
   onFocusPosition: (pos: Vec2) => void
 }
 
-const MIN_X = -25
-const MAX_X = 25
-const MIN_Z = -16.5
-const MAX_Z = 16.5
+const MIN_X = -30
+const MAX_X = 30
+const MIN_Z = -20
+const MAX_Z = 20
 const VIEW_W = 248
 const VIEW_H = 144
 
@@ -25,6 +25,11 @@ export const Minimap = ({
   selectedProvinceId,
   onFocusPosition,
 }: MinimapProps) => {
+  const visibleProvs = computeVisibleProvinces(
+    state.playerFactionId,
+    state.provinces,
+    state.squads,
+  )
   const handleClick = (e: React.MouseEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
     const nx = (e.clientX - rect.left) / rect.width
@@ -48,24 +53,29 @@ export const Minimap = ({
 
       {Object.values(state.provinces).map((prov) => {
         const pts = prov.polygon.map((p) => `${toSvgX(p.x).toFixed(1)},${toSvgY(p.z).toFixed(1)}`).join(' ')
+        const isVisible = visibleProvs.has(prov.id)
         const isImpassable = TERRAIN_MODIFIERS[prov.terrain].isImpassable
         const fill = isImpassable
           ? '#334155'
-          : mapMode === 'terrain'
-            ? TERRAIN_MODIFIERS[prov.terrain].color
-            : prov.ownerId === 'valoria'
-              ? '#2563eb'
-              : prov.ownerId === 'ironhold'
-                ? '#dc2626'
-                : '#4b5a4e'
+          : !isVisible
+            ? '#16202b'
+            : mapMode === 'terrain'
+              ? TERRAIN_MODIFIERS[prov.terrain].color
+              : prov.ownerId === 'valoria'
+                ? '#2563eb'
+                : prov.ownerId === 'ironhold'
+                  ? '#dc2626'
+                  : '#4b5a4e'
         const stroke =
           prov.id === selectedProvinceId
             ? '#facc15'
-            : prov.ownerId === 'valoria'
-              ? '#60a5fa'
-              : prov.ownerId === 'ironhold'
-                ? '#f87171'
-                : '#1e293b'
+            : !isVisible
+              ? '#0f172a'
+              : prov.ownerId === 'valoria'
+                ? '#60a5fa'
+                : prov.ownerId === 'ironhold'
+                  ? '#f87171'
+                  : '#1e293b'
         return (
           <polygon
             key={prov.id}
@@ -95,7 +105,14 @@ export const Minimap = ({
         )
       })}
 
-      {Object.values(state.squads).map((sq) => {
+      {Object.values(state.squads)
+        .filter(
+          (sq) =>
+            sq.factionId === state.playerFactionId ||
+            visibleProvs.has(sq.provinceId) ||
+            Boolean(sq.movement && visibleProvs.has(sq.movement.toProvinceId)),
+        )
+        .map((sq) => {
         const pos = getSquadWorldPosition(sq, state.provinces)
         const color =
           sq.factionId === 'valoria'
@@ -116,7 +133,13 @@ export const Minimap = ({
         )
       })}
 
-      {Object.values(state.battles).map((bat) => (
+      {Object.values(state.battles)
+        .filter(
+          (bat) =>
+            visibleProvs.has(bat.targetProvinceId) ||
+            bat.originProvinceIds.some((oId) => visibleProvs.has(oId)),
+        )
+        .map((bat) => (
         <circle
           key={bat.id}
           cx={toSvgX(bat.position.x)}

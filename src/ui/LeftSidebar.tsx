@@ -2,6 +2,7 @@ import { estimateCombatOutcome } from '../game/combat'
 import {
   canRecruitInProvince,
   computeSuppliedProvinces,
+  computeVisibleProvinces,
   HALFWAY_THRESHOLD,
 } from '../game/simulation'
 import type {
@@ -120,6 +121,13 @@ export const LeftSidebar = ({
     selectedProv !== null &&
     selectedProv.ownerId === state.playerFactionId &&
     !TERRAIN_MODIFIERS[selectedProv.terrain].isImpassable
+
+  const visibleProvs = computeVisibleProvinces(
+    state.playerFactionId,
+    state.provinces,
+    state.squads,
+  )
+  const isSelectedProvVisible = selectedProv ? visibleProvs.has(selectedProv.id) : true
 
   const playerTemplates = Object.values(state.templates).filter(
     (t) => t.factionId === state.playerFactionId,
@@ -379,141 +387,159 @@ export const LeftSidebar = ({
               </div>
             </div>
 
-            {selectedProv.campReward && (
+            {!isSelectedProvVisible ? (
               <div
                 style={{
-                  padding: '5px 7px',
-                  borderRadius: 3,
-                  background: 'rgba(120,53,15,0.4)',
-                  border: '1px solid #c9a24b',
-                  fontSize: 10.5,
+                  padding: '8px 10px',
+                  borderRadius: 4,
+                  background: 'rgba(15, 23, 42, 0.78)',
+                  border: '1px solid #475569',
+                  fontSize: 11,
+                  color: '#94a3b8',
+                  lineHeight: 1.45,
                 }}
               >
-                <strong style={{ color: '#fef08a' }}>☠ {selectedProv.campReward.label}:</strong>{' '}
-                <span style={{ color: '#facc15' }}>+{selectedProv.campReward.gold}g</span>{' '}
-                <span style={{ color: '#c084fc' }}>+{selectedProv.campReward.mana}✦</span>{' '}
-                <span style={{ color: '#38bdf8' }}>+{selectedProv.campReward.manpower}mp</span>
+                Shrouded in Fog of War. Capture an adjacent province or send a squad nearby to scout enemy forces and camp bounties.
               </div>
-            )}
-
-            {isPlayerProv && (
+            ) : (
               <>
-                <div className="wc3-command-grid">
-                  {(['fort', 'market', 'spire'] as ProvinceUpgradeId[]).map((uId) => {
-                    const def = UPGRADE_DEFINITIONS[uId]
-                    const built =
-                      (uId === 'fort' && selectedProv.hasFort) ||
-                      (uId === 'market' && selectedProv.hasMarket) ||
-                      (uId === 'spire' && selectedProv.hasSpire)
-                    const canAfford =
-                      !built && player.gold >= def.goldCost && player.mana >= def.manaCost
-                    return (
-                      <Tooltip key={uId} title={def.name} body={def.summary}>
-                        <button
-                          className="wc3-cmd-btn"
-                          style={{ width: '100%', height: 54, borderColor: built ? '#facc15' : undefined }}
-                          disabled={!canAfford}
-                          onClick={() => onBuildUpgrade(selectedProv.id, uId)}
-                        >
-                          <GameIcon id={uId} size={30} />
-                          <span>{built ? 'Built' : `${def.goldCost}g`}</span>
-                        </button>
-                      </Tooltip>
-                    )
-                  })}
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ fontSize: 10.5, color: '#fef08a', fontWeight: 700 }}>
-                    {canRecruitInProvince(selectedProv)
-                      ? 'Raise Squad Here'
-                      : 'Recruitment requires a Citadel or Control Point'}
+                {selectedProv.campReward && (
+                  <div
+                    style={{
+                      padding: '5px 7px',
+                      borderRadius: 3,
+                      background: 'rgba(120,53,15,0.4)',
+                      border: '1px solid #c9a24b',
+                      fontSize: 10.5,
+                    }}
+                  >
+                    <strong style={{ color: '#fef08a' }}>☠ {selectedProv.campReward.label}:</strong>{' '}
+                    <span style={{ color: '#facc15' }}>+{selectedProv.campReward.gold}g</span>{' '}
+                    <span style={{ color: '#c084fc' }}>+{selectedProv.campReward.mana}✦</span>{' '}
+                    <span style={{ color: '#38bdf8' }}>+{selectedProv.campReward.manpower}mp</span>
                   </div>
-                  {canRecruitInProvince(selectedProv) && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
-                      {playerTemplates.map((tpl) => {
-                        const st = computeTemplateStats(tpl)
+                )}
+
+                {isPlayerProv && (
+                  <>
+                    <div className="wc3-command-grid">
+                      {(['fort', 'market', 'spire'] as ProvinceUpgradeId[]).map((uId) => {
+                        const def = UPGRADE_DEFINITIONS[uId]
+                        const built =
+                          (uId === 'fort' && selectedProv.hasFort) ||
+                          (uId === 'market' && selectedProv.hasMarket) ||
+                          (uId === 'spire' && selectedProv.hasSpire)
                         const canAfford =
-                          player.gold >= st.goldCost &&
-                          player.mana >= st.manaCost &&
-                          player.manpower >= st.manpowerCost
+                          !built && player.gold >= def.goldCost && player.mana >= def.manaCost
                         return (
-                          <Tooltip
-                            key={tpl.id}
-                            title={`Raise ${tpl.name}`}
-                            body={`HP ${st.maxHp} · Morale ${st.maxOrg} · Cost: ${st.goldCost}g${st.manaCost > 0 ? ` ${st.manaCost}✦` : ''} ${st.manpowerCost}mp · Trains in ${st.trainTicks}t.`}
-                          >
+                          <Tooltip key={uId} title={def.name} body={def.summary}>
                             <button
                               className="wc3-cmd-btn"
-                              style={{
-                                width: '100%',
-                                height: 50,
-                                flexDirection: 'row',
-                                justifyContent: 'flex-start',
-                                gap: 6,
-                                padding: '4px 6px',
-                                textAlign: 'left',
-                              }}
+                              style={{ width: '100%', height: 54, borderColor: built ? '#facc15' : undefined }}
                               disabled={!canAfford}
-                              onClick={() => onQueueRecruitment(tpl.id, selectedProv.id)}
+                              onClick={() => onBuildUpgrade(selectedProv.id, uId)}
                             >
-                              <GameIcon id={templateIconId(tpl)} size={32} />
-                              <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                                <div style={{ fontSize: 10, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                  {tpl.name.split(' ')[0]}
-                                </div>
-                                <div style={{ fontSize: 9.5, color: '#facc15' }}>
-                                  {st.goldCost}g{st.manaCost > 0 ? ` · ${st.manaCost}✦` : ''}
-                                </div>
-                              </div>
+                              <GameIcon id={uId} size={30} />
+                              <span>{built ? 'Built' : `${def.goldCost}g`}</span>
                             </button>
                           </Tooltip>
                         )
                       })}
                     </div>
-                  )}
-                </div>
 
-                {provTrainingOrders.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    {provTrainingOrders.map((order) => {
-                      const tpl = state.templates[order.templateId]
-                      const pct = Math.round(
-                        ((order.totalTicks - order.ticksRemaining) / Math.max(1, order.totalTicks)) *
-                          100,
-                      )
-                      return (
-                        <div key={order.id} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
-                            <span style={{ color: '#fef08a' }}>Training {tpl?.name}</span>
-                            <span style={{ color: '#38bdf8' }}>{order.ticksRemaining}t</span>
-                          </div>
-                          <div className="bar-track" style={{ height: 5 }}>
-                            <div className="bar-fill" style={{ width: `${pct}%`, background: '#facc15' }} />
-                          </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <div style={{ fontSize: 10.5, color: '#fef08a', fontWeight: 700 }}>
+                        {canRecruitInProvince(selectedProv)
+                          ? 'Raise Squad Here'
+                          : 'Recruitment requires a Citadel or Control Point'}
+                      </div>
+                      {canRecruitInProvince(selectedProv) && (
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
+                          {playerTemplates.map((tpl) => {
+                            const st = computeTemplateStats(tpl)
+                            const canAfford =
+                              player.gold >= st.goldCost &&
+                              player.mana >= st.manaCost &&
+                              player.manpower >= st.manpowerCost
+                            return (
+                              <Tooltip
+                                key={tpl.id}
+                                title={`Raise ${tpl.name}`}
+                                body={`HP ${st.maxHp} · Morale ${st.maxOrg} · Cost: ${st.goldCost}g${st.manaCost > 0 ? ` ${st.manaCost}✦` : ''} ${st.manpowerCost}mp · Trains in ${st.trainTicks}t.`}
+                              >
+                                <button
+                                  className="wc3-cmd-btn"
+                                  style={{
+                                    width: '100%',
+                                    height: 50,
+                                    flexDirection: 'row',
+                                    justifyContent: 'flex-start',
+                                    gap: 6,
+                                    padding: '4px 6px',
+                                    textAlign: 'left',
+                                  }}
+                                  disabled={!canAfford}
+                                  onClick={() => onQueueRecruitment(tpl.id, selectedProv.id)}
+                                >
+                                  <GameIcon id={templateIconId(tpl)} size={32} />
+                                  <div style={{ minWidth: 0, overflow: 'hidden' }}>
+                                    <div style={{ fontSize: 10, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                      {tpl.name.split(' ')[0]}
+                                    </div>
+                                    <div style={{ fontSize: 9.5, color: '#facc15' }}>
+                                      {st.goldCost}g{st.manaCost > 0 ? ` · ${st.manaCost}✦` : ''}
+                                    </div>
+                                  </div>
+                                </button>
+                              </Tooltip>
+                            )
+                          })}
                         </div>
-                      )
-                    })}
-                  </div>
+                      )}
+                    </div>
+
+                    {provTrainingOrders.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        {provTrainingOrders.map((order) => {
+                          const tpl = state.templates[order.templateId]
+                          const pct = Math.round(
+                            ((order.totalTicks - order.ticksRemaining) / Math.max(1, order.totalTicks)) *
+                              100,
+                          )
+                          return (
+                            <div key={order.id} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
+                                <span style={{ color: '#fef08a' }}>Training {tpl?.name}</span>
+                                <span style={{ color: '#38bdf8' }}>{order.ticksRemaining}t</span>
+                              </div>
+                              <div className="bar-track" style={{ height: 5 }}>
+                                <div className="bar-fill" style={{ width: `${pct}%`, background: '#facc15' }} />
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </>
                 )}
+
+                {Object.values(state.squads)
+                  .filter((s) => s.provinceId === selectedProv.id)
+                  .map((sq) => (
+                    <button
+                      key={sq.id}
+                      className="btn"
+                      style={{ justifyContent: 'space-between', padding: '4px 7px', fontSize: 10.5 }}
+                      onClick={(e) => onSelectSquad(sq.id, e.shiftKey)}
+                    >
+                      <span>
+                        {state.templates[sq.templateId]?.icon ?? '⚔'} {sq.name}
+                      </span>
+                      <span style={{ color: '#38bdf8' }}>{Math.round(sq.org)}/{sq.maxOrg}</span>
+                    </button>
+                  ))}
               </>
             )}
-
-            {Object.values(state.squads)
-              .filter((s) => s.provinceId === selectedProv.id)
-              .map((sq) => (
-                <button
-                  key={sq.id}
-                  className="btn"
-                  style={{ justifyContent: 'space-between', padding: '4px 7px', fontSize: 10.5 }}
-                  onClick={(e) => onSelectSquad(sq.id, e.shiftKey)}
-                >
-                  <span>
-                    {state.templates[sq.templateId]?.icon ?? '⚔'} {sq.name}
-                  </span>
-                  <span style={{ color: '#38bdf8' }}>{Math.round(sq.org)}/{sq.maxOrg}</span>
-                </button>
-              ))}
           </>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, flex: 1, textAlign: 'center', padding: '6px 4px' }}>

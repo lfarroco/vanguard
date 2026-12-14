@@ -442,6 +442,32 @@ const handleBrokenDefender = (
   }
 }
 
+export const computeVisibleProvinces = (
+  factionId: FactionId,
+  provinces: Record<string, Province>,
+  squads: Record<string, Squad>,
+): Set<string> => {
+  const visible = new Set<string>()
+  for (const prov of Object.values(provinces)) {
+    if (prov.ownerId !== factionId) continue
+    visible.add(prov.id)
+    for (const nId of prov.neighbors) {
+      visible.add(nId)
+    }
+  }
+  for (const sq of Object.values(squads)) {
+    if (sq.factionId !== factionId) continue
+    visible.add(sq.provinceId)
+    const p = provinces[sq.provinceId]
+    if (p) {
+      for (const nId of p.neighbors) {
+        visible.add(nId)
+      }
+    }
+  }
+  return visible
+}
+
 export const computeSuppliedProvinces = (
   factionId: FactionId,
   provinces: Record<string, Province>,

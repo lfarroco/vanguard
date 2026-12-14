@@ -1,5 +1,10 @@
 import { estimateCombatOutcome } from '../game/combat'
-import { computeSuppliedProvinces, isBlockedByTruce, isTruceActive } from '../game/simulation'
+import {
+  computeSuppliedProvinces,
+  computeVisibleProvinces,
+  isBlockedByTruce,
+  isTruceActive,
+} from '../game/simulation'
 import type { CampReward, CombatForecast, FactionId, GameState, Squad, SquadStatus } from '../game/types'
 import type { OverlayRegistry } from '../render/scene'
 import { FactionFlag } from './FactionFlag'
@@ -55,10 +60,19 @@ type SquadNameplateGroup = {
   avgProgress: number | null
 }
 
-const buildNameplateGroups = (state: GameState): SquadNameplateGroup[] => {
+const buildNameplateGroups = (
+  state: GameState,
+  visibleProvs: Set<string>,
+): SquadNameplateGroup[] => {
   const buckets = new Map<string, Squad[]>()
 
   for (const sq of Object.values(state.squads)) {
+    const isVisible =
+      sq.factionId === state.playerFactionId ||
+      visibleProvs.has(sq.provinceId) ||
+      Boolean(sq.movement && visibleProvs.has(sq.movement.toProvinceId))
+    if (!isVisible) continue
+
     const key = sq.movement
       ? `move:${sq.factionId}:${sq.movement.fromProvinceId}->${sq.movement.toProvinceId}:${sq.status}`
       : `prov:${sq.factionId}:${sq.provinceId}`
@@ -119,7 +133,12 @@ export const MapOverlays = ({
   onSelectSquadGroup,
   onSelectBattle,
 }: MapOverlaysProps) => {
-  const groups = buildNameplateGroups(state)
+  const visibleProvs = computeVisibleProvinces(
+    state.playerFactionId,
+    state.provinces,
+    state.squads,
+  )
+  const groups = buildNameplateGroups(state, visibleProvs)
   const suppliedByFaction: Record<FactionId, Set<string>> = {
     valoria: computeSuppliedProvinces('valoria', state.provinces),
     ironhold: computeSuppliedProvinces('ironhold', state.provinces),
@@ -141,7 +160,7 @@ export const MapOverlays = ({
     hoveredProv !== null &&
     isBlockedByTruce(state.playerFactionId, hoveredProv.ownerId, isTruceActive(state))
   const hoverForecast =
-    hoveredProv && !truceBlocked && playerSelectedIds.length > 0
+    hoveredProv && visibleProvs.has(hoveredProv.id) && !truceBlocked && playerSelectedIds.length > 0
       ? estimateCombatOutcome(playerSelectedIds, hoveredProv.id, state, suppliedByFaction)
       : null
 
@@ -158,7 +177,7 @@ export const MapOverlays = ({
             )
           }}
         >
-          <div className="prov-label">
+          <div className="prov-label" style={{ opacity: visibleProvs.has(prov.id) ? 0.92 : 0.42 }}>
             {prov.isCapital ? '♛ ' : ''}
             {prov.name}
           </div>
@@ -237,7 +256,13 @@ export const MapOverlays = ({
         )
       })}
 
-      {Object.values(state.battles).map((bat) => {
+      {Object.values(state.battles)
+        .filter(
+          (bat) =>
+            visibleProvs.has(bat.targetProvinceId) ||
+            bat.originProvinceIds.some((oId) => visibleProvs.has(oId)),
+        )
+        .map((bat) => {
         const isPlayerAttacker = bat.attackerFactionId === state.playerFactionId
         const isPlayerDefender = bat.defenderFactionId === state.playerFactionId
         const playerProgress = isPlayerDefender ? 100 - bat.progress : bat.progress
@@ -342,7 +367,7 @@ export const MapOverlays = ({
         })}
 
       {Object.values(state.provinces)
-        .filter((prov) => prov.siegeProgress > 0)
+        .filter((prov) => prov.siegeProgress > 0 && visibleProvs.has(prov.id))
         .map((prov) => (
           <div
             key={`siege-${prov.id}`}

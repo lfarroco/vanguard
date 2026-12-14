@@ -121,47 +121,64 @@ type SiteSeed = {
 }
 
 const SITE_SEEDS: SiteSeed[] = [
-  { name: 'Valenhold', x: -18.2, z: 0.4, ownerId: 'valoria', terrain: 'citadel', isCapital: true, isControlPoint: true, camp: null },
-  { name: 'Sunspire', x: -13.4, z: 0.6, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
-  { name: 'Oakhaven', x: -15.4, z: 6.2, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Dreadmoor', x: -15.6, z: -5.6, ownerId: 'neutral', terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Westmarch', x: -10.5, z: 10.0, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Ironcrag', x: -10.4, z: -9.8, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
+  { name: 'Valenhold', x: -22.2, z: 0.4, ownerId: 'valoria', terrain: 'citadel', isCapital: true, isControlPoint: true, camp: null },
+  { name: 'Sunspire', x: -17.4, z: 0.5, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
+  { name: 'Greenhollow', x: -21.8, z: 7.0, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
+  { name: 'Mistwood', x: -21.6, z: -6.4, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Oakhaven', x: -16.8, z: 6.4, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Dreadmoor', x: -16.8, z: -5.8, ownerId: 'neutral', terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Stonereach', x: -16.4, z: 12.2, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Wolfcrag', x: -16.2, z: -12.0, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
 
-  { name: 'Silverbrook', x: -9.4, z: 4.8, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Ashenford', x: -9.6, z: -4.2, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Frostpeak', x: -5.2, z: -10.4, ownerId: 'neutral', terrain: 'peaks', isCapital: false, isControlPoint: false, camp: null },
-  { name: 'Silverkeep', x: -5.4, z: 9.6, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
-  { name: 'Gilded Vale', x: -5.0, z: 3.4, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Hammerfall', x: -5.2, z: -3.2, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Westmarch', x: -11.4, z: 12.4, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Silverbrook', x: -11.6, z: 6.0, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Amberfield', x: -11.8, z: 0.2, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Ashenford', x: -11.6, z: -5.6, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Ironcrag', x: -11.4, z: -11.8, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
 
-  { name: 'Redwatch', x: -0.4, z: -10.2, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Cinderfell', x: -0.2, z: -4.8, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'golems' },
-  { name: 'Crownreach', x: 0.0, z: 0.0, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'dragon' },
-  { name: 'Briarheart', x: 0.2, z: 5.0, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'golems' },
-  { name: 'Titans Spine', x: 0.4, z: 10.4, ownerId: 'neutral', terrain: 'peaks', isCapital: false, isControlPoint: false, camp: null },
+  { name: 'Silverkeep', x: -6.0, z: 12.6, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
+  { name: 'Gilded Vale', x: -6.0, z: 6.6, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Brightwater', x: -6.2, z: 1.2, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Hammerfall', x: -6.0, z: -4.4, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Northwatch', x: -6.0, z: -10.2, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Frostpeak', x: -6.2, z: -15.2, ownerId: 'neutral', terrain: 'peaks', isCapital: false, isControlPoint: false, camp: null },
 
-  { name: 'Mossridge', x: 5.0, z: 3.2, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Voidspire', x: 5.2, z: -3.4, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Shadowmere', x: 5.2, z: -10.2, ownerId: 'neutral', terrain: 'peaks', isCapital: false, isControlPoint: false, camp: null },
-  { name: 'Emerald Glade', x: 5.4, z: 9.6, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Willowfen', x: 9.6, z: 4.4, ownerId: 'neutral', terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Nighthollow', x: 9.4, z: -4.6, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Suncoast', x: -0.4, z: 13.8, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Briarheart', x: -0.2, z: 7.4, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'golems' },
+  { name: 'Highroad', x: -0.4, z: 3.0, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Crownreach', x: 0.0, z: -1.6, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'dragon' },
+  { name: 'Cinderfell', x: -0.2, z: -7.2, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'golems' },
+  { name: 'Redwatch', x: 0.0, z: -13.0, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
 
-  { name: 'Thornwood', x: 10.4, z: 9.8, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
-  { name: 'Dreadspire', x: 10.6, z: -9.8, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
-  { name: 'Starleaf', x: 15.4, z: 5.8, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Ashwatch', x: 15.6, z: -6.0, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Cinderplains', x: 13.4, z: -0.4, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
-  { name: 'Obsidian Gate', x: 18.2, z: -0.4, ownerId: 'ironhold', terrain: 'citadel', isCapital: true, isControlPoint: true, camp: null },
+  { name: 'Amberbay', x: 5.6, z: 13.4, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Emerald Glade', x: 5.8, z: 7.6, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Mossridge', x: 5.8, z: 2.2, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Voidspire', x: 5.8, z: -3.6, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Stormpass', x: 5.8, z: -9.4, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Shadowmere', x: 6.0, z: -15.0, ownerId: 'neutral', terrain: 'peaks', isCapital: false, isControlPoint: false, camp: null },
 
-  { name: 'Greenhollow', x: -18.8, z: 6.4, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
-  { name: 'Mistwood', x: -18.8, z: -6.2, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Stonereach', x: -14.2, z: 10.4, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Wolfcrag', x: -14.2, z: -10.2, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { name: 'Scorchfield', x: 18.8, z: 6.0, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
-  { name: 'Brimstone', x: 18.8, z: -6.2, ownerId: 'neutral', terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { name: 'Redcliff', x: 14.4, z: -10.2, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Thornwood', x: 11.4, z: 12.2, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
+  { name: 'Willowfen', x: 11.6, z: 6.2, ownerId: 'neutral', terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Ashfields', x: 11.8, z: 0.2, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Nighthollow', x: 11.6, z: -5.8, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Dreadspire', x: 11.4, z: -11.8, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
+
+  { name: 'Goldshore', x: 16.4, z: 12.0, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Starleaf', x: 16.8, z: 6.0, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Cinderplains', x: 17.4, z: -0.4, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
+  { name: 'Ashwatch', x: 16.8, z: -6.2, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Redcliff', x: 16.4, z: -12.0, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+
+  { name: 'Scorchfield', x: 21.8, z: 6.6, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
+  { name: 'Obsidian Gate', x: 22.2, z: -0.4, ownerId: 'ironhold', terrain: 'citadel', isCapital: true, isControlPoint: true, camp: null },
+  { name: 'Brimstone', x: 21.8, z: -6.8, ownerId: 'neutral', terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'bandits' },
+
+  { name: 'Pinehaven', x: -11.2, z: 16.2, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Southwatch', x: 0.2, z: 16.6, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Saltmarsh', x: 11.2, z: 16.0, ownerId: 'neutral', terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Coldpeak', x: -11.2, z: -15.8, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Blackcrag', x: 11.4, z: -15.8, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Titans Spine', x: -0.4, z: 10.6, ownerId: 'neutral', terrain: 'peaks', isCapital: false, isControlPoint: false, camp: null },
 ]
 
 const TERRAIN_ELEVATION: Record<TerrainType, number> = {
@@ -234,7 +251,7 @@ export const createInitialFactions = (): Record<FactionId, Faction> => ({
 
 export const generateProvinces = (seed = 1042): Record<string, Province> => {
   const rng = createSeededRandom(seed)
-  const bounds = createIslandBounds(23.5, 14.8, 18, rng)
+  const bounds = createIslandBounds(28.0, 18.6, 20, rng)
 
   const jitteredSites = SITE_SEEDS.map((s) => ({
     ...s,

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { getSquadWorldPosition } from '../game/simulation'
+import { computeVisibleProvinces, getSquadWorldPosition } from '../game/simulation'
 import type { GameState, MapMode, Province, Squad, UnitTypeId, Vec2 } from '../game/types'
 import { ALL_UNIT_TYPE_LIST, TERRAIN_MODIFIERS } from '../game/units'
 
@@ -1069,8 +1069,8 @@ export const createSceneController = (
   let currentMapMode: MapMode = 'political'
   let hoveredProvId: string | null = null
 
-  const cameraTarget = new THREE.Vector3(-12, 0, 1)
-  let cameraDistance = 24
+  const cameraTarget = new THREE.Vector3(-17, 0, 1)
+  let cameraDistance = 26
   let cameraAzimuth = 0
   const cameraPolar = 0.88
 
@@ -1188,13 +1188,13 @@ export const createSceneController = (
 
         cameraTarget.x = THREE.MathUtils.clamp(
           cameraTarget.x - (rightX * dx - forwardX * dy) * panSpeed,
-          -25,
-          25,
+          -30,
+          30,
         )
         cameraTarget.z = THREE.MathUtils.clamp(
           cameraTarget.z - (rightZ * dx - forwardZ * dy) * panSpeed,
-          -16,
-          16,
+          -20,
+          20,
         )
       }
       return
@@ -1269,7 +1269,7 @@ export const createSceneController = (
 
   const onWheel = (e: WheelEvent) => {
     e.preventDefault()
-    cameraDistance = THREE.MathUtils.clamp(cameraDistance + e.deltaY * 0.018, 10, 42)
+    cameraDistance = THREE.MathUtils.clamp(cameraDistance + e.deltaY * 0.018, 10, 52)
   }
 
   renderer.domElement.addEventListener('pointerdown', onPointerDown)
@@ -1295,9 +1295,15 @@ export const createSceneController = (
 
   const updateProvinceHighlights = () => {
     const canOrder = hasMovableSelection()
+    const visibleProvs = computeVisibleProvinces(
+      currentState.playerFactionId,
+      currentState.provinces,
+      currentState.squads,
+    )
     for (const prov of Object.values(currentState.provinces)) {
       const vis = provinceVisuals[prov.id]
       if (!vis) continue
+      const isVisible = visibleProvs.has(prov.id)
       const ownerColor = currentState.factions[prov.ownerId].color
       const glowBorderColor =
         prov.ownerId === 'valoria'
@@ -1320,10 +1326,14 @@ export const createSceneController = (
       const base = TERRAIN_MODIFIERS[prov.terrain].isImpassable
         ? new THREE.Color('#475569')
         : currentMapMode === 'political'
-          ? prov.ownerId === 'neutral'
+          ? prov.ownerId === 'neutral' || !isVisible
             ? blendColors('#4e5d52', terrainColor, 0.22)
             : blendColors(ownerColor, '#1e293b', 0.2)
           : terrainRegional
+
+      if (!isVisible) {
+        base.lerp(new THREE.Color('#0b1320'), 0.68)
+      }
 
       if (prov.id === currentSelectedProv) {
         base.lerp(new THREE.Color('#fef08a'), 0.24)
@@ -1331,7 +1341,7 @@ export const createSceneController = (
         vis.borderMaterial.opacity = 1
       } else if (prov.id === hoveredProvId) {
         base.lerp(new THREE.Color('#ffffff'), 0.16)
-        if (canOrder) {
+        if (canOrder && isVisible) {
           vis.borderMaterial.color.set(
             prov.ownerId === currentState.playerFactionId ? '#4ade80' : '#f87171',
           )
@@ -1339,6 +1349,9 @@ export const createSceneController = (
           vis.borderMaterial.color.set('#f8fafc')
         }
         vis.borderMaterial.opacity = 1
+      } else if (!isVisible) {
+        vis.borderMaterial.color.set('#1e293b')
+        vis.borderMaterial.opacity = 0.28
       } else {
         vis.borderMaterial.color.set(glowBorderColor)
         vis.borderMaterial.opacity = isFrontline ? 0.92 : 0.45
@@ -1346,7 +1359,7 @@ export const createSceneController = (
 
       vis.material.color.copy(base)
       if (vis.flagMaterial) {
-        vis.flagMaterial.color.set(ownerColor)
+        vis.flagMaterial.color.set(isVisible ? ownerColor : '#475569')
       }
 
       const topY = prov.elevation + 0.06
@@ -1438,11 +1451,24 @@ export const createSceneController = (
       }
     }
 
+    const visibleProvs = computeVisibleProvinces(
+      currentState.playerFactionId,
+      currentState.provinces,
+      currentState.squads,
+    )
+
     for (const sq of Object.values(currentState.squads)) {
       if (!sq.movement) continue
       const fromProv = currentState.provinces[sq.movement.fromProvinceId]
       const toProv = currentState.provinces[sq.movement.toProvinceId]
       if (!fromProv || !toProv) continue
+      if (
+        sq.factionId !== currentState.playerFactionId &&
+        !visibleProvs.has(fromProv.id) &&
+        !visibleProvs.has(toProv.id)
+      ) {
+        continue
+      }
 
       const isAttack = toProv.ownerId !== sq.factionId && !sq.movement.isRetreat
       const lineColor = sq.movement.isRetreat
@@ -1477,6 +1503,11 @@ export const createSceneController = (
   }
 
   const syncVisualEntities = () => {
+    const visibleProvs = computeVisibleProvinces(
+      currentState.playerFactionId,
+      currentState.provinces,
+      currentState.squads,
+    )
     const squadList = Object.values(currentState.squads)
     const activeSquadIds = new Set(squadList.map((s) => s.id))
 
@@ -1521,8 +1552,14 @@ export const createSceneController = (
         vis.bodyGroup.rotation.y = Math.atan2(dx * dir, dz * dir)
       }
 
+      const isSquadVisible =
+        sq.factionId === currentState.playerFactionId ||
+        visibleProvs.has(sq.provinceId) ||
+        Boolean(sq.movement && visibleProvs.has(sq.movement.toProvinceId))
+      vis.group.visible = isSquadVisible
+
       const isSelected = currentSelectedSquads.includes(sq.id)
-      vis.ringMaterial.opacity = isSelected ? 0.95 : 0
+      vis.ringMaterial.opacity = isSelected && isSquadVisible ? 0.95 : 0
       vis.ringMaterial.color.set(sq.factionId === currentState.playerFactionId ? '#facc15' : '#f87171')
     }
 
@@ -1545,6 +1582,9 @@ export const createSceneController = (
       const targetProv = currentState.provinces[bat.targetProvinceId]
       const y = (targetProv?.elevation ?? 0.8) + 0.16
       vis.group.position.set(bat.position.x, y, bat.position.z)
+      vis.group.visible =
+        visibleProvs.has(bat.targetProvinceId) ||
+        bat.originProvinceIds.some((oId) => visibleProvs.has(oId))
     }
 
     updateProvinceHighlights()
@@ -1660,8 +1700,8 @@ export const createSceneController = (
     if (pressedKeys.has('q')) cameraAzimuth -= 1.3 * dt
     if (pressedKeys.has('e')) cameraAzimuth += 1.3 * dt
 
-    cameraTarget.x = THREE.MathUtils.clamp(cameraTarget.x, -25, 25)
-    cameraTarget.z = THREE.MathUtils.clamp(cameraTarget.z, -16, 16)
+    cameraTarget.x = THREE.MathUtils.clamp(cameraTarget.x, -30, 30)
+    cameraTarget.z = THREE.MathUtils.clamp(cameraTarget.z, -20, 20)
     updateCameraTransform()
 
     for (const c of clouds) {
@@ -1749,8 +1789,8 @@ export const createSceneController = (
     },
     overlayRegistry,
     focusPosition: (pos) => {
-      cameraTarget.x = THREE.MathUtils.clamp(pos.x, -25, 25)
-      cameraTarget.z = THREE.MathUtils.clamp(pos.z, -16, 16)
+      cameraTarget.x = THREE.MathUtils.clamp(pos.x, -30, 30)
+      cameraTarget.z = THREE.MathUtils.clamp(pos.z, -20, 20)
     },
     dispose: () => {
       cancelAnimationFrame(rafId)
