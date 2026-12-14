@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { createInitialGameState } from './mapGen'
 import {
   advanceTick,
+  buildProvinceUpgrade,
   computeEdgeMoveCost,
+  computeSuppliedProvinces,
   findProvincePath,
   HALFWAY_THRESHOLD,
   issueMoveOrder,
   ROAD_MOVE_COST,
+  setFactionStance,
 } from './simulation'
-import { TERRAIN_MODIFIERS } from './units'
+import { isTemplateFlying, TERRAIN_MODIFIERS } from './units'
 
 describe('halfway combat simulation', () => {
   it('does not start combat before 50% movement, then triggers multi-tick combat at 50%', () => {
@@ -282,5 +285,51 @@ describe('halfway combat simulation', () => {
     }
 
     expect(hpAfterRetreat).toBeLessThanOrEqual(hpBeforeRetreat * 0.8)
+  })
+
+  it('supports flying Gryphon Riders, supply cut-offs, province upgrades, stances, and 120-tick stability', () => {
+    let state = createInitialGameState(1042, 'standard')
+
+    const skywingTpl = state.templates['valoria-skywing']
+    expect(skywingTpl).toBeDefined()
+    expect(isTemplateFlying(skywingTpl)).toBe(true)
+
+    const valoriaProv = Object.values(state.provinces).find(
+      (p) => p.ownerId === 'valoria' && !TERRAIN_MODIFIERS[p.terrain].isImpassable,
+    )!
+    state = buildProvinceUpgrade(state, 'valoria', valoriaProv.id, 'fort')
+    expect(state.provinces[valoriaProv.id].hasFort).toBe(true)
+
+    state = setFactionStance(state, 'valoria', 'vanguard')
+    expect(state.factions.valoria.stance).toBe('vanguard')
+
+    const isolatedProv = Object.values(state.provinces).find(
+      (p) =>
+        p.ownerId === 'ironhold' &&
+        !p.isCapital &&
+        p.terrain !== 'citadel' &&
+        !TERRAIN_MODIFIERS[p.terrain].isImpassable &&
+        p.neighbors.every((nId) => state.provinces[nId].ownerId === 'ironhold'),
+    )
+    if (isolatedProv) {
+      const cutProvs = {
+        ...state.provinces,
+        [isolatedProv.id]: { ...isolatedProv, ownerId: 'valoria' as const },
+      }
+      const valoriaSupply = computeSuppliedProvinces('valoria', cutProvs)
+      expect(valoriaSupply.has(isolatedProv.id)).toBe(false)
+    }
+
+    for (let i = 0; i < 120; i++) {
+      state = advanceTick(state)
+    }
+
+    expect(state.tick).toBe(120)
+    expect(Number.isFinite(state.factions.valoria.gold)).toBe(true)
+    expect(Number.isFinite(state.factions.ironhold.gold)).toBe(true)
+    for (const sq of Object.values(state.squads)) {
+      expect(Number.isFinite(sq.hp)).toBe(true)
+      expect(Number.isFinite(sq.org)).toBe(true)
+    }
   })
 })

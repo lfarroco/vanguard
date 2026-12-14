@@ -16,12 +16,21 @@ export type ProjectedOverlayData = {
   battles: Record<string, ScreenMarker>
 }
 
+export type SelectionBoxRect = {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+}
+
 export type SceneCallbacks = {
   onSelectProvince: (provinceId: string | null) => void
   onSelectSquad: (squadId: string, additive: boolean) => void
+  onSelectSquadsInBox: (squadIds: string[], additive: boolean) => void
   onSelectBattle: (battleId: string) => void
   onOrderMove: (targetProvinceId: string) => void
   onHoverProvince: (provinceId: string | null) => void
+  onSelectionBoxChange: (rect: SelectionBoxRect | null) => void
   onProjectedUpdate: (data: ProjectedOverlayData) => void
 }
 
@@ -44,6 +53,9 @@ type ProvinceVisual = {
   borderMesh: THREE.Mesh
   borderMaterial: THREE.MeshBasicMaterial
   flagMaterial: THREE.MeshStandardMaterial | null
+  fortMesh: THREE.Group | null
+  marketMesh: THREE.Group | null
+  spireMesh: THREE.Group | null
 }
 
 type SquadVisual = {
@@ -78,7 +90,7 @@ const blendColors = (hexA: string, hexB: string, weightB: number): THREE.Color =
 }
 
 const getDominantUnit = (sq: Squad): UnitTypeId => {
-  const priority: UnitTypeId[] = ['knights', 'mages', 'paladins', 'siege', 'archers', 'footmen']
+  const priority: UnitTypeId[] = ['gryphons', 'knights', 'mages', 'paladins', 'siege', 'archers', 'footmen']
   let best: UnitTypeId = 'footmen'
   let bestCount = -1
   for (const u of priority) {
@@ -393,6 +405,49 @@ const buildProvinceRoads = (
   return group
 }
 
+const buildWatchtower = (): THREE.Group => {
+  const g = new THREE.Group()
+  const stone = new THREE.MeshStandardMaterial({ color: '#cbd5e1', flatShading: true, roughness: 0.8 })
+  const dark = new THREE.MeshStandardMaterial({ color: '#475569', flatShading: true, roughness: 0.85 })
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.23, 0.72, 6), stone)
+  tower.position.y = 0.36
+  tower.castShadow = true
+  g.add(tower)
+  const battlement = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.16, 6), dark)
+  battlement.position.y = 0.76
+  g.add(battlement)
+  return g
+}
+
+const buildGuildhall = (): THREE.Group => {
+  const g = new THREE.Group()
+  const wall = new THREE.MeshStandardMaterial({ color: '#e2d4b7', flatShading: true, roughness: 0.85 })
+  const roof = new THREE.MeshStandardMaterial({ color: '#b45309', flatShading: true, roughness: 0.75 })
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.34), wall)
+  body.position.y = 0.14
+  body.castShadow = true
+  g.add(body)
+  const top = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.26, 4), roof)
+  top.position.y = 0.4
+  top.rotation.y = Math.PI / 4
+  g.add(top)
+  return g
+}
+
+const buildArcaneSpire = (): THREE.Group => {
+  const g = new THREE.Group()
+  const stone = new THREE.MeshStandardMaterial({ color: '#3b2d54', flatShading: true, roughness: 0.75 })
+  const crystalMat = new THREE.MeshBasicMaterial({ color: '#c084fc' })
+  const shaft = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.88, 5), stone)
+  shaft.position.y = 0.44
+  shaft.castShadow = true
+  g.add(shaft)
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), crystalMat)
+  crystal.position.y = 1.04
+  g.add(crystal)
+  return g
+}
+
 const buildMiniSoldier = (
   dominantUnit: UnitTypeId,
   armorMat: THREE.MeshStandardMaterial,
@@ -402,7 +457,33 @@ const buildMiniSoldier = (
 ): THREE.Group => {
   const fig = new THREE.Group()
 
-  if (dominantUnit === 'knights') {
+  if (dominantUnit === 'gryphons') {
+    const bodyMat = new THREE.MeshStandardMaterial({ color: '#d97706', flatShading: true, roughness: 0.75 })
+    const wingMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', flatShading: true, roughness: 0.7 })
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.36), bodyMat)
+    body.position.set(0, 0.65, 0)
+    body.castShadow = true
+    fig.add(body)
+
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.18, 4), wingMat)
+    head.position.set(0, 0.72, 0.24)
+    head.rotation.x = Math.PI / 2
+    fig.add(head)
+
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.18), wingMat)
+    wingL.position.set(-0.24, 0.74, 0.02)
+    wingL.rotation.z = 0.28
+    fig.add(wingL)
+
+    const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.18), wingMat)
+    wingR.position.set(0.24, 0.74, 0.02)
+    wingR.rotation.z = -0.28
+    fig.add(wingR)
+
+    const rider = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.2, 5), bannerMat)
+    rider.position.set(0, 0.82, -0.02)
+    fig.add(rider)
+  } else if (dominantUnit === 'knights') {
     const horseMat = new THREE.MeshStandardMaterial({ color: '#6b4423', flatShading: true, roughness: 0.8 })
     const horseBody = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.38), horseMat)
     horseBody.position.set(0, 0.24, 0)
@@ -530,10 +611,10 @@ const buildSquadMesh = (
     bodyGroup.add(crew)
   } else {
     const formationOffsets =
-      dominantUnit === 'knights'
+      dominantUnit === 'knights' || dominantUnit === 'gryphons'
         ? [
-            [-0.2, 0.1],
-            [0.2, 0.1],
+            [-0.22, 0.1],
+            [0.22, 0.1],
           ]
         : [
             [-0.22, 0.12],
@@ -884,6 +965,9 @@ export const createSceneController = (
       borderMesh,
       borderMaterial: borderMat,
       flagMaterial,
+      fortMesh: null,
+      marketMesh: null,
+      spireMesh: null,
     }
   }
 
@@ -927,6 +1011,7 @@ export const createSceneController = (
   window.addEventListener('keyup', onKeyUp)
 
   let isDragging = false
+  let isBoxSelecting = false
   let dragButton = -1
   let dragStartX = 0
   let dragStartY = 0
@@ -969,6 +1054,13 @@ export const createSceneController = (
   }
 
   const onPointerDown = (e: PointerEvent) => {
+    if (e.button === 0 && e.target === renderer.domElement) {
+      isBoxSelecting = true
+      dragStartX = e.clientX
+      dragStartY = e.clientY
+      movedDuringDrag = false
+      return
+    }
     if (e.button === 1 || e.button === 2) {
       isDragging = true
       dragButton = e.button
@@ -981,6 +1073,19 @@ export const createSceneController = (
   }
 
   const onPointerMove = (e: PointerEvent) => {
+    if (isBoxSelecting) {
+      const dist = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY)
+      if (dist > 8) {
+        movedDuringDrag = true
+        callbacks.onSelectionBoxChange({
+          x1: dragStartX,
+          y1: dragStartY,
+          x2: e.clientX,
+          y2: e.clientY,
+        })
+      }
+      return
+    }
     if (isDragging) {
       const dx = e.clientX - lastPointerX
       const dy = e.clientY - lastPointerY
@@ -1021,6 +1126,37 @@ export const createSceneController = (
 
   const onPointerUp = (e: PointerEvent) => {
     if (e.button === 0) {
+      const wasBox = isBoxSelecting && movedDuringDrag
+      isBoxSelecting = false
+      callbacks.onSelectionBoxChange(null)
+
+      if (wasBox) {
+        const minX = Math.min(dragStartX, e.clientX)
+        const maxX = Math.max(dragStartX, e.clientX)
+        const minY = Math.min(dragStartY, e.clientY)
+        const maxY = Math.max(dragStartY, e.clientY)
+        const rect = renderer.domElement.getBoundingClientRect()
+        const pickedIds: string[] = []
+        for (const [id, vis] of Object.entries(squadVisuals)) {
+          const sq = currentState.squads[id]
+          if (!sq || sq.factionId !== currentState.playerFactionId) continue
+          const screen = projectPoint(
+            new THREE.Vector3(vis.group.position.x, vis.group.position.y + 0.5, vis.group.position.z),
+            rect.width,
+            rect.height,
+          )
+          const sx = screen.x + rect.left
+          const sy = screen.y + rect.top
+          if (screen.visible && sx >= minX && sx <= maxX && sy >= minY && sy <= maxY) {
+            pickedIds.push(id)
+          }
+        }
+        if (pickedIds.length > 0) {
+          callbacks.onSelectSquadsInBox(pickedIds, e.shiftKey)
+        }
+        return
+      }
+
       if (e.target !== renderer.domElement) return
       const sqId = pickSquad(e.clientX, e.clientY)
       if (sqId) {
@@ -1118,6 +1254,26 @@ export const createSceneController = (
       vis.material.color.copy(base)
       if (vis.flagMaterial) {
         vis.flagMaterial.color.set(ownerColor)
+      }
+
+      const topY = prov.elevation + 0.06
+      if (prov.hasFort && !vis.fortMesh) {
+        const fort = buildWatchtower()
+        fort.position.set(prov.center.x - 0.72, topY, prov.center.z - 0.52)
+        vis.group.add(fort)
+        vis.fortMesh = fort
+      }
+      if (prov.hasMarket && !vis.marketMesh) {
+        const market = buildGuildhall()
+        market.position.set(prov.center.x + 0.68, topY, prov.center.z - 0.48)
+        vis.group.add(market)
+        vis.marketMesh = market
+      }
+      if (prov.hasSpire && !vis.spireMesh) {
+        const spire = buildArcaneSpire()
+        spire.position.set(prov.center.x - 0.55, topY, prov.center.z + 0.68)
+        vis.group.add(spire)
+        vis.spireMesh = spire
       }
     }
   }

@@ -1,9 +1,11 @@
-import type { FactionId, GameState, Squad } from './types'
-import { computeTemplateStats, TERRAIN_MODIFIERS } from './units'
+import type { FactionId, GameState, ProvinceUpgradeId, RealmStance, Squad } from './types'
+import { computeTemplateStats, isTemplateFlying, TERRAIN_MODIFIERS, UPGRADE_DEFINITIONS } from './units'
 
 export type AiAction =
   | { type: 'move'; squadId: string; targetProvinceId: string }
   | { type: 'recruit'; factionId: FactionId; templateId: string; provinceId: string }
+  | { type: 'upgrade'; factionId: FactionId; provinceId: string; upgradeId: ProvinceUpgradeId }
+  | { type: 'stance'; factionId: FactionId; stance: RealmStance }
 
 export const planAiActions = (state: GameState): AiAction[] => {
   const actions: AiAction[] = []
@@ -13,13 +15,27 @@ export const planAiActions = (state: GameState): AiAction[] => {
     const faction = state.factions[factionId]
     if (faction.isPlayer) continue
 
-    const ownedProvs = Object.values(state.provinces).filter((p) => p.ownerId === factionId)
+    const ownedProvs = Object.values(state.provinces).filter(
+      (p) => p.ownerId === factionId && !TERRAIN_MODIFIERS[p.terrain].isImpassable,
+    )
     if (ownedProvs.length === 0) continue
 
     const factionSquads = Object.values(state.squads).filter((s) => s.factionId === factionId)
+    const enemySquads = Object.values(state.squads).filter((s) => s.factionId !== factionId)
     const activeOrders = state.recruitmentQueue.filter((r) => r.factionId === factionId)
 
-    if (factionSquads.length + activeOrders.length < Math.min(8, ownedProvs.length + 2)) {
+    const desiredStance: RealmStance =
+      factionSquads.length >= enemySquads.length + 1
+        ? 'vanguard'
+        : ownedProvs.length < 9
+          ? 'bulwark'
+          : 'balanced'
+    if (faction.stance !== desiredStance && state.tick % 30 === 0) {
+      actions.push({ type: 'stance', factionId, stance: desiredStance })
+    }
+
+    const maxSquads = state.difficulty === 'brutal' ? 10 : state.difficulty === 'standard' ? 8 : 6
+    if (factionSquads.length + activeOrders.length < Math.min(maxSquads, ownedProvs.length + 2)) {
       const factionTemplates = Object.values(state.templates).filter(
         (t) => t.factionId === factionId,
       )
@@ -41,6 +57,32 @@ export const planAiActions = (state: GameState): AiAction[] => {
           templateId: pick.id,
           provinceId: capital.id,
         })
+      }
+    }
+
+    if (faction.gold >= 260) {
+      const borderWithoutFort = ownedProvs.find(
+        (p) =>
+          !p.hasFort &&
+          p.neighbors.some((nId) => state.provinces[nId]?.ownerId !== factionId),
+      )
+      if (borderWithoutFort && faction.gold >= UPGRADE_DEFINITIONS.fort.goldCost + 120) {
+        actions.push({
+          type: 'upgrade',
+          factionId,
+          provinceId: borderWithoutFort.id,
+          upgradeId: 'fort',
+        })
+      } else {
+        const provWithoutMarket = ownedProvs.find((p) => !p.hasMarket)
+        if (provWithoutMarket && faction.gold >= UPGRADE_DEFINITIONS.market.goldCost + 140) {
+          actions.push({
+            type: 'upgrade',
+            factionId,
+            provinceId: provWithoutMarket.id,
+            upgradeId: 'market',
+          })
+        }
       }
     }
 
@@ -70,10 +112,16 @@ const pickAiMoveTarget = (
 ): string | null => {
   const current = state.provinces[sq.provinceId]
   if (!current) return null
+  const isFlying = isTemplateFlying(state.templates[sq.templateId])
 
   const enemyNeighbors = current.neighbors
     .map((id) => state.provinces[id])
-    .filter((p) => p && p.ownerId !== sq.factionId && !TERRAIN_MODIFIERS[p.terrain].isImpassable)
+    .filter(
+      (p) =>
+        p &&
+        p.ownerId !== sq.factionId &&
+        (isFlying || !TERRAIN_MODIFIERS[p.terrain].isImpassable),
+    )
 
   if (enemyNeighbors.length > 0) {
     const scored = enemyNeighbors.map((prov) => {
@@ -89,14 +137,15 @@ const pickAiMoveTarget = (
         (b) => b.targetProvinceId === prov.id && b.attackerFactionId === sq.factionId,
       )
       let score = myPower - enemyPower * 0.85
-      if (defenders.length === 0) score += 80
-      if (ongoingAlliedAttack) score += 65
-      if (prov.isCapital) score += 25
+      if (defenders.length === 0) score += 85
+      if (ongoingAlliedAttack) score += 70
+      if (prov.isCapital) score += 30
+      if (prov.terrain === 'citadel') score += 20
       return { id: prov.id, score }
     })
 
     scored.sort((a, b) => b.score - a.score)
-    if (scored[0].score > -25 && !plannedMoves.has(`${sq.id}->${scored[0].id}`)) {
+    if (scored[0].score > -20 && !plannedMoves.has(`${sq.id}->${scored[0].id}`)) {
       return scored[0].id
     }
     return null
@@ -104,10 +153,19 @@ const pickAiMoveTarget = (
 
   const friendlyNeighbors = current.neighbors
     .map((id) => state.provinces[id])
-    .filter((p) => p && p.ownerId === sq.factionId && !TERRAIN_MODIFIERS[p.terrain].isImpassable)
+    .filter(
+      (p) =>
+        p &&
+        p.ownerId === sq.factionId &&
+        (isFlying || !TERRAIN_MODIFIERS[p.terrain].isImpassable),
+    )
 
   const frontier = friendlyNeighbors.find((p) =>
-    p.neighbors.some((nId) => state.provinces[nId]?.ownerId !== sq.factionId),
+    p.neighbors.some(
+      (nId) =>
+        state.provinces[nId]?.ownerId !== sq.factionId &&
+        !TERRAIN_MODIFIERS[state.provinces[nId].terrain].isImpassable,
+    ),
   )
   if (frontier) return frontier.id
 

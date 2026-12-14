@@ -1,3 +1,4 @@
+import { computeSuppliedProvinces } from '../game/simulation'
 import type { FactionId, GameState, Squad, SquadStatus } from '../game/types'
 import type { ProjectedOverlayData } from '../render/scene'
 import { FactionFlag } from './FactionFlag'
@@ -98,6 +99,10 @@ export const MapOverlays = ({
   onSelectBattle,
 }: MapOverlaysProps) => {
   const groups = buildNameplateGroups(state, projected)
+  const suppliedByFaction: Record<FactionId, Set<string>> = {
+    valoria: computeSuppliedProvinces('valoria', state.provinces),
+    ironhold: computeSuppliedProvinces('ironhold', state.provinces),
+  }
 
   return (
     <div className="overlay-layer">
@@ -122,6 +127,9 @@ export const MapOverlays = ({
         const squadIds = group.squads.map((s) => s.id)
         const selectedCount = squadIds.filter((id) => selectedSquadIds.includes(id)).length
         const isSelected = selectedCount > 0
+        const hasUnsupplied = group.squads.some(
+          (sq) => !suppliedByFaction[sq.factionId].has(sq.provinceId),
+        )
 
         return (
           <div
@@ -162,6 +170,11 @@ export const MapOverlays = ({
               )}
               {group.status === 'retreating' && (
                 <span style={{ fontSize: 10, color: '#94a3b8' }}>↩</span>
+              )}
+              {hasUnsupplied && (
+                <span style={{ fontSize: 10, color: '#facc15' }} title="Out of Supply (-25% combat)">
+                  ⚠
+                </span>
               )}
             </div>
             <div className="bar-track" style={{ height: 4 }}>

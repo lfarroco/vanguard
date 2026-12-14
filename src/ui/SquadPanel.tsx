@@ -1,6 +1,6 @@
-import { HALFWAY_THRESHOLD } from '../game/simulation'
+import { computeSuppliedProvinces, HALFWAY_THRESHOLD } from '../game/simulation'
 import type { GameState } from '../game/types'
-import { computeTemplateStats, UNIT_TYPE_LIST, UNIT_TYPES } from '../game/units'
+import { computeTemplateStats, isTemplateFlying, UNIT_TYPE_LIST, UNIT_TYPES } from '../game/units'
 import { FactionFlag } from './FactionFlag'
 import { Tooltip } from './Tooltip'
 
@@ -55,6 +55,9 @@ export const SquadPanel = ({
 
   const anyMoving = squads.some((s) => s.status === 'moving')
   const activeBattleId = squads.find((s) => s.battleId)?.battleId ?? null
+  const supplied = computeSuppliedProvinces(primary.factionId, state.provinces)
+  const anyUnsupplied = squads.some((s) => !supplied.has(s.provinceId))
+  const isFlying = !isGroup && isTemplateFlying(state.templates[primary.templateId])
 
   return (
     <div
@@ -79,6 +82,8 @@ export const SquadPanel = ({
             </div>
             <div style={{ fontSize: 11, color: faction.color, fontWeight: 600 }}>
               {faction.name} · {currentProv?.name}
+              {isFlying && <span style={{ color: '#38bdf8', marginLeft: 6 }}>🦅 Flying</span>}
+              {anyUnsupplied && <span style={{ color: '#f87171', marginLeft: 6 }}>⚠ Unsupplied</span>}
             </div>
           </div>
         </div>

@@ -2,6 +2,8 @@ import type {
   FactionId,
   FormationRow,
   FormationTemplate,
+  ProvinceUpgradeId,
+  RealmStance,
   TemplateSlot,
   TemplateStats,
   TerrainType,
@@ -130,6 +132,26 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     manpowerCost: 40,
     trainTicks: 24,
   },
+  gryphons: {
+    id: 'gryphons',
+    name: 'Gryphon Riders',
+    role: 'flank',
+    icon: '🦅',
+    color: '#38bdf8',
+    maxHp: 115,
+    maxOrg: 60,
+    meleeAttack: 24,
+    arcaneAttack: 6,
+    defense: 14,
+    breakthrough: 30,
+    speed: 1.72,
+    siegePower: 2,
+    canFly: true,
+    goldCost: 95,
+    manaCost: 30,
+    manpowerCost: 45,
+    trainTicks: 22,
+  },
 }
 
 export const UNIT_TYPE_LIST: UnitTypeId[] = [
@@ -139,7 +161,110 @@ export const UNIT_TYPE_LIST: UnitTypeId[] = [
   'mages',
   'paladins',
   'siege',
+  'gryphons',
 ]
+
+export const STANCE_DEFINITIONS: Record<
+  RealmStance,
+  {
+    id: RealmStance
+    name: string
+    icon: string
+    summary: string
+    breakthroughMult: number
+    defenseMult: number
+    arcaneMult: number
+    speedMult: number
+    orgRecoveryMult: number
+    manaIncomeMult: number
+  }
+> = {
+  balanced: {
+    id: 'balanced',
+    name: 'Balanced',
+    icon: '⚖',
+    summary: 'No bonuses or penalties. Steady administration.',
+    breakthroughMult: 1.0,
+    defenseMult: 1.0,
+    arcaneMult: 1.0,
+    speedMult: 1.0,
+    orgRecoveryMult: 1.0,
+    manaIncomeMult: 1.0,
+  },
+  vanguard: {
+    id: 'vanguard',
+    name: 'Vanguard',
+    icon: '⚔',
+    summary: '+18% Breakthrough, +15% March Speed, -10% Defense.',
+    breakthroughMult: 1.18,
+    defenseMult: 0.9,
+    arcaneMult: 1.0,
+    speedMult: 1.15,
+    orgRecoveryMult: 1.0,
+    manaIncomeMult: 1.0,
+  },
+  bulwark: {
+    id: 'bulwark',
+    name: 'Bulwark',
+    icon: '🛡',
+    summary: '+20% Defense, +30% Org Recovery, -10% March Speed.',
+    breakthroughMult: 1.0,
+    defenseMult: 1.2,
+    arcaneMult: 1.0,
+    speedMult: 0.9,
+    orgRecoveryMult: 1.3,
+    manaIncomeMult: 1.0,
+  },
+  arcane: {
+    id: 'arcane',
+    name: 'Arcane Surge',
+    icon: '✦',
+    summary: '+25% Arcane Attack, +30% Mana Income, -8% Defense.',
+    breakthroughMult: 1.0,
+    defenseMult: 0.92,
+    arcaneMult: 1.25,
+    speedMult: 1.0,
+    orgRecoveryMult: 1.0,
+    manaIncomeMult: 1.3,
+  },
+}
+
+export const UPGRADE_DEFINITIONS: Record<
+  ProvinceUpgradeId,
+  {
+    id: ProvinceUpgradeId
+    name: string
+    icon: string
+    goldCost: number
+    manaCost: number
+    summary: string
+  }
+> = {
+  fort: {
+    id: 'fort',
+    name: 'Watchtower Fort',
+    icon: '🏰',
+    goldCost: 110,
+    manaCost: 0,
+    summary: '+25% Defense bonus in this province.',
+  },
+  market: {
+    id: 'market',
+    name: 'Guildhall',
+    icon: '⚒',
+    goldCost: 120,
+    manaCost: 0,
+    summary: '+6 Gold and +6 Manpower per income cycle.',
+  },
+  spire: {
+    id: 'spire',
+    name: 'Arcane Spire',
+    icon: '🔮',
+    goldCost: 90,
+    manaCost: 25,
+    summary: '+6 Mana per cycle and +50% Org recovery for stationed squads.',
+  },
+}
 
 export const TERRAIN_MODIFIERS: Record<
   TerrainType,
@@ -243,6 +368,7 @@ export const emptyCounts = (): Record<UnitTypeId, number> => ({
   mages: 0,
   paladins: 0,
   siege: 0,
+  gryphons: 0,
 })
 
 export const makeSlots = (
@@ -353,6 +479,17 @@ export const createDefaultTemplates = (factionId: FactionId): FormationTemplate[
       'back-0': 'mages',
       'back-1': 'mages',
       'back-2': 'archers',
+    }),
+  },
+  {
+    id: `${factionId}-skywing`,
+    factionId,
+    name: 'Skywing Raiders',
+    icon: '🦅',
+    slots: makeSlots({
+      'flank-0': 'gryphons',
+      'flank-1': 'gryphons',
+      'flank-2': 'gryphons',
     }),
   },
 ]

@@ -14,10 +14,18 @@ import type {
   GameEvent,
   GameState,
   Province,
+  ProvinceUpgradeId,
+  RealmStance,
   RecruitmentOrder,
   Squad,
 } from './types'
-import { computeTemplateStats, isTemplateFlying, TERRAIN_MODIFIERS } from './units'
+import {
+  computeTemplateStats,
+  isTemplateFlying,
+  STANCE_DEFINITIONS,
+  TERRAIN_MODIFIERS,
+  UPGRADE_DEFINITIONS,
+} from './units'
 
 export const HALFWAY_THRESHOLD = 0.5
 export const BASE_MOVE_TICKS = 16
@@ -331,6 +339,108 @@ const handleBrokenDefender = (
   }
 }
 
+export const computeSuppliedProvinces = (
+  factionId: FactionId,
+  provinces: Record<string, Province>,
+): Set<string> => {
+  const hubs = Object.values(provinces).filter(
+    (p) =>
+      p.ownerId === factionId &&
+      (p.isCapital || p.terrain === 'citadel') &&
+      !TERRAIN_MODIFIERS[p.terrain].isImpassable,
+  )
+  const supplied = new Set<string>()
+  const queue: string[] = []
+
+  for (const hub of hubs) {
+    supplied.add(hub.id)
+    queue.push(hub.id)
+  }
+
+  while (queue.length > 0) {
+    const curId = queue.shift()!
+    const cur = provinces[curId]
+    if (!cur) continue
+    for (const nId of cur.neighbors) {
+      if (supplied.has(nId)) continue
+      const nProv = provinces[nId]
+      if (!nProv || nProv.ownerId !== factionId) continue
+      if (TERRAIN_MODIFIERS[nProv.terrain].isImpassable) continue
+      supplied.add(nId)
+      queue.push(nId)
+    }
+  }
+
+  return supplied
+}
+
+export const buildProvinceUpgrade = (
+  state: GameState,
+  factionId: FactionId,
+  provinceId: string,
+  upgradeId: ProvinceUpgradeId,
+): GameState => {
+  const faction = state.factions[factionId]
+  const prov = state.provinces[provinceId]
+  if (!faction || !prov || prov.ownerId !== factionId) return state
+  if (TERRAIN_MODIFIERS[prov.terrain].isImpassable) return state
+
+  if (upgradeId === 'fort' && prov.hasFort) return state
+  if (upgradeId === 'market' && prov.hasMarket) return state
+  if (upgradeId === 'spire' && prov.hasSpire) return state
+
+  const def = UPGRADE_DEFINITIONS[upgradeId]
+  if (faction.gold < def.goldCost || faction.mana < def.manaCost) return state
+
+  const nextFaction: Faction = {
+    ...faction,
+    gold: faction.gold - def.goldCost,
+    mana: faction.mana - def.manaCost,
+  }
+  const nextProv: Province = {
+    ...prov,
+    hasFort: upgradeId === 'fort' ? true : prov.hasFort,
+    hasMarket: upgradeId === 'market' ? true : prov.hasMarket,
+    hasSpire: upgradeId === 'spire' ? true : prov.hasSpire,
+  }
+
+  const nextEvents =
+    factionId === state.playerFactionId
+      ? pushEvent(
+          state.events,
+          state.tick,
+          state.nextEntityId,
+          `Built ${def.name} in ${prov.name}.`,
+          'recruit',
+          prov.id,
+        )
+      : state.events
+
+  return {
+    ...state,
+    nextEntityId: state.nextEntityId + 1,
+    factions: { ...state.factions, [factionId]: nextFaction },
+    provinces: { ...state.provinces, [provinceId]: nextProv },
+    events: nextEvents,
+  }
+}
+
+export const setFactionStance = (
+  state: GameState,
+  factionId: FactionId,
+  stance: RealmStance,
+): GameState => {
+  const faction = state.factions[factionId]
+  if (!faction || faction.stance === stance) return state
+  return {
+    ...state,
+    factions: {
+      ...state.factions,
+      [factionId]: { ...faction, stance },
+    },
+  }
+}
+
 export const advanceTick = (state: GameState): GameState => {
   if (state.winnerFactionId) return state
 
@@ -341,6 +451,17 @@ export const advanceTick = (state: GameState): GameState => {
   let squads: Record<string, Squad> = { ...state.squads }
   let battles: Record<string, Battle> = { ...state.battles }
   let events: GameEvent[] = state.events
+  const stats = {
+    battlesWon: { ...state.stats.battlesWon },
+    provincesConquered: { ...state.stats.provincesConquered },
+    squadsRaised: { ...state.stats.squadsRaised },
+    squadsShattered: { ...state.stats.squadsShattered },
+  }
+
+  const suppliedByFaction: Record<FactionId, Set<string>> = {
+    valoria: computeSuppliedProvinces('valoria', provinces),
+    ironhold: computeSuppliedProvinces('ironhold', provinces),
+  }
 
   if (nextTick % 6 === 0) {
     const incomeMap: Record<FactionId, { gold: number; mana: number; manpower: number }> = {
@@ -349,18 +470,22 @@ export const advanceTick = (state: GameState): GameState => {
     }
     for (const prov of Object.values(provinces)) {
       const inc = incomeMap[prov.ownerId]
-      inc.gold += prov.goldIncome
-      inc.mana += prov.manaIncome
-      inc.manpower += prov.manpowerIncome
+      inc.gold += prov.goldIncome + (prov.hasMarket ? 6 : 0)
+      inc.mana += prov.manaIncome + (prov.hasSpire ? 6 : 0)
+      inc.manpower += prov.manpowerIncome + (prov.hasMarket ? 6 : 0)
     }
+    const aiMult =
+      state.difficulty === 'brutal' ? 1.3 : state.difficulty === 'skirmish' ? 0.8 : 1.0
     for (const fId of Object.keys(factions) as FactionId[]) {
       const f = factions[fId]
       const inc = incomeMap[fId]
+      const stance = STANCE_DEFINITIONS[f.stance]
+      const mult = f.isPlayer ? 1.0 : aiMult
       factions[fId] = {
         ...f,
-        gold: f.gold + inc.gold,
-        mana: f.mana + inc.mana,
-        manpower: f.manpower + inc.manpower,
+        gold: f.gold + Math.round(inc.gold * mult),
+        mana: f.mana + Math.round(inc.mana * stance.manaIncomeMult * mult),
+        manpower: f.manpower + Math.round(inc.manpower * mult),
       }
     }
   }
@@ -386,6 +511,7 @@ export const advanceTick = (state: GameState): GameState => {
     ).length
     const sqName = `${existingCount + 1}th ${tpl.name}`
     squads[sqId] = createSquadFromTemplate(sqId, sqName, tpl, deployProv.id)
+    stats.squadsRaised[order.factionId] += 1
     if (order.factionId === state.playerFactionId) {
       events = pushEvent(
         events,
@@ -401,13 +527,20 @@ export const advanceTick = (state: GameState): GameState => {
   for (const sqId of Object.keys(squads)) {
     const sq = squads[sqId]
     if (sq.status !== 'idle') continue
+    const faction = factions[sq.factionId]
+    const stance = STANCE_DEFINITIONS[faction.stance]
+    const prov = provinces[sq.provinceId]
+    const isSupplied = suppliedByFaction[sq.factionId].has(sq.provinceId)
+    const spireBonus = prov?.hasSpire ? 1.5 : 1.0
+    const supplyOrgMult = isSupplied ? 1.0 : 0.25
+
     let nextOrg = sq.org
     let nextHp = sq.hp
     if (nextOrg < sq.maxOrg) {
-      nextOrg = Math.min(sq.maxOrg, Number((nextOrg + 2.4).toFixed(1)))
+      const orgGain = 2.4 * stance.orgRecoveryMult * spireBonus * supplyOrgMult
+      nextOrg = Math.min(sq.maxOrg, Number((nextOrg + orgGain).toFixed(1)))
     }
-    const faction = factions[sq.factionId]
-    if (nextHp < sq.maxHp && faction && faction.manpower >= 2) {
+    if (isSupplied && nextHp < sq.maxHp && faction && faction.manpower >= 2) {
       const heal = Math.min(sq.maxHp - nextHp, 4.5)
       nextHp = Number((nextHp + heal).toFixed(1))
       factions[sq.factionId] = { ...faction, manpower: Math.max(0, faction.manpower - 1) }
@@ -419,7 +552,15 @@ export const advanceTick = (state: GameState): GameState => {
 
   const nextBattles: Record<string, Battle> = {}
   for (const battle of Object.values(battles)) {
-    const result = resolveBattleTick(battle, nextTick, squads, provinces, state.templates)
+    const result = resolveBattleTick(
+      battle,
+      nextTick,
+      squads,
+      provinces,
+      state.templates,
+      factions,
+      suppliedByFaction,
+    )
     squads = result.updatedSquads
 
     const stillActiveAttackers = result.battle.attackerSquadIds.filter(
@@ -434,6 +575,7 @@ export const advanceTick = (state: GameState): GameState => {
       if (!sq) continue
       if (sq.hp <= 0) {
         delete squads[brokenAtkId]
+        stats.squadsShattered[sq.factionId] += 1
         events = pushEvent(
           events,
           nextTick,
@@ -453,6 +595,7 @@ export const advanceTick = (state: GameState): GameState => {
       const defOutcome = handleBrokenDefender(sq, provinces, squads)
       if (defOutcome.shattered || !defOutcome.squad) {
         delete squads[brokenDefId]
+        stats.squadsShattered[sq.factionId] += 1
         events = pushEvent(
           events,
           nextTick,
@@ -475,6 +618,7 @@ export const advanceTick = (state: GameState): GameState => {
     }
 
     if (result.winner === 'attacker') {
+      stats.battlesWon[battle.attackerFactionId] += 1
       for (const atkId of stillActiveAttackers) {
         const sq = squads[atkId]
         if (!sq) continue
@@ -499,6 +643,7 @@ export const advanceTick = (state: GameState): GameState => {
         battle.targetProvinceId,
       )
     } else if (result.winner === 'defender') {
+      stats.battlesWon[battle.defenderFactionId] += 1
       for (const defId of stillActiveDefenders) {
         const sq = squads[defId]
         if (!sq) continue
@@ -539,6 +684,7 @@ export const advanceTick = (state: GameState): GameState => {
 
     const tpl = state.templates[sq.templateId]
     const speed = tpl ? computeTemplateStats(tpl).speed : 1.0
+    const stanceSpeed = STANCE_DEFINITIONS[factions[sq.factionId].stance].speedMult
     const isFlying = isTemplateFlying(tpl)
     const edgeCost = computeEdgeMoveCost(
       sq.movement.fromProvinceId,
@@ -547,7 +693,7 @@ export const advanceTick = (state: GameState): GameState => {
       state.roadEdges,
       isFlying,
     )
-    const baseStep = speed / (BASE_MOVE_TICKS * Math.max(0.5, edgeCost))
+    const baseStep = (speed * stanceSpeed) / (BASE_MOVE_TICKS * Math.max(0.5, edgeCost))
 
     if (sq.status === 'retreating') {
       if (sq.movement.isReversing) {
@@ -688,6 +834,7 @@ export const advanceTick = (state: GameState): GameState => {
           ...targetProv,
           ownerId: sq.factionId,
         }
+        stats.provincesConquered[sq.factionId] += 1
         events = pushEvent(
           events,
           nextTick,
@@ -738,6 +885,7 @@ export const advanceTick = (state: GameState): GameState => {
     battles,
     recruitmentQueue: nextQueue,
     events,
+    stats,
   }
 
   if (nextTick % 10 === 0) {
@@ -752,6 +900,15 @@ export const advanceTick = (state: GameState): GameState => {
           action.templateId,
           action.provinceId,
         )
+      } else if (action.type === 'upgrade') {
+        nextState = buildProvinceUpgrade(
+          nextState,
+          action.factionId,
+          action.provinceId,
+          action.upgradeId,
+        )
+      } else if (action.type === 'stance') {
+        nextState = setFactionStance(nextState, action.factionId, action.stance)
       }
     }
   }

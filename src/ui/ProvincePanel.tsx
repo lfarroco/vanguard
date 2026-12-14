@@ -1,5 +1,8 @@
-import type { GameState } from '../game/types'
-import { TERRAIN_MODIFIERS } from '../game/units'
+import { computeSuppliedProvinces } from '../game/simulation'
+import type { GameState, ProvinceUpgradeId } from '../game/types'
+import { TERRAIN_MODIFIERS, UPGRADE_DEFINITIONS } from '../game/units'
+import { FactionFlag } from './FactionFlag'
+import { Tooltip } from './Tooltip'
 
 type ProvincePanelProps = {
   state: GameState
@@ -7,7 +10,10 @@ type ProvincePanelProps = {
   onClose: () => void
   onSelectSquad: (squadId: string, additive: boolean) => void
   onOpenRecruitForProvince: (provinceId: string) => void
+  onBuildUpgrade: (provinceId: string, upgradeId: ProvinceUpgradeId) => void
 }
+
+const UPGRADE_LIST: ProvinceUpgradeId[] = ['fort', 'market', 'spire']
 
 export const ProvincePanel = ({
   state,
@@ -15,15 +21,22 @@ export const ProvincePanel = ({
   onClose,
   onSelectSquad,
   onOpenRecruitForProvince,
+  onBuildUpgrade,
 }: ProvincePanelProps) => {
   const prov = state.provinces[provinceId]
   if (!prov) return null
 
   const owner = state.factions[prov.ownerId]
+  const player = state.factions[state.playerFactionId]
   const terrain = TERRAIN_MODIFIERS[prov.terrain]
   const stationed = Object.values(state.squads).filter((s) => s.provinceId === prov.id)
   const isPlayerOwned = prov.ownerId === state.playerFactionId && !terrain.isImpassable
   const hasRoad = state.roadEdges.some(([a, b]) => a === prov.id || b === prov.id)
+  const isSupplied = computeSuppliedProvinces(prov.ownerId, state.provinces).has(prov.id)
+  const effGold = prov.goldIncome + (prov.hasMarket ? 6 : 0)
+  const effMana = prov.manaIncome + (prov.hasSpire ? 6 : 0)
+  const effManpower = prov.manpowerIncome + (prov.hasMarket ? 6 : 0)
+  const totalDefBonus = Math.round((terrain.defenseBonus + (prov.hasFort ? 0.25 : 0)) * 100)
 
   return (
     <div
@@ -37,13 +50,19 @@ export const ProvincePanel = ({
       }}
     >
       <div className="panel-header">
-        <div>
-          <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: '#fef08a' }}>
-            {prov.isCapital ? '♛ ' : ''}
-            {prov.name}
-          </div>
-          <div style={{ fontSize: 11, color: owner.color, fontWeight: 600 }}>
-            {owner.emblem} {owner.name}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <FactionFlag factionId={prov.ownerId} width={22} height={15} />
+          <div>
+            <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: '#fef08a' }}>
+              {prov.isCapital ? '♛ ' : ''}
+              {prov.name}
+            </div>
+            <div style={{ fontSize: 11, color: owner.color, fontWeight: 600 }}>
+              {owner.name}
+              {!terrain.isImpassable && !isSupplied && (
+                <span style={{ color: '#f87171', marginLeft: 6 }}>⚠ Cut Off</span>
+              )}
+            </div>
           </div>
         </div>
         <button className="btn" style={{ padding: '3px 8px' }} onClick={onClose}>
@@ -77,7 +96,7 @@ export const ProvincePanel = ({
               <div style={{ color: '#f87171', fontWeight: 700 }}>Ground Blocked</div>
             ) : (
               <>
-                <div style={{ color: '#4ade80' }}>Def +{Math.round(terrain.defenseBonus * 100)}%</div>
+                <div style={{ color: '#4ade80' }}>Def +{totalDefBonus}%</div>
                 <div style={{ color: '#cbd5e1' }}>
                   Off-Road ×{(terrain.moveCost * 1.35).toFixed(2)}
                 </div>
@@ -88,15 +107,57 @@ export const ProvincePanel = ({
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
           <div className="resource-pill" style={{ justifyContent: 'center' }}>
-            <span style={{ color: '#facc15' }}>●</span> +{prov.goldIncome}
+            <span style={{ color: '#facc15' }}>●</span> +{effGold}
           </div>
           <div className="resource-pill" style={{ justifyContent: 'center' }}>
-            <span style={{ color: '#c084fc' }}>✦</span> +{prov.manaIncome}
+            <span style={{ color: '#c084fc' }}>✦</span> +{effMana}
           </div>
           <div className="resource-pill" style={{ justifyContent: 'center' }}>
-            <span style={{ color: '#38bdf8' }}>⚔</span> +{prov.manpowerIncome}
+            <span style={{ color: '#38bdf8' }}>⚔</span> +{effManpower}
           </div>
         </div>
+
+        {isPlayerOwned && (
+          <div>
+            <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 5 }}>
+              Province Upgrades
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
+              {UPGRADE_LIST.map((uId) => {
+                const def = UPGRADE_DEFINITIONS[uId]
+                const built =
+                  (uId === 'fort' && prov.hasFort) ||
+                  (uId === 'market' && prov.hasMarket) ||
+                  (uId === 'spire' && prov.hasSpire)
+                const canAfford =
+                  !built && player.gold >= def.goldCost && player.mana >= def.manaCost
+                return (
+                  <Tooltip
+                    key={uId}
+                    title={def.name}
+                    body={`${def.summary} Cost: ${def.goldCost}g${def.manaCost > 0 ? `, ${def.manaCost}✦` : ''}.`}
+                  >
+                    <button
+                      className={`btn ${built ? 'btn-active' : ''}`}
+                      style={{
+                        width: '100%',
+                        padding: '5px 4px',
+                        flexDirection: 'column',
+                        gap: 1,
+                        fontSize: 10.5,
+                      }}
+                      disabled={!canAfford}
+                      onClick={() => onBuildUpgrade(prov.id, uId)}
+                    >
+                      <span>{def.icon}</span>
+                      <span>{built ? 'Built' : `${def.goldCost}g`}</span>
+                    </button>
+                  </Tooltip>
+                )
+              })}
+            </div>
+          </div>
+        )}
 
         <div>
           <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 6 }}>

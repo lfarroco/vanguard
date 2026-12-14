@@ -1,15 +1,21 @@
-import type { GameState } from '../game/types'
+import type { GameState, RealmStance } from '../game/types'
+import { STANCE_DEFINITIONS, TERRAIN_MODIFIERS } from '../game/units'
 import { FactionShield } from './FactionFlag'
 import { Tooltip } from './Tooltip'
 
 type TopBarProps = {
   state: GameState
+  muted: boolean
+  onToggleMute: () => void
   onTogglePause: () => void
   onSetSpeed: (speed: 1 | 2 | 3 | 5) => void
+  onCycleStance: (next: RealmStance) => void
   onOpenTemplates: () => void
   onOpenRecruit: () => void
-  onRestart: () => void
+  onOpenSetup: () => void
 }
+
+const STANCE_ORDER: RealmStance[] = ['balanced', 'vanguard', 'bulwark', 'arcane']
 
 const formatDate = (tick: number): string => {
   const totalHours = tick * 4
@@ -22,18 +28,22 @@ const formatDate = (tick: number): string => {
 
 export const TopBar = ({
   state,
+  muted,
+  onToggleMute,
   onTogglePause,
   onSetSpeed,
+  onCycleStance,
   onOpenTemplates,
   onOpenRecruit,
-  onRestart,
+  onOpenSetup,
 }: TopBarProps) => {
   const player = state.factions[state.playerFactionId]
   const enemy = state.factions.ironhold
-  const ownedProvs = Object.values(state.provinces).filter(
-    (p) => p.ownerId === state.playerFactionId,
+  const passableProvs = Object.values(state.provinces).filter(
+    (p) => !TERRAIN_MODIFIERS[p.terrain].isImpassable,
   )
-  const totalProvs = Object.keys(state.provinces).length
+  const ownedProvs = passableProvs.filter((p) => p.ownerId === state.playerFactionId)
+  const totalProvs = passableProvs.length
   const enemyProvCount = totalProvs - ownedProvs.length
   const playerShare = Math.round((ownedProvs.length / Math.max(1, totalProvs)) * 100)
   const playerSquads = Object.values(state.squads).filter(
@@ -41,9 +51,16 @@ export const TopBar = ({
   )
   const activeBattles = Object.keys(state.battles).length
 
-  const goldIncome = ownedProvs.reduce((s, p) => s + p.goldIncome, 0)
-  const manaIncome = ownedProvs.reduce((s, p) => s + p.manaIncome, 0)
-  const manpowerIncome = ownedProvs.reduce((s, p) => s + p.manpowerIncome, 0)
+  const stanceDef = STANCE_DEFINITIONS[player.stance]
+  const nextStance =
+    STANCE_ORDER[(STANCE_ORDER.indexOf(player.stance) + 1) % STANCE_ORDER.length]
+
+  const goldIncome = ownedProvs.reduce((s, p) => s + p.goldIncome + (p.hasMarket ? 6 : 0), 0)
+  const manaIncome = Math.round(
+    ownedProvs.reduce((s, p) => s + p.manaIncome + (p.hasSpire ? 6 : 0), 0) *
+      stanceDef.manaIncomeMult,
+  )
+  const manpowerIncome = ownedProvs.reduce((s, p) => s + p.manpowerIncome + (p.hasMarket ? 6 : 0), 0)
 
   const speeds: Array<1 | 2 | 3 | 5> = [1, 2, 3, 5]
 
@@ -106,7 +123,19 @@ export const TopBar = ({
           </div>
         </Tooltip>
 
-        <Tooltip title="Formation Designer" body="Design and customize 3×3 squad templates with Footmen, Knights, Archers, Mages, Paladins, and Trebuchets.">
+        <Tooltip
+          title={`War Stance: ${stanceDef.name}`}
+          body={`${stanceDef.summary} Click to switch to ${STANCE_DEFINITIONS[nextStance].name}.`}
+        >
+          <button
+            className={`btn ${player.stance !== 'balanced' ? 'btn-active' : ''}`}
+            onClick={() => onCycleStance(nextStance)}
+          >
+            {stanceDef.icon} {stanceDef.name}
+          </button>
+        </Tooltip>
+
+        <Tooltip title="Formation Designer" body="Design and customize 3×3 squad templates with Footmen, Knights, Archers, Mages, Paladins, Trebuchets, and flying Gryphon Riders.">
           <button className="btn btn-gold" onClick={onOpenTemplates}>
             ❖ Formations
           </button>
@@ -158,8 +187,14 @@ export const TopBar = ({
           ))}
         </div>
 
-        <Tooltip title="New Campaign" body="Generate a fresh realm and restart the war.">
-          <button className="btn" onClick={onRestart}>
+        <Tooltip title={muted ? 'Unmute Audio' : 'Mute Audio'} body="Toggle synthesized tabletop sound effects.">
+          <button className="btn" style={{ padding: '5px 8px' }} onClick={onToggleMute}>
+            {muted ? '🔇' : '🔊'}
+          </button>
+        </Tooltip>
+
+        <Tooltip title="New Campaign Setup" body="Choose difficulty, map seed, or restart the war.">
+          <button className="btn" onClick={onOpenSetup}>
             ↻
           </button>
         </Tooltip>

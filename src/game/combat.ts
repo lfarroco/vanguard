@@ -2,13 +2,14 @@ import type {
   Battle,
   BattleLogEntry,
   CombatPhase,
+  Faction,
   FactionId,
   FormationTemplate,
   Province,
   Squad,
   Vec2,
 } from './types'
-import { computeTemplateStats, TERRAIN_MODIFIERS } from './units'
+import { computeTemplateStats, STANCE_DEFINITIONS, TERRAIN_MODIFIERS } from './units'
 
 const PHASES: CombatPhase[] = ['skirmish', 'charge', 'arcane', 'melee']
 
@@ -39,7 +40,10 @@ const computeSidePower = (
   squadIds: string[],
   squads: Record<string, Squad>,
   templates: Record<string, FormationTemplate>,
+  suppliedProvinces: Set<string>,
+  stanceId: Faction['stance'],
 ): SidePower => {
+  const stance = STANCE_DEFINITIONS[stanceId]
   let melee = 0
   let arcane = 0
   let defense = 0
@@ -57,11 +61,13 @@ const computeSidePower = (
     if (!tpl) continue
     const stats = computeTemplateStats(tpl)
     const hpRatio = Math.max(0.2, sq.hp / Math.max(1, sq.maxHp))
-    melee += stats.meleeAttack * hpRatio
-    arcane += stats.arcaneAttack * hpRatio
-    defense += stats.defense * hpRatio
-    breakthrough += stats.breakthrough * hpRatio
-    siege += stats.siegePower * hpRatio
+    const supplyFactor = suppliedProvinces.has(sq.provinceId) ? 1.0 : 0.75
+    const mult = hpRatio * supplyFactor
+    melee += stats.meleeAttack * mult
+    arcane += stats.arcaneAttack * mult * stance.arcaneMult
+    defense += stats.defense * mult * stance.defenseMult
+    breakthrough += stats.breakthrough * mult * stance.breakthroughMult
+    siege += stats.siegePower * mult
     totalOrg += sq.org
     maxOrg += sq.maxOrg
     totalHp += sq.hp
@@ -154,6 +160,8 @@ export const resolveBattleTick = (
   squads: Record<string, Squad>,
   provinces: Record<string, Province>,
   templates: Record<string, FormationTemplate>,
+  factions: Record<FactionId, Faction>,
+  suppliedByFaction: Record<FactionId, Set<string>>,
 ): BattleTickResult => {
   const phase = phaseForTick(battle.ticksElapsed)
   const attackerRoll = deterministicRoll(battle.id, tick, 1)
@@ -162,13 +170,28 @@ export const resolveBattleTick = (
   const targetProv = provinces[battle.targetProvinceId]
   const terrainMod = TERRAIN_MODIFIERS[targetProv.terrain]
 
-  const atkPower = computeSidePower(battle.attackerSquadIds, squads, templates)
-  const defPower = computeSidePower(battle.defenderSquadIds, squads, templates)
+  const atkPower = computeSidePower(
+    battle.attackerSquadIds,
+    squads,
+    templates,
+    suppliedByFaction[battle.attackerFactionId],
+    factions[battle.attackerFactionId].stance,
+  )
+  const defPower = computeSidePower(
+    battle.defenderSquadIds,
+    squads,
+    templates,
+    suppliedByFaction[battle.defenderFactionId],
+    factions[battle.defenderFactionId].stance,
+  )
 
-  const siegeReduction = terrainMod.isFortified
-    ? Math.min(terrainMod.defenseBonus * 0.75, atkPower.siege * 0.025)
+  const fortBonus = targetProv.hasFort ? 0.25 : 0
+  const totalDefBonus = terrainMod.defenseBonus + fortBonus
+  const isFortified = terrainMod.isFortified || targetProv.hasFort
+  const siegeReduction = isFortified
+    ? Math.min(totalDefBonus * 0.75, atkPower.siege * 0.025)
     : 0
-  const effectiveTerrainBonus = Math.max(0, terrainMod.defenseBonus - siegeReduction)
+  const effectiveTerrainBonus = Math.max(0, totalDefBonus - siegeReduction)
   const flankingMultiplier = 1 + Math.min(0.6, Math.max(0, battle.originProvinceIds.length - 1) * 0.2)
 
   const atkRaw = phaseAttackMultiplier(phase, atkPower.melee, atkPower.arcane) * flankingMultiplier

@@ -1,4 +1,5 @@
 import type {
+  Difficulty,
   Faction,
   FactionId,
   FormationTemplate,
@@ -196,6 +197,7 @@ export const createInitialFactions = (): Record<FactionId, Faction> => ({
     gold: 320,
     mana: 110,
     manpower: 650,
+    stance: 'balanced',
     isPlayer: true,
   },
   ironhold: {
@@ -208,6 +210,7 @@ export const createInitialFactions = (): Record<FactionId, Faction> => ({
     gold: 300,
     mana: 110,
     manpower: 620,
+    stance: 'balanced',
     isPlayer: false,
   },
 })
@@ -259,6 +262,9 @@ export const generateProvinces = (seed = 1042): Record<string, Province> => {
       manpowerIncome: Math.round(econ.manpower * capitalMult),
       elevation: TERRAIN_ELEVATION[site.terrain] + (site.isCapital ? 0.14 : 0),
       isCapital: site.isCapital,
+      hasFort: false,
+      hasMarket: false,
+      hasSpire: false,
     }
   }
 
@@ -397,7 +403,10 @@ export const generateCityRoads = (
   return roadEdges
 }
 
-export const createInitialGameState = (seed = 1042): GameState => {
+export const createInitialGameState = (
+  seed = 1042,
+  difficulty: Difficulty = 'standard',
+): GameState => {
   const factions = createInitialFactions()
   const provinces = generateProvinces(seed)
   const roadEdges = generateCityRoads(provinces)
@@ -439,6 +448,8 @@ export const createInitialGameState = (seed = 1042): GameState => {
     tick: 0,
     paused: true,
     speed: 2,
+    difficulty,
+    seed,
     playerFactionId: 'valoria',
     factions,
     provinces,
@@ -451,10 +462,16 @@ export const createInitialGameState = (seed = 1042): GameState => {
       {
         id: 'evt-0',
         tick: 0,
-        text: 'The banners are raised. Select a squad and right-click an adjacent province to march!',
+        text: 'The banners are raised. Select a squad and right-click any province to march!',
         kind: 'recruit',
       },
     ],
+    stats: {
+      battlesWon: { valoria: 0, ironhold: 0 },
+      provincesConquered: { valoria: 0, ironhold: 0 },
+      squadsRaised: { valoria: 0, ironhold: 0 },
+      squadsShattered: { valoria: 0, ironhold: 0 },
+    },
     nextEntityId,
     winnerFactionId: null,
   }

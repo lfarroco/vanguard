@@ -4,7 +4,13 @@ export type MapMode = 'political' | 'terrain'
 
 export type TerrainType = 'plains' | 'forest' | 'hills' | 'mountains' | 'peaks' | 'marsh' | 'citadel'
 
-export type UnitTypeId = 'footmen' | 'knights' | 'archers' | 'mages' | 'paladins' | 'siege'
+export type UnitTypeId = 'footmen' | 'knights' | 'archers' | 'mages' | 'paladins' | 'siege' | 'gryphons'
+
+export type RealmStance = 'balanced' | 'vanguard' | 'bulwark' | 'arcane'
+
+export type Difficulty = 'skirmish' | 'standard' | 'brutal'
+
+export type ProvinceUpgradeId = 'fort' | 'market' | 'spire'
 
 export type FormationRow = 'front' | 'flank' | 'back'
 
@@ -79,6 +85,9 @@ export type Province = {
   manpowerIncome: number
   elevation: number
   isCapital: boolean
+  hasFort: boolean
+  hasMarket: boolean
+  hasSpire: boolean
 }
 
 export type SquadStatus = 'idle' | 'moving' | 'fighting' | 'retreating'
@@ -158,7 +167,15 @@ export type Faction = {
   gold: number
   mana: number
   manpower: number
+  stance: RealmStance
   isPlayer: boolean
+}
+
+export type MatchStats = {
+  battlesWon: Record<FactionId, number>
+  provincesConquered: Record<FactionId, number>
+  squadsRaised: Record<FactionId, number>
+  squadsShattered: Record<FactionId, number>
 }
 
 export type GameEvent = {
@@ -173,6 +190,8 @@ export type GameState = {
   tick: number
   paused: boolean
   speed: 1 | 2 | 3 | 5
+  difficulty: Difficulty
+  seed: number
   playerFactionId: FactionId
   factions: Record<FactionId, Faction>
   provinces: Record<string, Province>
@@ -182,6 +201,7 @@ export type GameState = {
   battles: Record<string, Battle>
   recruitmentQueue: RecruitmentOrder[]
   events: GameEvent[]
+  stats: MatchStats
   nextEntityId: number
   winnerFactionId: FactionId | null
 }

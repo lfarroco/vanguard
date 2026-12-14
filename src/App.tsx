@@ -1,24 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isSfxMuted, playSfx, setSfxMuted } from './audio/sfx'
 import { createInitialGameState } from './game/mapGen'
 import {
   advanceTick,
+  buildProvinceUpgrade,
   cancelMoveOrder,
   deleteTemplate,
+  getSquadWorldPosition,
   issueMoveOrder,
   queueRecruitment,
   saveTemplate,
+  setFactionStance,
 } from './game/simulation'
-import type { FormationTemplate, GameState, MapMode } from './game/types'
+import type {
+  Difficulty,
+  FormationTemplate,
+  GameState,
+  MapMode,
+  ProvinceUpgradeId,
+  RealmStance,
+} from './game/types'
 import {
   createSceneController,
   type ProjectedOverlayData,
   type SceneController,
+  type SelectionBoxRect,
 } from './render/scene'
 import { ArmyDock } from './ui/ArmyDock'
 import { BattlePanel } from './ui/BattlePanel'
 import { MapOverlays } from './ui/MapOverlays'
 import { ProvincePanel } from './ui/ProvincePanel'
 import { RecruitModal } from './ui/RecruitModal'
+import { SetupModal } from './ui/SetupModal'
 import { SquadPanel } from './ui/SquadPanel'
 import { TemplateModal } from './ui/TemplateModal'
 import { Tooltip } from './ui/Tooltip'
@@ -38,26 +51,32 @@ const EMPTY_PROJECTED: ProjectedOverlayData = {
 }
 
 export const App = () => {
-  const [gameState, setGameState] = useState<GameState>(() => createInitialGameState(1042))
+  const [gameState, setGameState] = useState<GameState>(() => createInitialGameState(1042, 'standard'))
   const [selectedProvinceId, setSelectedProvinceId] = useState<string | null>(null)
   const [selectedSquadIds, setSelectedSquadIds] = useState<string[]>([])
   const [selectedBattleId, setSelectedBattleId] = useState<string | null>(null)
   const [hoveredProvinceId, setHoveredProvinceId] = useState<string | null>(null)
   const [projected, setProjected] = useState<ProjectedOverlayData>(EMPTY_PROJECTED)
+  const [selectionBox, setSelectionBox] = useState<SelectionBoxRect | null>(null)
   const [showTemplates, setShowTemplates] = useState(false)
   const [recruitProvinceId, setRecruitProvinceId] = useState<string | null>(null)
   const [showRecruit, setShowRecruit] = useState(false)
+  const [showSetup, setShowSetup] = useState(false)
   const [mapMode, setMapMode] = useState<MapMode>('political')
+  const [muted, setMuted] = useState<boolean>(() => isSfxMuted())
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<SceneController | null>(null)
   const selectedSquadsRef = useRef<string[]>(selectedSquadIds)
   const stateRef = useRef<GameState>(gameState)
+  const lastEventIdRef = useRef<string>(gameState.events[0]?.id ?? '')
+  const idleCycleIdxRef = useRef<number>(0)
 
   selectedSquadsRef.current = selectedSquadIds
   stateRef.current = gameState
 
   const handleSelectSquad = useCallback((squadId: string, additive: boolean) => {
+    playSfx('click')
     setSelectedProvinceId(null)
     setSelectedSquadIds((prev) => {
       if (additive) {
@@ -68,6 +87,7 @@ export const App = () => {
   }, [])
 
   const handleSelectSquadGroup = useCallback((squadIds: string[], additive: boolean) => {
+    playSfx('click')
     setSelectedProvinceId(null)
     setSelectedSquadIds((prev) => {
       if (additive) {
@@ -84,6 +104,7 @@ export const App = () => {
   }, [])
 
   const handleSelectProvince = useCallback((provinceId: string | null) => {
+    if (provinceId) playSfx('click')
     setSelectedProvinceId(provinceId)
     if (!provinceId) {
       setSelectedSquadIds([])
@@ -91,12 +112,14 @@ export const App = () => {
   }, [])
 
   const handleSelectBattle = useCallback((battleId: string) => {
+    playSfx('click')
     setSelectedBattleId(battleId)
   }, [])
 
   const handleOrderMove = useCallback((targetProvinceId: string) => {
     const activeSquads = selectedSquadsRef.current
     if (activeSquads.length === 0) return
+    playSfx('march')
     setGameState((prev) => {
       let next = prev
       for (const sqId of activeSquads) {
@@ -108,25 +131,38 @@ export const App = () => {
     })
   }, [])
 
+  const mountScene = useCallback(
+    (initial: GameState) => {
+      const host = canvasHostRef.current
+      if (!host) return
+      controllerRef.current?.dispose()
+      controllerRef.current = createSceneController(host, initial, {
+        onSelectProvince: handleSelectProvince,
+        onSelectSquad: handleSelectSquad,
+        onSelectSquadsInBox: handleSelectSquadGroup,
+        onSelectBattle: handleSelectBattle,
+        onOrderMove: handleOrderMove,
+        onHoverProvince: setHoveredProvinceId,
+        onSelectionBoxChange: setSelectionBox,
+        onProjectedUpdate: setProjected,
+      })
+    },
+    [
+      handleSelectProvince,
+      handleSelectSquad,
+      handleSelectSquadGroup,
+      handleSelectBattle,
+      handleOrderMove,
+    ],
+  )
+
   useEffect(() => {
-    const host = canvasHostRef.current
-    if (!host) return
-
-    const controller = createSceneController(host, stateRef.current, {
-      onSelectProvince: handleSelectProvince,
-      onSelectSquad: handleSelectSquad,
-      onSelectBattle: handleSelectBattle,
-      onOrderMove: handleOrderMove,
-      onHoverProvince: setHoveredProvinceId,
-      onProjectedUpdate: setProjected,
-    })
-    controllerRef.current = controller
-
+    mountScene(stateRef.current)
     return () => {
-      controller.dispose()
+      controllerRef.current?.dispose()
       controllerRef.current = null
     }
-  }, [handleSelectProvince, handleSelectSquad, handleSelectBattle, handleOrderMove])
+  }, [mountScene])
 
   useEffect(() => {
     controllerRef.current?.syncState(
@@ -144,6 +180,15 @@ export const App = () => {
       setSelectedBattleId(null)
     }
   }, [gameState.squads, gameState.battles, selectedBattleId])
+
+  useEffect(() => {
+    const newest = gameState.events[0]
+    if (!newest || newest.id === lastEventIdRef.current) return
+    lastEventIdRef.current = newest.id
+    if (newest.kind === 'combat') playSfx('clash')
+    else if (newest.kind === 'conquest') playSfx('conquest')
+    else if (newest.kind === 'retreat' || newest.kind === 'shatter') playSfx('retreat')
+  }, [gameState.events])
 
   useEffect(() => {
     if (gameState.paused || gameState.winnerFactionId) return
@@ -169,9 +214,24 @@ export const App = () => {
         setGameState((prev) => ({ ...prev, speed: 5 }))
       } else if (e.key.toLowerCase() === 'm') {
         setMapMode((prev) => (prev === 'political' ? 'terrain' : 'political'))
+      } else if (e.key === 'Tab') {
+        e.preventDefault()
+        const s = stateRef.current
+        const idle = Object.values(s.squads).filter(
+          (sq) => sq.factionId === s.playerFactionId && sq.status === 'idle',
+        )
+        if (idle.length > 0) {
+          const pick = idle[idleCycleIdxRef.current % idle.length]
+          idleCycleIdxRef.current += 1
+          playSfx('click')
+          setSelectedProvinceId(null)
+          setSelectedSquadIds([pick.id])
+          controllerRef.current?.focusPosition(getSquadWorldPosition(pick, s.provinces))
+        }
       } else if (e.key === 'Escape') {
         setShowTemplates(false)
         setShowRecruit(false)
+        setShowSetup(false)
         setSelectedBattleId(null)
         setSelectedProvinceId(null)
         setSelectedSquadIds([])
@@ -182,6 +242,7 @@ export const App = () => {
   }, [])
 
   const handleSaveTemplate = (tpl: FormationTemplate) => {
+    playSfx('build')
     setGameState((prev) => saveTemplate(prev, tpl))
   }
 
@@ -190,27 +251,37 @@ export const App = () => {
   }
 
   const handleQueueRecruitment = (templateId: string, provinceId: string) => {
+    playSfx('build')
     setGameState((prev) => queueRecruitment(prev, prev.playerFactionId, templateId, provinceId))
   }
 
-  const handleRestart = () => {
-    const fresh = createInitialGameState(Math.floor(Math.random() * 9000) + 1000)
+  const handleBuildUpgrade = (provinceId: string, upgradeId: ProvinceUpgradeId) => {
+    playSfx('build')
+    setGameState((prev) =>
+      buildProvinceUpgrade(prev, prev.playerFactionId, provinceId, upgradeId),
+    )
+  }
+
+  const handleCycleStance = (stance: RealmStance) => {
+    playSfx('click')
+    setGameState((prev) => setFactionStance(prev, prev.playerFactionId, stance))
+  }
+
+  const handleToggleMute = () => {
+    const next = !muted
+    setMuted(next)
+    setSfxMuted(next)
+  }
+
+  const handleStartCampaign = (seed: number, difficulty: Difficulty) => {
+    const fresh = createInitialGameState(seed, difficulty)
+    lastEventIdRef.current = fresh.events[0]?.id ?? ''
     setGameState(fresh)
     setSelectedProvinceId(null)
     setSelectedSquadIds([])
     setSelectedBattleId(null)
-    const host = canvasHostRef.current
-    if (host && controllerRef.current) {
-      controllerRef.current.dispose()
-      controllerRef.current = createSceneController(host, fresh, {
-        onSelectProvince: handleSelectProvince,
-        onSelectSquad: handleSelectSquad,
-        onSelectBattle: handleSelectBattle,
-        onOrderMove: handleOrderMove,
-        onHoverProvince: setHoveredProvinceId,
-        onProjectedUpdate: setProjected,
-      })
-    }
+    setShowSetup(false)
+    mountScene(fresh)
   }
 
   const hoveredProv = hoveredProvinceId ? gameState.provinces[hoveredProvinceId] : null
@@ -218,6 +289,22 @@ export const App = () => {
   return (
     <div className="game-shell">
       <div ref={canvasHostRef} className="canvas-host" />
+
+      {selectionBox && (
+        <div
+          style={{
+            position: 'fixed',
+            left: Math.min(selectionBox.x1, selectionBox.x2),
+            top: Math.min(selectionBox.y1, selectionBox.y2),
+            width: Math.abs(selectionBox.x2 - selectionBox.x1),
+            height: Math.abs(selectionBox.y2 - selectionBox.y1),
+            border: '1.5px solid #facc15',
+            background: 'rgba(250, 204, 21, 0.14)',
+            pointerEvents: 'none',
+            zIndex: 40,
+          }}
+        />
+      )}
 
       <MapOverlays
         state={gameState}
@@ -229,14 +316,17 @@ export const App = () => {
 
       <TopBar
         state={gameState}
+        muted={muted}
+        onToggleMute={handleToggleMute}
         onTogglePause={() => setGameState((prev) => ({ ...prev, paused: !prev.paused }))}
         onSetSpeed={(speed) => setGameState((prev) => ({ ...prev, speed }))}
+        onCycleStance={handleCycleStance}
         onOpenTemplates={() => setShowTemplates(true)}
         onOpenRecruit={() => {
           setRecruitProvinceId(selectedProvinceId)
           setShowRecruit(true)
         }}
-        onRestart={handleRestart}
+        onOpenSetup={() => setShowSetup(true)}
       />
 
       {selectedProvinceId && (
@@ -249,6 +339,7 @@ export const App = () => {
             setRecruitProvinceId(provId)
             setShowRecruit(true)
           }}
+          onBuildUpgrade={handleBuildUpgrade}
         />
       )}
 
@@ -337,6 +428,7 @@ export const App = () => {
         selectedSquadIds={selectedSquadIds}
         onSelectSquad={handleSelectSquad}
         onSelectMultiple={(ids) => {
+          playSfx('click')
           setSelectedProvinceId(null)
           setSelectedSquadIds(ids)
         }}
@@ -361,16 +453,45 @@ export const App = () => {
         />
       )}
 
+      {showSetup && (
+        <SetupModal
+          currentDifficulty={gameState.difficulty}
+          currentSeed={gameState.seed}
+          onStartCampaign={handleStartCampaign}
+          onClose={() => setShowSetup(false)}
+        />
+      )}
+
       {gameState.winnerFactionId && (
         <div className="modal-backdrop">
-          <div className="panel" style={{ padding: 28, textAlign: 'center', maxWidth: 420 }}>
-            <div className="font-display" style={{ fontSize: 24, color: '#fef08a', marginBottom: 8 }}>
+          <div className="panel" style={{ padding: 26, textAlign: 'center', maxWidth: 440 }}>
+            <div className="font-display" style={{ fontSize: 24, color: '#fef08a', marginBottom: 6 }}>
               {gameState.winnerFactionId === gameState.playerFactionId ? 'Victory!' : 'Defeat'}
             </div>
-            <div style={{ marginBottom: 18, color: '#cbd5e1' }}>
-              {gameState.factions[gameState.winnerFactionId].name} has achieved supremacy over the realm!
+            <div style={{ marginBottom: 16, color: '#cbd5e1' }}>
+              {gameState.factions[gameState.winnerFactionId].name} has achieved total supremacy over the realm in {Math.floor((gameState.tick * 4) / 24) + 1} days!
             </div>
-            <button className="btn btn-gold" onClick={handleRestart}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 8,
+                marginBottom: 18,
+                padding: 10,
+                borderRadius: 6,
+                background: 'rgba(15,23,42,0.75)',
+                textAlign: 'left',
+                fontSize: 12,
+              }}
+            >
+              <div>Battles Won: <strong>{gameState.stats.battlesWon.valoria}</strong></div>
+              <div>Enemy Wins: <strong>{gameState.stats.battlesWon.ironhold}</strong></div>
+              <div>Provinces Taken: <strong>{gameState.stats.provincesConquered.valoria}</strong></div>
+              <div>Squads Raised: <strong>{gameState.stats.squadsRaised.valoria}</strong></div>
+              <div>Enemy Shattered: <strong>{gameState.stats.squadsShattered.ironhold}</strong></div>
+              <div>Your Shattered: <strong>{gameState.stats.squadsShattered.valoria}</strong></div>
+            </div>
+            <button className="btn btn-gold" onClick={() => setShowSetup(true)}>
               Begin New Campaign
             </button>
           </div>
