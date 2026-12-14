@@ -52,6 +52,7 @@ export const App = () => {
   const [selectionBox, setSelectionBox] = useState<SelectionBoxRect | null>(null)
   const [lootPopups, setLootPopups] = useState<LootPopupItem[]>([])
   const [activeDrawer, setActiveDrawer] = useState<'templates' | 'forces' | 'log' | 'setup' | null>(null)
+  const [victoryDismissed, setVictoryDismissed] = useState(false)
   const [mapMode, setMapMode] = useState<MapMode>('political')
   const [muted, setMuted] = useState<boolean>(() => isSfxMuted())
 
@@ -280,6 +281,7 @@ export const App = () => {
     setSelectedSquadIds([])
     setSelectedBattleId(null)
     setActiveDrawer(null)
+    setVictoryDismissed(false)
     mountScene(fresh)
   }
 
@@ -394,7 +396,7 @@ export const App = () => {
         />
       )}
 
-      {gameState.winnerFactionId && (
+      {gameState.winnerFactionId && !victoryDismissed && (
         <div className="modal-backdrop">
           <div className="panel" style={{ padding: 26, textAlign: 'center', maxWidth: 440 }}>
             <div className="font-display" style={{ fontSize: 24, color: '#fef08a', marginBottom: 6 }}>
@@ -422,9 +424,20 @@ export const App = () => {
               <div>Enemy Shattered: <strong>{gameState.stats.squadsShattered.ironhold}</strong></div>
               <div>Your Shattered: <strong>{gameState.stats.squadsShattered.valoria}</strong></div>
             </div>
-            <button className="btn btn-gold" onClick={() => setActiveDrawer('setup')}>
-              Begin New Campaign
-            </button>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+              <button
+                className="btn btn-gold"
+                onClick={() => {
+                  setVictoryDismissed(true)
+                  setActiveDrawer('setup')
+                }}
+              >
+                Begin New Campaign
+              </button>
+              <button className="btn" onClick={() => setVictoryDismissed(true)}>
+                Inspect Map
+              </button>
+            </div>
           </div>
         </div>
       )}
