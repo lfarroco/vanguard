@@ -1,5 +1,11 @@
 import type { FactionId, GameState, ProvinceUpgradeId, RealmStance, Squad } from './types'
-import { computeTemplateStats, isTemplateFlying, TERRAIN_MODIFIERS, UPGRADE_DEFINITIONS } from './units'
+import {
+  computeSquadUpkeep,
+  computeTemplateStats,
+  isTemplateFlying,
+  TERRAIN_MODIFIERS,
+  UPGRADE_DEFINITIONS,
+} from './units'
 
 export type AiAction =
   | { type: 'move'; squadId: string; targetProvinceId: string }
@@ -33,8 +39,21 @@ export const planAiActions = (state: GameState): AiAction[] => {
       actions.push({ type: 'stance', factionId, stance: desiredStance })
     }
 
-    const maxSquads = state.difficulty === 'brutal' ? 10 : state.difficulty === 'standard' ? 8 : 6
-    if (factionSquads.length + activeOrders.length < Math.min(maxSquads, ownedProvs.length + 2)) {
+    const recruitHubs = ownedProvs.filter(
+      (p) => p.isCapital || p.terrain === 'citadel' || p.isControlPoint,
+    )
+    const goldIncome = ownedProvs.reduce((sum, p) => sum + p.goldIncome + (p.hasMarket ? 6 : 0), 0)
+    const currentUpkeep = factionSquads.reduce(
+      (sum, s) => sum + computeSquadUpkeep(state.templates[s.templateId]).gold,
+      0,
+    )
+    const maxSquads = state.difficulty === 'brutal' ? 18 : state.difficulty === 'standard' ? 14 : 9
+
+    if (
+      recruitHubs.length > 0 &&
+      factionSquads.length + activeOrders.length < maxSquads &&
+      currentUpkeep < goldIncome * 0.82
+    ) {
       const factionTemplates = Object.values(state.templates).filter(
         (t) => t.factionId === factionId,
       )
@@ -48,13 +67,19 @@ export const planAiActions = (state: GameState): AiAction[] => {
         )
       })
       if (affordable.length > 0) {
-        const pick = affordable[(state.tick + factionSquads.length) % affordable.length]
-        const capital = ownedProvs.find((p) => p.isCapital) ?? ownedProvs[0]
+        const sorted = [...affordable].sort(
+          (a, b) => computeTemplateStats(b).goldCost - computeTemplateStats(a).goldCost,
+        )
+        const pick =
+          factionSquads.length < 4
+            ? sorted[sorted.length - 1]
+            : sorted[(state.tick / 10 + factionSquads.length) % Math.min(3, sorted.length)]
+        const hub = recruitHubs[(state.tick + factionSquads.length) % recruitHubs.length]
         actions.push({
           type: 'recruit',
           factionId,
           templateId: pick.id,
-          provinceId: capital.id,
+          provinceId: hub.id,
         })
       }
     }

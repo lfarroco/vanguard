@@ -220,14 +220,14 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     role: 'flank',
     icon: '🐉',
     color: '#ef4444',
-    maxHp: 340,
-    maxOrg: 92,
-    meleeAttack: 42,
-    arcaneAttack: 36,
-    defense: 34,
-    breakthrough: 40,
+    maxHp: 680,
+    maxOrg: 115,
+    meleeAttack: 54,
+    arcaneAttack: 48,
+    defense: 44,
+    breakthrough: 48,
     speed: 1.5,
-    siegePower: 8,
+    siegePower: 10,
     canFly: true,
     goldCost: 200,
     manaCost: 100,
@@ -599,53 +599,89 @@ export const computeTemplateStats = (template: FormationTemplate): TemplateStats
   }
 }
 
-export const createDefaultTemplates = (factionId: FactionId): FormationTemplate[] => [
-  {
-    id: `${factionId}-vanguard`,
-    factionId,
-    name: 'Royal Vanguard',
-    icon: '🛡',
-    slots: makeSlots({
-      'front-0': 'footmen',
-      'front-1': 'footmen',
-      'front-2': 'footmen',
-      'back-1': 'archers',
-    }),
-  },
-  {
-    id: `${factionId}-lancers`,
-    factionId,
-    name: 'Knightly Lance',
-    icon: '♞',
-    slots: makeSlots({
-      'front-1': 'paladins',
-      'flank-0': 'knights',
-      'flank-2': 'knights',
-      'back-1': 'mages',
-    }),
-  },
-  {
-    id: `${factionId}-arcanum`,
-    factionId,
-    name: 'Arcane Host',
-    icon: '✦',
-    slots: makeSlots({
-      'front-0': 'footmen',
-      'front-2': 'footmen',
-      'back-0': 'mages',
-      'back-1': 'mages',
-      'back-2': 'archers',
-    }),
-  },
-  {
-    id: `${factionId}-skywing`,
-    factionId,
-    name: 'Skywing Raiders',
-    icon: '🦅',
-    slots: makeSlots({
-      'flank-0': 'gryphons',
-      'flank-1': 'gryphons',
-      'flank-2': 'gryphons',
-    }),
-  },
-]
+export const createDefaultTemplates = (factionId: FactionId): FormationTemplate[] => {
+  const isIronhold = factionId === 'ironhold'
+  return [
+    {
+      id: `${factionId}-vanguard`,
+      factionId,
+      name: isIronhold ? 'Ironbreaker Guard' : 'Royal Vanguard',
+      icon: '🛡',
+      slots: makeSlots({
+        'front-0': 'footmen',
+        'front-1': 'footmen',
+        'front-2': 'footmen',
+        'back-1': 'archers',
+      }),
+    },
+    {
+      id: `${factionId}-lancers`,
+      factionId,
+      name: isIronhold ? 'Ashen Lancers' : 'Knightly Lance',
+      icon: '♞',
+      slots: makeSlots({
+        'front-1': 'paladins',
+        'flank-0': 'knights',
+        'flank-2': 'knights',
+        'back-1': 'mages',
+      }),
+    },
+    {
+      id: `${factionId}-arcanum`,
+      factionId,
+      name: isIronhold ? 'Cinder Warlocks' : 'Arcane Host',
+      icon: '✦',
+      slots: makeSlots({
+        'front-0': 'footmen',
+        'front-2': 'footmen',
+        'back-0': 'mages',
+        'back-1': 'mages',
+        'back-2': 'archers',
+      }),
+    },
+    {
+      id: `${factionId}-skywing`,
+      factionId,
+      name: isIronhold ? 'Dread Wyverns' : 'Skywing Raiders',
+      icon: '🦅',
+      slots: makeSlots({
+        'flank-0': 'gryphons',
+        'flank-1': 'gryphons',
+        'flank-2': 'gryphons',
+      }),
+    },
+    {
+      id: `${factionId}-siege`,
+      factionId,
+      name: isIronhold ? 'Hellfire Battery' : 'Siege Company',
+      icon: '⚙',
+      slots: makeSlots({
+        'front-0': 'footmen',
+        'front-2': 'footmen',
+        'back-0': 'siege',
+        'back-2': 'siege',
+      }),
+    },
+  ]
+}
+
+export const computeSquadUpkeep = (
+  tpl: FormationTemplate | undefined,
+): { gold: number; mana: number } => {
+  if (!tpl) return { gold: 3, mana: 0 }
+  const st = computeTemplateStats(tpl)
+  return {
+    gold: Math.max(2, Math.round(st.goldCost * 0.045)),
+    mana: Math.round(st.manaCost * 0.12),
+  }
+}
+
+export const formatOrdinal = (n: number): string => {
+  const mod100 = n % 100
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`
+  const mod10 = n % 10
+  if (mod10 === 1) return `${n}st`
+  if (mod10 === 2) return `${n}nd`
+  if (mod10 === 3) return `${n}rd`
+  return `${n}th`
+}

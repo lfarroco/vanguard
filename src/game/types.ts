@@ -110,10 +110,11 @@ export type Province = {
   hasFort: boolean
   hasMarket: boolean
   hasSpire: boolean
+  siegeProgress: number
   campReward: CampReward | null
 }
 
-export type SquadStatus = 'idle' | 'moving' | 'fighting' | 'retreating'
+export type SquadStatus = 'idle' | 'moving' | 'fighting' | 'retreating' | 'sieging'
 
 export type SquadMovement = {
   fromProvinceId: string
@@ -191,6 +192,7 @@ export type Faction = {
   mana: number
   manpower: number
   stance: RealmStance
+  hasDragonbane: boolean
   isPlayer: boolean
 }
 

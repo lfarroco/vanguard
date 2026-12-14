@@ -21,12 +21,36 @@ import type {
   Squad,
 } from './types'
 import {
+  computeSquadUpkeep,
   computeTemplateStats,
+  formatOrdinal,
   isTemplateFlying,
   STANCE_DEFINITIONS,
   TERRAIN_MODIFIERS,
   UPGRADE_DEFINITIONS,
 } from './units'
+
+export const canRecruitInProvince = (prov: Province): boolean =>
+  !TERRAIN_MODIFIERS[prov.terrain].isImpassable &&
+  (prov.isCapital || prov.terrain === 'citadel' || prov.isControlPoint)
+
+export const isProvinceFortifiedForSiege = (prov: Province): boolean =>
+  prov.ownerId !== 'neutral' && (prov.terrain === 'citadel' || prov.hasFort)
+
+export const computeFactionUpkeep = (
+  factionId: FactionId,
+  state: GameState,
+): { gold: number; mana: number } => {
+  let gold = 0
+  let mana = state.factions[factionId]?.stance === 'arcane' ? 12 : 0
+  for (const sq of Object.values(state.squads)) {
+    if (sq.factionId !== factionId) continue
+    const u = computeSquadUpkeep(state.templates[sq.templateId])
+    gold += u.gold
+    mana += u.mana
+  }
+  return { gold, mana }
+}
 
 export const HALFWAY_THRESHOLD = 0.5
 export const BASE_MOVE_TICKS = 16
@@ -205,7 +229,7 @@ export const issueMoveOrder = (
 
 export const cancelMoveOrder = (state: GameState, squadId: string): GameState => {
   const sq = state.squads[squadId]
-  if (!sq || sq.status !== 'moving' || !sq.movement) return state
+  if (!sq || (sq.status !== 'moving' && sq.status !== 'sieging') || !sq.movement) return state
 
   const nextSquad: Squad = {
     ...sq,
@@ -258,6 +282,7 @@ export const queueRecruitment = (
   const province = state.provinces[provinceId]
   if (!faction || !template || !province) return state
   if (province.ownerId !== factionId) return state
+  if (!canRecruitInProvince(province)) return state
   if (template.factionId !== factionId) return state
 
   const stats = computeTemplateStats(template)
@@ -519,11 +544,24 @@ export const advanceTick = (state: GameState): GameState => {
       const inc = incomeMap[fId]
       const stance = STANCE_DEFINITIONS[f.stance]
       const mult = f.isPlayer ? 1.0 : aiMult
+      let goldUpkeep = 0
+      let manaUpkeep = f.stance === 'arcane' ? 12 : 0
+      for (const sq of Object.values(squads)) {
+        if (sq.factionId !== fId) continue
+        const u = computeSquadUpkeep(state.templates[sq.templateId])
+        goldUpkeep += u.gold
+        manaUpkeep += u.mana
+      }
+      const nextGold = Math.max(0, f.gold + Math.round(inc.gold * mult) - goldUpkeep)
+      const rawMana = f.mana + Math.round(inc.mana * stance.manaIncomeMult * mult) - manaUpkeep
+      const nextMana = Math.max(0, rawMana)
+      const nextStance = f.stance === 'arcane' && rawMana < 0 ? 'balanced' : f.stance
       factions[fId] = {
         ...f,
-        gold: f.gold + Math.round(inc.gold * mult),
-        mana: f.mana + Math.round(inc.mana * stance.manaIncomeMult * mult),
+        gold: nextGold,
+        mana: nextMana,
         manpower: f.manpower + Math.round(inc.manpower * mult),
+        stance: nextStance,
       }
     }
   }
@@ -547,7 +585,7 @@ export const advanceTick = (state: GameState): GameState => {
     const existingCount = Object.values(squads).filter(
       (s) => s.factionId === order.factionId,
     ).length
-    const sqName = `${existingCount + 1}th ${tpl.name}`
+    const sqName = `${formatOrdinal(existingCount + 1)} ${tpl.name}`
     squads[sqId] = createSquadFromTemplate(sqId, sqName, tpl, deployProv.id)
     stats.squadsRaised[order.factionId] += 1
     if (order.factionId === state.playerFactionId) {
@@ -709,6 +747,84 @@ export const advanceTick = (state: GameState): GameState => {
     }
   }
   battles = nextBattles
+
+  const siegeDamageByProv: Record<string, number> = {}
+  const besiegersByProv: Record<string, string[]> = {}
+  for (const sq of Object.values(squads)) {
+    if (sq.status !== 'sieging' || !sq.movement) continue
+    const tId = sq.movement.toProvinceId
+    const tProv = provinces[tId]
+    if (!tProv || tProv.ownerId === sq.factionId) {
+      squads[sq.id] = { ...sq, status: 'idle', movement: null }
+      continue
+    }
+    const tpl = state.templates[sq.templateId]
+    const siegePow = tpl ? computeTemplateStats(tpl).siegePower : 1
+    siegeDamageByProv[tId] = (siegeDamageByProv[tId] ?? 0) + 4.5 + siegePow * 1.15
+    besiegersByProv[tId] = [...(besiegersByProv[tId] ?? []), sq.id]
+  }
+
+  for (const prov of Object.values(provinces)) {
+    const dmg = siegeDamageByProv[prov.id] ?? 0
+    if (dmg > 0) {
+      const nextSiege = Math.min(100, Number((prov.siegeProgress + dmg).toFixed(1)))
+      if (nextSiege >= 100) {
+        const besiegers = besiegersByProv[prov.id] ?? []
+        const victorFaction = squads[besiegers[0]]?.factionId
+        if (victorFaction) {
+          provinces[prov.id] = {
+            ...prov,
+            ownerId: victorFaction,
+            siegeProgress: 0,
+          }
+          stats.provincesConquered[victorFaction] += 1
+          events = pushEvent(
+            events,
+            nextTick,
+            nextEntityId++,
+            `${factions[victorFaction].name} breached and captured ${prov.name}!`,
+            'conquest',
+            prov.id,
+          )
+          for (const bId of besiegers) {
+            const bSq = squads[bId]
+            if (!bSq || !bSq.movement) continue
+            const remainingPath = bSq.movement.queuedPath
+            if (remainingPath.length > 0) {
+              const [nextHop, ...afterNext] = remainingPath
+              squads[bId] = {
+                ...bSq,
+                provinceId: prov.id,
+                status: 'moving',
+                movement: {
+                  fromProvinceId: prov.id,
+                  toProvinceId: nextHop,
+                  queuedPath: afterNext,
+                  progress: 0,
+                  isRetreat: false,
+                  isReversing: false,
+                },
+              }
+            } else {
+              squads[bId] = {
+                ...bSq,
+                provinceId: prov.id,
+                status: 'idle',
+                movement: null,
+              }
+            }
+          }
+        }
+      } else {
+        provinces[prov.id] = { ...prov, siegeProgress: nextSiege }
+      }
+    } else if (prov.siegeProgress > 0) {
+      provinces[prov.id] = {
+        ...prov,
+        siegeProgress: Math.max(0, Number((prov.siegeProgress - 6).toFixed(1))),
+      }
+    }
+  }
 
   for (const sqId of Object.keys(squads)) {
     const sq = squads[sqId]
@@ -874,27 +990,51 @@ export const advanceTick = (state: GameState): GameState => {
     if (nextProgress >= 1) {
       const remainingPath = sq.movement.queuedPath
       if (targetProv.ownerId !== sq.factionId) {
+        if (isProvinceFortifiedForSiege(targetProv) && targetProv.siegeProgress < 100) {
+          squads[sqId] = {
+            ...sq,
+            status: 'sieging',
+            movement: { ...sq.movement, progress: 0.96 },
+          }
+          if (targetProv.siegeProgress === 0) {
+            events = pushEvent(
+              events,
+              nextTick,
+              nextEntityId++,
+              `${sq.name} began besieging ${targetProv.name}!`,
+              'combat',
+              targetProv.id,
+            )
+          }
+          continue
+        }
+
         const reward = targetProv.campReward
         provinces[targetProv.id] = {
           ...targetProv,
           ownerId: sq.factionId,
+          siegeProgress: 0,
           campReward: null,
         }
         stats.provincesConquered[sq.factionId] += 1
 
         if (reward && sq.factionId !== 'neutral') {
           const f = factions[sq.factionId]
+          const wonDragon = reward.tier === 'dragon'
           factions[sq.factionId] = {
             ...f,
             gold: f.gold + reward.gold,
             mana: f.mana + reward.mana,
             manpower: f.manpower + reward.manpower,
+            hasDragonbane: f.hasDragonbane || wonDragon,
           }
           events = pushEvent(
             events,
             nextTick,
             nextEntityId++,
-            `${f.name} cleared ${reward.label} in ${targetProv.name}! (+${reward.gold}g, +${reward.mana}✦, +${reward.manpower}mp)`,
+            wonDragon
+              ? `DRAGONBANE! ${f.name} slayed the Elder Dragon in ${targetProv.name}! (+15% Attack & Breakthrough, +${reward.gold}g)`
+              : `${f.name} cleared ${reward.label} in ${targetProv.name}! (+${reward.gold}g, +${reward.mana}✦, +${reward.manpower}mp)`,
             'conquest',
             targetProv.id,
             reward,
@@ -990,15 +1130,15 @@ export const advanceTick = (state: GameState): GameState => {
   for (const p of passableProvinces) {
     countsByFaction[p.ownerId] += 1
   }
-  const winThreshold = Math.ceil(passableProvinces.length * 0.72)
+  const winThreshold = Math.ceil(passableProvinces.length * 0.85)
   for (const fId of ['valoria', 'ironhold'] as FactionId[]) {
     const enemyId: FactionId = fId === 'valoria' ? 'ironhold' : 'valoria'
     const enemyHasCapital = Object.values(nextState.provinces).some(
       (p) => p.isCapital && p.ownerId === enemyId,
     )
     if (
-      countsByFaction[fId] >= winThreshold ||
-      (nextTick >= nextState.truceEndTick && !enemyHasCapital)
+      (nextTick >= nextState.truceEndTick && !enemyHasCapital) ||
+      countsByFaction[fId] >= winThreshold
     ) {
       nextState = { ...nextState, winnerFactionId: fId, paused: true }
       break

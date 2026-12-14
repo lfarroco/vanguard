@@ -1,3 +1,4 @@
+import { computeFactionUpkeep } from '../game/simulation'
 import type { GameState, RealmStance } from '../game/types'
 import { STANCE_DEFINITIONS, TERRAIN_MODIFIERS } from '../game/units'
 import { GameIcon, stanceIconId } from './GameIcon'
@@ -52,11 +53,14 @@ export const TopBar = ({
   const nextStance =
     STANCE_ORDER[(STANCE_ORDER.indexOf(player.stance) + 1) % STANCE_ORDER.length]
 
-  const goldIncome = ownedProvs.reduce((s, p) => s + p.goldIncome + (p.hasMarket ? 6 : 0), 0)
-  const manaIncome = Math.round(
+  const upkeep = computeFactionUpkeep(state.playerFactionId, state)
+  const grossGold = ownedProvs.reduce((s, p) => s + p.goldIncome + (p.hasMarket ? 6 : 0), 0)
+  const grossMana = Math.round(
     ownedProvs.reduce((s, p) => s + p.manaIncome + (p.hasSpire ? 6 : 0), 0) *
       stanceDef.manaIncomeMult,
   )
+  const goldIncome = grossGold - upkeep.gold
+  const manaIncome = grossMana - upkeep.mana
   const manpowerIncome = ownedProvs.reduce(
     (s, p) => s + p.manpowerIncome + (p.hasMarket ? 6 : 0),
     0,
@@ -126,19 +130,36 @@ export const TopBar = ({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <Tooltip title="Royal Treasury" body={`+${goldIncome} Gold every 6 ticks from ${ownedProvs.length} provinces.`}>
+          {player.hasDragonbane && (
+            <Tooltip title="Dragonbane Blessing" body="Elder Dragon slain! All squads gain +15% Attack and +15% Breakthrough.">
+              <div className="resource-pill" style={{ borderColor: '#f59e0b', padding: '2px 5px' }}>
+                <GameIcon id="dragon" size={20} />
+              </div>
+            </Tooltip>
+          )}
+          <Tooltip
+            title="Royal Treasury"
+            body={`Income +${grossGold}g · Army Upkeep -${upkeep.gold}g = Net ${goldIncome >= 0 ? '+' : ''}${goldIncome}g every 6 ticks.`}
+          >
             <div className="resource-pill">
               <GameIcon id="gold" size={22} />
               <strong style={{ color: '#fef08a' }}>{player.gold}</strong>
-              <span style={{ color: '#4ade80', fontSize: 10 }}>+{goldIncome}</span>
+              <span style={{ color: goldIncome >= 0 ? '#4ade80' : '#f87171', fontSize: 10 }}>
+                {goldIncome >= 0 ? `+${goldIncome}` : goldIncome}
+              </span>
             </div>
           </Tooltip>
 
-          <Tooltip title="Arcane Mana" body={`+${manaIncome} Mana every 6 ticks.`}>
+          <Tooltip
+            title="Arcane Mana"
+            body={`Income +${grossMana}✦ · Army/Stance Upkeep -${upkeep.mana}✦ = Net ${manaIncome >= 0 ? '+' : ''}${manaIncome}✦ every 6 ticks.`}
+          >
             <div className="resource-pill">
               <GameIcon id="mana" size={22} />
               <strong style={{ color: '#e9d5ff' }}>{player.mana}</strong>
-              <span style={{ color: '#c084fc', fontSize: 10 }}>+{manaIncome}</span>
+              <span style={{ color: manaIncome >= 0 ? '#c084fc' : '#f87171', fontSize: 10 }}>
+                {manaIncome >= 0 ? `+${manaIncome}` : manaIncome}
+              </span>
             </div>
           </Tooltip>
 

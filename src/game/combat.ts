@@ -43,9 +43,10 @@ const computeSidePower = (
   squads: Record<string, Squad>,
   templates: Record<string, FormationTemplate>,
   suppliedProvinces: Set<string>,
-  stanceId: Faction['stance'],
+  faction: Faction,
 ): SidePower => {
-  const stance = STANCE_DEFINITIONS[stanceId]
+  const stance = STANCE_DEFINITIONS[faction.stance]
+  const dragonMult = faction.hasDragonbane ? 1.15 : 1.0
   let melee = 0
   let arcane = 0
   let defense = 0
@@ -65,10 +66,10 @@ const computeSidePower = (
     const hpRatio = Math.max(0.2, sq.hp / Math.max(1, sq.maxHp))
     const supplyFactor = suppliedProvinces.has(sq.provinceId) ? 1.0 : 0.75
     const mult = hpRatio * supplyFactor
-    melee += stats.meleeAttack * mult
-    arcane += stats.arcaneAttack * mult * stance.arcaneMult
+    melee += stats.meleeAttack * mult * dragonMult
+    arcane += stats.arcaneAttack * mult * stance.arcaneMult * dragonMult
     defense += stats.defense * mult * stance.defenseMult
-    breakthrough += stats.breakthrough * mult * stance.breakthroughMult
+    breakthrough += stats.breakthrough * mult * stance.breakthroughMult * dragonMult
     siege += stats.siegePower * mult
     totalOrg += sq.org
     maxOrg += sq.maxOrg
@@ -177,14 +178,14 @@ export const resolveBattleTick = (
     squads,
     templates,
     suppliedByFaction[battle.attackerFactionId],
-    factions[battle.attackerFactionId].stance,
+    factions[battle.attackerFactionId],
   )
   const defPower = computeSidePower(
     battle.defenderSquadIds,
     squads,
     templates,
     suppliedByFaction[battle.defenderFactionId],
-    factions[battle.defenderFactionId].stance,
+    factions[battle.defenderFactionId],
   )
 
   const fortDefBonus = targetProv.hasFort ? 0.2 : 0
@@ -361,14 +362,14 @@ export const estimateCombatOutcome = (
     state.squads,
     state.templates,
     suppliedByFaction[atkFactionId],
-    state.factions[atkFactionId].stance,
+    state.factions[atkFactionId],
   )
   const defPower = computeSidePower(
     defenders.map((s) => s.id),
     state.squads,
     state.templates,
     suppliedByFaction[defFactionId],
-    state.factions[defFactionId].stance,
+    state.factions[defFactionId],
   )
 
   const terrainMod = TERRAIN_MODIFIERS[targetProv.terrain]

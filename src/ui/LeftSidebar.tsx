@@ -1,5 +1,9 @@
 import { estimateCombatOutcome } from '../game/combat'
-import { computeSuppliedProvinces, HALFWAY_THRESHOLD } from '../game/simulation'
+import {
+  canRecruitInProvince,
+  computeSuppliedProvinces,
+  HALFWAY_THRESHOLD,
+} from '../game/simulation'
 import type {
   CombatForecast,
   FactionId,
@@ -421,49 +425,53 @@ export const LeftSidebar = ({
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <div style={{ fontSize: 10.5, color: '#fef08a', fontWeight: 700 }}>
-                    Raise Squad Here
+                    {canRecruitInProvince(selectedProv)
+                      ? 'Raise Squad Here'
+                      : 'Recruitment requires a Citadel or Control Point'}
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
-                    {playerTemplates.map((tpl) => {
-                      const st = computeTemplateStats(tpl)
-                      const canAfford =
-                        player.gold >= st.goldCost &&
-                        player.mana >= st.manaCost &&
-                        player.manpower >= st.manpowerCost
-                      return (
-                        <Tooltip
-                          key={tpl.id}
-                          title={`Raise ${tpl.name}`}
-                          body={`HP ${st.maxHp} · Morale ${st.maxOrg} · Cost: ${st.goldCost}g${st.manaCost > 0 ? ` ${st.manaCost}✦` : ''} ${st.manpowerCost}mp · Trains in ${st.trainTicks}t.`}
-                        >
-                          <button
-                            className="wc3-cmd-btn"
-                            style={{
-                              width: '100%',
-                              height: 50,
-                              flexDirection: 'row',
-                              justifyContent: 'flex-start',
-                              gap: 6,
-                              padding: '4px 6px',
-                              textAlign: 'left',
-                            }}
-                            disabled={!canAfford}
-                            onClick={() => onQueueRecruitment(tpl.id, selectedProv.id)}
+                  {canRecruitInProvince(selectedProv) && (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
+                      {playerTemplates.map((tpl) => {
+                        const st = computeTemplateStats(tpl)
+                        const canAfford =
+                          player.gold >= st.goldCost &&
+                          player.mana >= st.manaCost &&
+                          player.manpower >= st.manpowerCost
+                        return (
+                          <Tooltip
+                            key={tpl.id}
+                            title={`Raise ${tpl.name}`}
+                            body={`HP ${st.maxHp} · Morale ${st.maxOrg} · Cost: ${st.goldCost}g${st.manaCost > 0 ? ` ${st.manaCost}✦` : ''} ${st.manpowerCost}mp · Trains in ${st.trainTicks}t.`}
                           >
-                            <GameIcon id={templateIconId(tpl)} size={32} />
-                            <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                              <div style={{ fontSize: 10, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                {tpl.name.split(' ')[0]}
+                            <button
+                              className="wc3-cmd-btn"
+                              style={{
+                                width: '100%',
+                                height: 50,
+                                flexDirection: 'row',
+                                justifyContent: 'flex-start',
+                                gap: 6,
+                                padding: '4px 6px',
+                                textAlign: 'left',
+                              }}
+                              disabled={!canAfford}
+                              onClick={() => onQueueRecruitment(tpl.id, selectedProv.id)}
+                            >
+                              <GameIcon id={templateIconId(tpl)} size={32} />
+                              <div style={{ minWidth: 0, overflow: 'hidden' }}>
+                                <div style={{ fontSize: 10, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  {tpl.name.split(' ')[0]}
+                                </div>
+                                <div style={{ fontSize: 9.5, color: '#facc15' }}>
+                                  {st.goldCost}g{st.manaCost > 0 ? ` · ${st.manaCost}✦` : ''}
+                                </div>
                               </div>
-                              <div style={{ fontSize: 9.5, color: '#facc15' }}>
-                                {st.goldCost}g{st.manaCost > 0 ? ` · ${st.manaCost}✦` : ''}
-                              </div>
-                            </div>
-                          </button>
-                        </Tooltip>
-                      )
-                    })}
-                  </div>
+                            </button>
+                          </Tooltip>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {provTrainingOrders.length > 0 && (

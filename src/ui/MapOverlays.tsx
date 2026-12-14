@@ -341,6 +341,35 @@ export const MapOverlays = ({
           )
         })}
 
+      {Object.values(state.provinces)
+        .filter((prov) => prov.siegeProgress > 0)
+        .map((prov) => (
+          <div
+            key={`siege-${prov.id}`}
+            className="overlay-anchor"
+            style={{ zIndex: 22 }}
+            ref={(el) => {
+              overlayRegistry?.setTarget(
+                `siege:${prov.id}`,
+                el ? { kind: 'province', id: prov.id, el } : null,
+              )
+            }}
+          >
+            <div className="train-pill" style={{ borderColor: '#f97316' }}>
+              <GameIcon id="siege" size={20} rounded={2} />
+              <div style={{ width: 54, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: '#fdba74', fontWeight: 700 }}>
+                  <span>Siege</span>
+                  <span>{Math.round(prov.siegeProgress)}%</span>
+                </div>
+                <div className="bar-track" style={{ height: 4 }}>
+                  <div className="bar-fill" style={{ width: `${Math.round(prov.siegeProgress)}%`, background: '#f97316' }} />
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+
       {lootPopups.map((popup) => (
         <div
           key={popup.id}

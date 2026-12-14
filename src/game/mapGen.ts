@@ -18,7 +18,7 @@ import {
   TERRAIN_MODIFIERS,
 } from './units'
 
-export const DEFAULT_TRUCE_TICKS = 360
+export const DEFAULT_TRUCE_TICKS = 90
 
 const createSeededRandom = (seed: number): (() => number) => {
   let state = seed >>> 0
@@ -199,6 +199,7 @@ export const createInitialFactions = (): Record<FactionId, Faction> => ({
     mana: 95,
     manpower: 520,
     stance: 'balanced',
+    hasDragonbane: false,
     isPlayer: true,
   },
   ironhold: {
@@ -212,6 +213,7 @@ export const createInitialFactions = (): Record<FactionId, Faction> => ({
     mana: 95,
     manpower: 520,
     stance: 'balanced',
+    hasDragonbane: false,
     isPlayer: false,
   },
   neutral: {
@@ -225,6 +227,7 @@ export const createInitialFactions = (): Record<FactionId, Faction> => ({
     mana: 0,
     manpower: 0,
     stance: 'balanced',
+    hasDragonbane: false,
     isPlayer: false,
   },
 })
@@ -280,6 +283,7 @@ export const generateProvinces = (seed = 1042): Record<string, Province> => {
       hasFort: false,
       hasMarket: false,
       hasSpire: false,
+      siegeProgress: 0,
       campReward: site.camp ? { ...CAMP_REWARDS[site.camp] } : null,
     }
   }

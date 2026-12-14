@@ -4,11 +4,13 @@ import { createInitialGameState, DEFAULT_TRUCE_TICKS } from './mapGen'
 import {
   advanceTick,
   buildProvinceUpgrade,
+  canRecruitInProvince,
   computeEdgeMoveCost,
   computeSuppliedProvinces,
   findProvincePath,
   HALFWAY_THRESHOLD,
   issueMoveOrder,
+  queueRecruitment,
   ROAD_MOVE_COST,
   setFactionStance,
 } from './simulation'
@@ -376,10 +378,28 @@ describe('halfway combat simulation', () => {
     expect(state.factions.valoria.gold).toBeGreaterThan(goldBefore + 80)
   })
 
-  it('uses 3x truce duration and estimates combat outcomes accurately', () => {
-    const state = createInitialGameState(1042)
+  it('uses 15-day truce duration, enforces Citadel recruitment, and besieges fortified provinces', () => {
+    let state = createInitialGameState(1042)
     expect(state.truceEndTick).toBe(DEFAULT_TRUCE_TICKS)
-    expect(DEFAULT_TRUCE_TICKS).toBe(360)
+    expect(DEFAULT_TRUCE_TICKS).toBe(90)
+
+    const nonCitadel = Object.values(state.provinces).find(
+      (p) => !canRecruitInProvince(p) && !TERRAIN_MODIFIERS[p.terrain].isImpassable,
+    )!
+    const ownedNonCitadelState = {
+      ...state,
+      provinces: {
+        ...state.provinces,
+        [nonCitadel.id]: { ...nonCitadel, ownerId: 'valoria' as const },
+      },
+    }
+    const blockedRecruit = queueRecruitment(
+      ownedNonCitadelState,
+      'valoria',
+      'valoria-vanguard',
+      nonCitadel.id,
+    )
+    expect(blockedRecruit.recruitmentQueue).toHaveLength(0)
 
     const supplied = {
       valoria: computeSuppliedProvinces('valoria', state.provinces),
@@ -401,5 +421,37 @@ describe('halfway combat simulation', () => {
 
     const bossForecast = estimateCombatOutcome([vanguard.id], dragonProv.id, state, supplied)
     expect(bossForecast?.forecast).toBe('defeat')
+
+    const originProv = state.provinces[lancer.provinceId]
+    const fortTargetId = originProv.neighbors.find(
+      (nId) => !TERRAIN_MODIFIERS[state.provinces[nId].terrain].isImpassable,
+    )!
+    state = {
+      ...state,
+      truceEndTick: 0,
+      provinces: {
+        ...state.provinces,
+        [fortTargetId]: {
+          ...state.provinces[fortTargetId],
+          ownerId: 'ironhold',
+          hasFort: true,
+          campReward: null,
+          siegeProgress: 0,
+        },
+      },
+      squads: { [lancer.id]: lancer },
+    }
+
+    state = issueMoveOrder(state, lancer.id, fortTargetId)
+    let sawSiege = false
+    for (let i = 0; i < 60; i++) {
+      state = advanceTick(state)
+      if (state.squads[lancer.id]?.status === 'sieging' || state.provinces[fortTargetId].siegeProgress > 0) {
+        sawSiege = true
+      }
+      if (state.provinces[fortTargetId].ownerId === 'valoria') break
+    }
+    expect(sawSiege).toBe(true)
+    expect(state.provinces[fortTargetId].ownerId).toBe('valoria')
   })
 })
