@@ -41,8 +41,8 @@ type ProvinceVisual = {
   group: THREE.Group
   mesh: THREE.Mesh
   material: THREE.MeshStandardMaterial
-  borderLine: THREE.LineLoop
-  borderMaterial: THREE.LineBasicMaterial
+  borderMesh: THREE.Mesh
+  borderMaterial: THREE.MeshBasicMaterial
   flagMaterial: THREE.MeshStandardMaterial | null
 }
 
@@ -51,6 +51,7 @@ type SquadVisual = {
   ring: THREE.Mesh
   ringMaterial: THREE.MeshBasicMaterial
   bodyGroup: THREE.Group
+  pennant: THREE.Mesh
   dominantUnit: UnitTypeId
 }
 
@@ -95,12 +96,14 @@ const getDominantUnit = (sq: Squad): UnitTypeId => {
   return best
 }
 
-const buildTree = (scale: number, rng: () => number): THREE.Group => {
+const buildTree = (scale: number, rng: () => number, darkVolcanic = false): THREE.Group => {
   const tree = new THREE.Group()
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#6b4423', flatShading: true, roughness: 0.9 })
-  const leafPalette = ['#2d6a3e', '#3a7d44', '#4d8b31']
+  const trunkMat = new THREE.MeshStandardMaterial({ color: darkVolcanic ? '#3b2f2f' : '#6b4423', flatShading: true, roughness: 0.9 })
+  const leafPalette = darkVolcanic
+    ? ['#2e3a34', '#39423a', '#4a3d33']
+    : ['#2d6a3e', '#3a7d44', '#4d8b31']
   const leafTone = leafPalette[Math.floor(rng() * leafPalette.length)]
-  const leafMat = new THREE.MeshStandardMaterial({ color: leafTone, flatShading: true, roughness: 0.82 })
+  const leafMat = new THREE.MeshStandardMaterial({ color: leafTone, flatShading: true, roughness: 0.85 })
 
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * scale, 0.08 * scale, 0.3 * scale, 5), trunkMat)
   trunk.position.y = 0.15 * scale
@@ -139,30 +142,51 @@ const buildCottage = (scale: number): THREE.Group => {
   return group
 }
 
-const buildMountain = (scale: number): THREE.Group => {
+const buildMountain = (scale: number, volcanic = false): THREE.Group => {
   const peak = new THREE.Group()
-  const rockMat = new THREE.MeshStandardMaterial({ color: '#6b7280', flatShading: true, roughness: 0.92 })
-  const snowMat = new THREE.MeshStandardMaterial({ color: '#f1f5f9', flatShading: true, roughness: 0.7 })
-
-  const base = new THREE.Mesh(new THREE.ConeGeometry(0.72 * scale, 1.45 * scale, 5), rockMat)
-  base.position.y = 0.7 * scale
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: volcanic ? '#37353d' : '#64707d',
+    flatShading: true,
+    roughness: 0.92,
+  })
+  const base = new THREE.Mesh(new THREE.ConeGeometry(0.76 * scale, 1.5 * scale, 5), rockMat)
+  base.position.y = 0.72 * scale
   base.castShadow = true
   base.receiveShadow = true
   peak.add(base)
 
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.29 * scale, 0.52 * scale, 5), snowMat)
-  cap.position.y = 1.2 * scale
-  peak.add(cap)
+  if (volcanic) {
+    const lavaMat = new THREE.MeshBasicMaterial({ color: '#f97316' })
+    const caldera = new THREE.Mesh(new THREE.ConeGeometry(0.24 * scale, 0.32 * scale, 5), lavaMat)
+    caldera.position.y = 1.32 * scale
+    peak.add(caldera)
+  } else {
+    const snowMat = new THREE.MeshStandardMaterial({ color: '#f1f5f9', flatShading: true, roughness: 0.7 })
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.3 * scale, 0.54 * scale, 5), snowMat)
+    cap.position.y = 1.24 * scale
+    peak.add(cap)
+  }
 
   return peak
 }
 
-const buildHill = (scale: number): THREE.Mesh => {
-  const mat = new THREE.MeshStandardMaterial({ color: '#9c8f5e', flatShading: true, roughness: 0.88 })
+const buildHill = (scale: number, volcanic = false): THREE.Mesh => {
+  const mat = new THREE.MeshStandardMaterial({
+    color: volcanic ? '#52494d' : '#9c8f5e',
+    flatShading: true,
+    roughness: 0.88,
+  })
   const mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.58 * scale, 0), mat)
   mesh.scale.set(1.3, 0.45, 1.15)
   mesh.position.y = 0.12 * scale
   mesh.receiveShadow = true
+  return mesh
+}
+
+const buildLavaFissure = (scale: number): THREE.Mesh => {
+  const mat = new THREE.MeshBasicMaterial({ color: '#f97316' })
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.55 * scale, 0.04, 0.1 * scale), mat)
+  mesh.position.y = 0.02
   return mesh
 }
 
@@ -189,12 +213,25 @@ const buildMarshPool = (scale: number): THREE.Group => {
 const buildCitadel = (
   factionColor: string,
   isCapital: boolean,
+  darkStyle: boolean,
 ): { group: THREE.Group; flagMaterial: THREE.MeshStandardMaterial } => {
   const group = new THREE.Group()
-  const s = isCapital ? 1.2 : 0.88
-  const stoneMat = new THREE.MeshStandardMaterial({ color: '#d8dee9', flatShading: true, roughness: 0.78 })
-  const darkStoneMat = new THREE.MeshStandardMaterial({ color: '#64748b', flatShading: true, roughness: 0.85 })
-  const roofMat = new THREE.MeshStandardMaterial({ color: '#334155', flatShading: true, roughness: 0.65 })
+  const s = isCapital ? 1.24 : 0.9
+  const stoneMat = new THREE.MeshStandardMaterial({
+    color: darkStyle ? '#475569' : '#d8dee9',
+    flatShading: true,
+    roughness: 0.78,
+  })
+  const darkStoneMat = new THREE.MeshStandardMaterial({
+    color: darkStyle ? '#1e293b' : '#64748b',
+    flatShading: true,
+    roughness: 0.85,
+  })
+  const roofMat = new THREE.MeshStandardMaterial({
+    color: darkStyle ? '#7f1d1d' : '#334155',
+    flatShading: true,
+    roughness: 0.65,
+  })
   const flagMaterial = new THREE.MeshStandardMaterial({
     color: factionColor,
     flatShading: true,
@@ -215,35 +252,35 @@ const buildCitadel = (
     [0.38, 0.38],
   ]
   for (const [ox, oz] of offsets) {
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.17 * s, 0.19 * s, 1.02 * s, 6), darkStoneMat)
-    tower.position.set(ox * s, 0.51 * s, oz * s)
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.17 * s, 0.19 * s, 1.04 * s, 6), darkStoneMat)
+    tower.position.set(ox * s, 0.52 * s, oz * s)
     tower.castShadow = true
     group.add(tower)
 
     const roof = new THREE.Mesh(new THREE.ConeGeometry(0.23 * s, 0.38 * s, 6), roofMat)
-    roof.position.set(ox * s, 1.18 * s, oz * s)
+    roof.position.set(ox * s, 1.2 * s, oz * s)
     roof.castShadow = true
     group.add(roof)
   }
 
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025 * s, 0.025 * s, 0.98 * s, 5), darkStoneMat)
-  pole.position.set(0, 1.2 * s, 0)
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025 * s, 0.025 * s, 1.02 * s, 5), darkStoneMat)
+  pole.position.set(0, 1.22 * s, 0)
   group.add(pole)
 
-  const flag = new THREE.Mesh(new THREE.BoxGeometry(0.48 * s, 0.25 * s, 0.03 * s), flagMaterial)
-  flag.position.set(0.25 * s, 1.54 * s, 0)
+  const flag = new THREE.Mesh(new THREE.BoxGeometry(0.5 * s, 0.26 * s, 0.03 * s), flagMaterial)
+  flag.position.set(0.26 * s, 1.56 * s, 0)
   group.add(flag)
 
   return { group, flagMaterial }
 }
 
-const buildCloud = (rng: () => number): THREE.Group => {
+const buildCloud = (rng: () => number, darkSmoke = false): THREE.Group => {
   const cloud = new THREE.Group()
   const mat = new THREE.MeshStandardMaterial({
-    color: '#f8fafc',
+    color: darkSmoke ? '#475569' : '#f8fafc',
     flatShading: true,
     transparent: true,
-    opacity: 0.78,
+    opacity: darkSmoke ? 0.45 : 0.72,
     roughness: 1,
   })
   const puffs = 3 + Math.floor(rng() * 3)
@@ -251,10 +288,199 @@ const buildCloud = (rng: () => number): THREE.Group => {
     const r = 0.7 + rng() * 0.65
     const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat)
     puff.position.set((i - puffs / 2) * 0.9, (rng() - 0.5) * 0.3, (rng() - 0.5) * 0.6)
-    puff.scale.set(1.2, 0.62, 1.0)
+    puff.scale.set(1.2, 0.58, 1.0)
     cloud.add(puff)
   }
   return cloud
+}
+
+const buildHorizonBackdrop = (scene: THREE.Scene) => {
+  const rng = createSeededRng(9090)
+  const backdropGroup = new THREE.Group()
+
+  const northWestLandMat = new THREE.MeshStandardMaterial({
+    color: '#4f6d4a',
+    flatShading: true,
+    roughness: 0.92,
+  })
+  const nwShelf = new THREE.Mesh(new THREE.CylinderGeometry(20, 24, 0.8, 9), northWestLandMat)
+  nwShelf.position.set(-24, -0.1, -20)
+  nwShelf.scale.set(1.3, 1, 0.8)
+  backdropGroup.add(nwShelf)
+
+  const northEastLandMat = new THREE.MeshStandardMaterial({
+    color: '#3a3438',
+    flatShading: true,
+    roughness: 0.95,
+  })
+  const neShelf = new THREE.Mesh(new THREE.CylinderGeometry(20, 24, 0.9, 9), northEastLandMat)
+  neShelf.position.set(24, -0.05, -20)
+  neShelf.scale.set(1.3, 1, 0.85)
+  backdropGroup.add(neShelf)
+
+  for (let i = 0; i < 16; i++) {
+    const x = -34 + i * 2.4 + (rng() - 0.5) * 1.4
+    const z = -15.5 - rng() * 11
+    const peak = buildMountain(1.6 + rng() * 1.8, false)
+    peak.position.set(x, 0.25, z)
+    backdropGroup.add(peak)
+  }
+
+  for (let i = 0; i < 24; i++) {
+    const x = -32 + rng() * 30
+    const z = -14.2 - rng() * 7
+    const tree = buildTree(0.9 + rng() * 0.7, rng, false)
+    tree.position.set(x, 0.28, z)
+    backdropGroup.add(tree)
+  }
+
+  for (let i = 0; i < 14; i++) {
+    const x = 4 + i * 2.4 + (rng() - 0.5) * 1.5
+    const z = -15.0 - rng() * 11
+    const isVolcano = i % 3 === 0
+    const peak = buildMountain(1.5 + rng() * 2.0, isVolcano)
+    peak.position.set(x, 0.3, z)
+    backdropGroup.add(peak)
+  }
+
+  for (let i = 0; i < 6; i++) {
+    const lava = buildLavaFissure(3.0 + rng() * 2.5)
+    lava.position.set(12 + rng() * 20, 0.42, -16 - rng() * 7)
+    lava.rotation.y = rng() * Math.PI
+    backdropGroup.add(lava)
+  }
+
+  scene.add(backdropGroup)
+}
+
+const buildProvinceRoads = (provinces: Record<string, Province>): THREE.Group => {
+  const group = new THREE.Group()
+  const seen = new Set<string>()
+  const roadMat = new THREE.MeshStandardMaterial({
+    color: '#9c8c6e',
+    flatShading: true,
+    roughness: 0.95,
+  })
+
+  for (const prov of Object.values(provinces)) {
+    for (const nId of prov.neighbors) {
+      const key = prov.id < nId ? `${prov.id}:${nId}` : `${nId}:${prov.id}`
+      if (seen.has(key)) continue
+      seen.add(key)
+
+      const other = provinces[nId]
+      if (!other) continue
+
+      const yA = prov.elevation + 0.085
+      const yB = other.elevation + 0.085
+      const midX = (prov.center.x + other.center.x) * 0.5
+      const midZ = (prov.center.z + other.center.z) * 0.5
+      const perpX = -(other.center.z - prov.center.z) * 0.06
+      const perpZ = (other.center.x - prov.center.x) * 0.06
+
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(prov.center.x, yA, prov.center.z),
+        new THREE.Vector3(midX + perpX, Math.max(yA, yB) + 0.02, midZ + perpZ),
+        new THREE.Vector3(other.center.x, yB, other.center.z),
+      )
+
+      const tubeGeo = new THREE.TubeGeometry(curve, 12, 0.065, 4, false)
+      tubeGeo.scale(1, 0.25, 1)
+      const roadMesh = new THREE.Mesh(tubeGeo, roadMat)
+      roadMesh.position.y = Math.max(yA, yB) * 0.75
+      roadMesh.receiveShadow = true
+      group.add(roadMesh)
+    }
+  }
+
+  return group
+}
+
+const buildMiniSoldier = (
+  dominantUnit: UnitTypeId,
+  armorMat: THREE.MeshStandardMaterial,
+  bannerMat: THREE.MeshStandardMaterial,
+  trimMat: THREE.MeshStandardMaterial,
+  woodMat: THREE.MeshStandardMaterial,
+): THREE.Group => {
+  const fig = new THREE.Group()
+
+  if (dominantUnit === 'knights') {
+    const horseMat = new THREE.MeshStandardMaterial({ color: '#6b4423', flatShading: true, roughness: 0.8 })
+    const horseBody = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.38), horseMat)
+    horseBody.position.set(0, 0.24, 0)
+    horseBody.castShadow = true
+    fig.add(horseBody)
+
+    const caparison = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.28), bannerMat)
+    caparison.position.set(0, 0.24, -0.02)
+    fig.add(caparison)
+
+    const rider = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.24, 5), armorMat)
+    rider.position.set(0, 0.44, -0.02)
+    fig.add(rider)
+
+    const helm = new THREE.Mesh(new THREE.DodecahedronGeometry(0.08, 0), armorMat)
+    helm.position.set(0, 0.62, -0.02)
+    fig.add(helm)
+
+    const lance = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.72, 4), trimMat)
+    lance.position.set(0.12, 0.52, 0.16)
+    lance.rotation.x = Math.PI / 3
+    fig.add(lance)
+  } else if (dominantUnit === 'mages') {
+    const robeMat = new THREE.MeshStandardMaterial({ color: '#581c87', flatShading: true, roughness: 0.7 })
+    const robe = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.44, 6), robeMat)
+    robe.position.y = 0.28
+    robe.castShadow = true
+    fig.add(robe)
+
+    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 6), robeMat)
+    hat.position.y = 0.62
+    fig.add(hat)
+
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), new THREE.MeshBasicMaterial({ color: '#c084fc' }))
+    crystal.position.set(0.14, 0.68, 0.06)
+    fig.add(crystal)
+  } else if (dominantUnit === 'paladins') {
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.36, 6), armorMat)
+    torso.position.y = 0.26
+    torso.castShadow = true
+    fig.add(torso)
+
+    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.1, 0), armorMat)
+    head.position.y = 0.5
+    fig.add(head)
+
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.02, 4, 10), trimMat)
+    halo.position.y = 0.64
+    halo.rotation.x = Math.PI / 2
+    fig.add(halo)
+
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.32, 0.05), bannerMat)
+    shield.position.set(0.14, 0.3, 0.12)
+    fig.add(shield)
+  } else {
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.32, 6), armorMat)
+    torso.position.y = 0.24
+    torso.castShadow = true
+    fig.add(torso)
+
+    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.095, 0), armorMat)
+    head.position.y = 0.48
+    fig.add(head)
+
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.05), bannerMat)
+    shield.position.set(0.13, 0.28, 0.1)
+    shield.rotation.y = 0.35
+    fig.add(shield)
+
+    const spear = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.62, 4), woodMat)
+    spear.position.set(-0.12, 0.4, 0.05)
+    fig.add(spear)
+  }
+
+  return fig
 }
 
 const buildSquadMesh = (
@@ -272,141 +498,72 @@ const buildSquadMesh = (
     opacity: 0,
     side: THREE.DoubleSide,
   })
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.62, 18), ringMaterial)
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.66, 18), ringMaterial)
   ring.rotation.x = -Math.PI / 2
   ring.position.y = 0.04
   group.add(ring)
 
-  const baseMat = new THREE.MeshStandardMaterial({ color: '#1e293b', flatShading: true, roughness: 0.7 })
-  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.42, 0.14, 7), baseMat)
-  pedestal.position.y = 0.07
+  const baseMat = new THREE.MeshStandardMaterial({ color: '#1e293b', flatShading: true, roughness: 0.75 })
+  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.1, 8), baseMat)
+  pedestal.position.y = 0.05
   pedestal.castShadow = true
   bodyGroup.add(pedestal)
 
   const armorMat = new THREE.MeshStandardMaterial({ color: '#dbe4ee', flatShading: true, metalness: 0.38, roughness: 0.42 })
-  const bannerMat = new THREE.MeshStandardMaterial({ color: factionColor, flatShading: true, roughness: 0.45 })
+  const bannerMat = new THREE.MeshStandardMaterial({ color: factionColor, flatShading: true, roughness: 0.45, side: THREE.DoubleSide })
   const trimMat = new THREE.MeshStandardMaterial({ color: secondaryColor, flatShading: true, metalness: 0.45, roughness: 0.35 })
   const woodMat = new THREE.MeshStandardMaterial({ color: '#7c4a21', flatShading: true, roughness: 0.85 })
 
-  if (dominantUnit === 'knights') {
-    const horseMat = new THREE.MeshStandardMaterial({ color: '#6b4423', flatShading: true, roughness: 0.8 })
-    const horseBody = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.54), horseMat)
-    horseBody.position.set(0, 0.34, 0)
-    horseBody.castShadow = true
-    bodyGroup.add(horseBody)
-
-    const horseNeck = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.28, 0.16), horseMat)
-    horseNeck.position.set(0, 0.5, 0.24)
-    horseNeck.rotation.x = 0.35
-    bodyGroup.add(horseNeck)
-
-    const caparison = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.42), bannerMat)
-    caparison.position.set(0, 0.33, -0.02)
-    bodyGroup.add(caparison)
-
-    const rider = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.34, 6), armorMat)
-    rider.position.set(0, 0.62, -0.02)
-    rider.castShadow = true
-    bodyGroup.add(rider)
-
-    const helm = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), armorMat)
-    helm.position.set(0, 0.86, -0.02)
-    bodyGroup.add(helm)
-
-    const lance = new THREE.Mesh(new THREE.ConeGeometry(0.04, 1.05, 5), trimMat)
-    lance.position.set(0.18, 0.72, 0.24)
-    lance.rotation.x = Math.PI / 3
-    bodyGroup.add(lance)
-  } else if (dominantUnit === 'mages') {
-    const robeMat = new THREE.MeshStandardMaterial({ color: '#581c87', flatShading: true, roughness: 0.7 })
-    const robe = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.62, 6), robeMat)
-    robe.position.y = 0.44
-    robe.castShadow = true
-    bodyGroup.add(robe)
-
-    const cloakTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.19, 0.22, 6), bannerMat)
-    cloakTrim.position.y = 0.42
-    bodyGroup.add(cloakTrim)
-
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.34, 6), robeMat)
-    hat.position.y = 0.92
-    hat.rotation.z = -0.15
-    bodyGroup.add(hat)
-
-    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.95, 5), woodMat)
-    staff.position.set(0.22, 0.6, 0.08)
-    bodyGroup.add(staff)
-
-    const crystalMat = new THREE.MeshBasicMaterial({ color: '#c084fc' })
-    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), crystalMat)
-    crystal.position.set(0.22, 1.12, 0.08)
-    bodyGroup.add(crystal)
-  } else if (dominantUnit === 'paladins') {
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.23, 0.48, 6), armorMat)
-    torso.position.y = 0.38
-    torso.castShadow = true
-    bodyGroup.add(torso)
-
-    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), armorMat)
-    head.position.y = 0.72
-    bodyGroup.add(head)
-
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 5, 12), trimMat)
-    halo.position.set(0, 0.92, 0)
-    halo.rotation.x = Math.PI / 2
-    bodyGroup.add(halo)
-
-    const towerShield = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.48, 0.07), bannerMat)
-    towerShield.position.set(0.2, 0.44, 0.16)
-    towerShield.rotation.y = 0.35
-    bodyGroup.add(towerShield)
-  } else if (dominantUnit === 'siege') {
-    const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.56), woodMat)
-    frameL.position.set(-0.2, 0.36, 0)
+  if (dominantUnit === 'siege') {
+    const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.46, 0.5), woodMat)
+    frameL.position.set(-0.18, 0.3, 0)
     bodyGroup.add(frameL)
 
-    const frameR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.56), woodMat)
-    frameR.position.set(0.2, 0.36, 0)
+    const frameR = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.46, 0.5), woodMat)
+    frameR.position.set(0.18, 0.3, 0)
     bodyGroup.add(frameR)
 
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.92), woodMat)
-    arm.position.set(0, 0.64, 0.05)
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.84), woodMat)
+    arm.position.set(0, 0.56, 0.04)
     arm.rotation.x = -0.45
     bodyGroup.add(arm)
 
-    const banner = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.04), bannerMat)
-    banner.position.set(0, 0.34, 0.28)
-    bodyGroup.add(banner)
+    const crew = buildMiniSoldier('footmen', armorMat, bannerMat, trimMat, woodMat)
+    crew.position.set(0.28, 0.06, -0.18)
+    bodyGroup.add(crew)
   } else {
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.44, 6), armorMat)
-    torso.position.y = 0.35
-    torso.castShadow = true
-    bodyGroup.add(torso)
+    const formationOffsets =
+      dominantUnit === 'knights'
+        ? [
+            [-0.2, 0.1],
+            [0.2, 0.1],
+          ]
+        : [
+            [-0.22, 0.12],
+            [0.22, 0.12],
+            [0, -0.16],
+          ]
 
-    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), armorMat)
-    head.position.y = 0.68
-    head.castShadow = true
-    bodyGroup.add(head)
-
-    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.07), bannerMat)
-    shield.position.set(0.19, 0.4, 0.14)
-    shield.rotation.y = 0.4
-    bodyGroup.add(shield)
+    for (const [ox, oz] of formationOffsets) {
+      const soldier = buildMiniSoldier(dominantUnit, armorMat, bannerMat, trimMat, woodMat)
+      soldier.position.set(ox, 0.06, oz)
+      bodyGroup.add(soldier)
+    }
   }
 
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.12, 5), woodMat)
-  pole.position.set(-0.22, 0.64, -0.1)
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.24, 5), woodMat)
+  pole.position.set(0, 0.68, -0.22)
   bodyGroup.add(pole)
 
-  const pennant = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.24, 0.03), bannerMat)
-  pennant.position.set(0.0, 1.04, -0.1)
+  const pennant = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.25, 0.025), bannerMat)
+  pennant.position.set(0.23, 1.12, -0.22)
   bodyGroup.add(pennant)
 
-  const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), trimMat)
-  finial.position.set(-0.22, 1.24, -0.1)
+  const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 0), trimMat)
+  finial.position.set(0, 1.34, -0.22)
   bodyGroup.add(finial)
 
-  return { group, ring, ringMaterial, bodyGroup, dominantUnit }
+  return { group, ring, ringMaterial, bodyGroup, pennant, dominantUnit }
 }
 
 const buildBattleMesh = (): BattleVisual => {
@@ -477,6 +634,13 @@ const createProvinceExtrusion = (prov: Province): THREE.ExtrudeGeometry => {
   return geo
 }
 
+const createBorderRibbon = (prov: Province): THREE.TubeGeometry => {
+  const y = prov.elevation + 0.095
+  const pts = prov.polygon.map((pt) => new THREE.Vector3(pt.x, y, pt.z))
+  const path = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.02)
+  return new THREE.TubeGeometry(path, Math.max(24, pts.length * 4), 0.055, 4, true)
+}
+
 const pointInsidePolygon = (pt: Vec2, poly: Vec2[]): boolean => {
   let inside = false
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -497,8 +661,8 @@ export const createSceneController = (
   callbacks: SceneCallbacks,
 ): SceneController => {
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color('#132c47')
-  scene.fog = new THREE.FogExp2('#132c47', 0.0115)
+  scene.background = new THREE.Color('#1a2c3e')
+  scene.fog = new THREE.FogExp2('#1a2c3e', 0.0135)
 
   const camera = new THREE.PerspectiveCamera(
     44,
@@ -513,53 +677,60 @@ export const createSceneController = (
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.15
+  renderer.toneMappingExposure = 1.14
   container.appendChild(renderer.domElement)
 
-  const hemiLight = new THREE.HemisphereLight('#dbeafe', '#2c3e50', 0.95)
+  const hemiLight = new THREE.HemisphereLight('#e0f2fe', '#293548', 0.92)
   scene.add(hemiLight)
 
-  const sunLight = new THREE.DirectionalLight('#fff0cc', 1.55)
+  const sunLight = new THREE.DirectionalLight('#fff1d0', 1.55)
   sunLight.position.set(19, 29, 17)
   sunLight.castShadow = true
   sunLight.shadow.mapSize.set(2048, 2048)
-  sunLight.shadow.camera.left = -24
-  sunLight.shadow.camera.right = 24
-  sunLight.shadow.camera.top = 20
-  sunLight.shadow.camera.bottom = -20
+  sunLight.shadow.camera.left = -26
+  sunLight.shadow.camera.right = 26
+  sunLight.shadow.camera.top = 22
+  sunLight.shadow.camera.bottom = -22
   sunLight.shadow.camera.near = 5
-  sunLight.shadow.camera.far = 75
+  sunLight.shadow.camera.far = 80
   sunLight.shadow.bias = -0.0005
   scene.add(sunLight)
 
-  const rimLight = new THREE.DirectionalLight('#93c5fd', 0.45)
+  const rimLight = new THREE.DirectionalLight('#93c5fd', 0.48)
   rimLight.position.set(-18, 12, -16)
   scene.add(rimLight)
 
-  const waterGeo = new THREE.PlaneGeometry(120, 90, 38, 28)
+  const waterGeo = new THREE.PlaneGeometry(130, 95, 38, 28)
   waterGeo.rotateX(-Math.PI / 2)
   const waterBaseY = Float32Array.from(
     { length: waterGeo.attributes.position.count },
     (_, i) => waterGeo.attributes.position.getY(i),
   )
   const waterMat = new THREE.MeshStandardMaterial({
-    color: '#1b557a',
+    color: '#1b4d6e',
     flatShading: true,
-    roughness: 0.38,
-    metalness: 0.18,
+    roughness: 0.4,
+    metalness: 0.16,
   })
   const waterMesh = new THREE.Mesh(waterGeo, waterMat)
-  waterMesh.position.y = 0.08
+  waterMesh.position.y = 0.06
   waterMesh.receiveShadow = true
   scene.add(waterMesh)
 
+  buildHorizonBackdrop(scene)
+
   const cloudRng = createSeededRng(777)
   const clouds: Array<{ group: THREE.Group; speed: number }> = []
-  for (let i = 0; i < 8; i++) {
-    const c = buildCloud(cloudRng)
-    c.position.set((cloudRng() - 0.5) * 44, 6.2 + cloudRng() * 2.5, (cloudRng() - 0.5) * 28)
+  for (let i = 0; i < 9; i++) {
+    const isEastSmoke = i >= 6
+    const c = buildCloud(cloudRng, isEastSmoke)
+    c.position.set(
+      isEastSmoke ? 8 + cloudRng() * 18 : (cloudRng() - 0.5) * 44,
+      5.8 + cloudRng() * 2.4,
+      isEastSmoke ? -12 + cloudRng() * 12 : (cloudRng() - 0.5) * 26,
+    )
     scene.add(c)
-    clouds.push({ group: c, speed: 0.25 + cloudRng() * 0.22 })
+    clouds.push({ group: c, speed: 0.22 + cloudRng() * 0.2 })
   }
 
   const provinceVisuals: Record<string, ProvinceVisual> = {}
@@ -570,11 +741,11 @@ export const createSceneController = (
     const group = new THREE.Group()
     const geo = createProvinceExtrusion(prov)
     const ownerColor = initialState.factions[prov.ownerId].color
-    const terrainColor = TERRAIN_MODIFIERS[prov.terrain].color
+    const isEastern = prov.center.x > 0
     const mat = new THREE.MeshStandardMaterial({
-      color: blendColors(terrainColor, ownerColor, 0.28),
+      color: blendColors(ownerColor, '#1e293b', 0.18),
       flatShading: true,
-      roughness: 0.82,
+      roughness: 0.84,
       metalness: 0.05,
     })
     const mesh = new THREE.Mesh(geo, mat)
@@ -584,23 +755,20 @@ export const createSceneController = (
     group.add(mesh)
     provinceMeshes.push(mesh)
 
-    const borderPts = prov.polygon.map(
-      (pt) => new THREE.Vector3(pt.x, prov.elevation + 0.085, pt.z),
-    )
-    const borderGeo = new THREE.BufferGeometry().setFromPoints(borderPts)
-    const borderMat = new THREE.LineBasicMaterial({
-      color: ownerColor,
+    const borderGeo = createBorderRibbon(prov)
+    const borderMat = new THREE.MeshBasicMaterial({
+      color: prov.ownerId === 'valoria' ? '#38bdf8' : '#ef4444',
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.88,
     })
-    const borderLine = new THREE.LineLoop(borderGeo, borderMat)
-    group.add(borderLine)
+    const borderMesh = new THREE.Mesh(borderGeo, borderMat)
+    group.add(borderMesh)
 
     let flagMaterial: THREE.MeshStandardMaterial | null = null
     const topY = prov.elevation + 0.06
 
     if (prov.terrain === 'citadel' || prov.isCapital) {
-      const citadel = buildCitadel(ownerColor, prov.isCapital)
+      const citadel = buildCitadel(ownerColor, prov.isCapital, isEastern)
       citadel.group.position.set(prov.center.x, topY, prov.center.z)
       group.add(citadel.group)
       flagMaterial = citadel.flagMaterial
@@ -613,7 +781,7 @@ export const createSceneController = (
           z: prov.center.z + Math.sin(angle) * dist,
         }
         if (pointInsidePolygon(candidate, prov.polygon)) {
-          const tree = buildTree(0.75 + propRng() * 0.45, propRng)
+          const tree = buildTree(0.75 + propRng() * 0.45, propRng, isEastern)
           tree.position.set(candidate.x, topY, candidate.z)
           group.add(tree)
         }
@@ -627,7 +795,7 @@ export const createSceneController = (
           z: prov.center.z + Math.sin(angle) * dist,
         }
         if (pointInsidePolygon(candidate, prov.polygon)) {
-          const peak = buildMountain(0.78 + propRng() * 0.45)
+          const peak = buildMountain(0.78 + propRng() * 0.45, isEastern && m === 0)
           peak.position.set(candidate.x, topY - 0.05, candidate.z)
           group.add(peak)
         }
@@ -641,7 +809,7 @@ export const createSceneController = (
           z: prov.center.z + Math.sin(angle) * dist,
         }
         if (pointInsidePolygon(candidate, prov.polygon)) {
-          const hill = buildHill(0.88 + propRng() * 0.35)
+          const hill = buildHill(0.88 + propRng() * 0.35, isEastern)
           hill.position.set(candidate.x, topY, candidate.z)
           group.add(hill)
         }
@@ -654,9 +822,16 @@ export const createSceneController = (
           z: prov.center.z + Math.sin(angle) * 0.9,
         }
         if (pointInsidePolygon(candidate, prov.polygon)) {
-          const pool = buildMarshPool(0.85 + propRng() * 0.35)
-          pool.position.set(candidate.x, topY, candidate.z)
-          group.add(pool)
+          if (isEastern && p === 0) {
+            const lava = buildLavaFissure(1.1)
+            lava.position.set(candidate.x, topY, candidate.z)
+            lava.rotation.y = propRng() * Math.PI
+            group.add(lava)
+          } else {
+            const pool = buildMarshPool(0.85 + propRng() * 0.35)
+            pool.position.set(candidate.x, topY, candidate.z)
+            group.add(pool)
+          }
         }
       }
     } else if (prov.terrain === 'plains') {
@@ -680,7 +855,7 @@ export const createSceneController = (
           z: prov.center.z + Math.sin(angle) * 1.2,
         }
         if (pointInsidePolygon(candidate, prov.polygon)) {
-          const tree = buildTree(0.68, propRng)
+          const tree = buildTree(0.68, propRng, isEastern)
           tree.position.set(candidate.x, topY, candidate.z)
           group.add(tree)
         }
@@ -692,11 +867,13 @@ export const createSceneController = (
       group,
       mesh,
       material: mat,
-      borderLine,
+      borderMesh,
       borderMaterial: borderMat,
       flagMaterial,
     }
   }
+
+  scene.add(buildProvinceRoads(initialState.provinces))
 
   const squadVisuals: Record<string, SquadVisual> = {}
   const battleVisuals: Record<string, BattleVisual> = {}
@@ -888,18 +1065,28 @@ export const createSceneController = (
       const vis = provinceVisuals[prov.id]
       if (!vis) continue
       const ownerColor = currentState.factions[prov.ownerId].color
+      const glowBorderColor = prov.ownerId === 'valoria' ? '#38bdf8' : '#ef4444'
       const terrainColor = TERRAIN_MODIFIERS[prov.terrain].color
+      const isFrontline = prov.neighbors.some(
+        (nId) => currentState.provinces[nId]?.ownerId !== prov.ownerId,
+      )
+      const isEastern = prov.center.x > 0
+
+      const terrainRegional = isEastern
+        ? blendColors(terrainColor, '#4a3d3f', 0.35)
+        : new THREE.Color(terrainColor)
+
       const base =
         currentMapMode === 'political'
-          ? blendColors(ownerColor, '#1e293b', 0.14)
-          : new THREE.Color(terrainColor)
+          ? blendColors(ownerColor, '#1e293b', 0.2)
+          : terrainRegional
 
       if (prov.id === currentSelectedProv) {
         base.lerp(new THREE.Color('#fef08a'), 0.24)
         vis.borderMaterial.color.set('#facc15')
         vis.borderMaterial.opacity = 1
       } else if (prov.id === hoveredProvId) {
-        base.lerp(new THREE.Color('#ffffff'), 0.18)
+        base.lerp(new THREE.Color('#ffffff'), 0.16)
         if (canOrder) {
           vis.borderMaterial.color.set(
             prov.ownerId === currentState.playerFactionId ? '#4ade80' : '#f87171',
@@ -908,12 +1095,9 @@ export const createSceneController = (
           vis.borderMaterial.color.set('#f8fafc')
         }
         vis.borderMaterial.opacity = 1
-      } else if (currentMapMode === 'political') {
-        vis.borderMaterial.color.set('#0f172a')
-        vis.borderMaterial.opacity = 0.72
       } else {
-        vis.borderMaterial.color.set(ownerColor)
-        vis.borderMaterial.opacity = 0.92
+        vis.borderMaterial.color.set(glowBorderColor)
+        vis.borderMaterial.opacity = isFrontline ? 0.92 : 0.45
       }
 
       vis.material.color.copy(base)
@@ -927,13 +1111,14 @@ export const createSceneController = (
     fromProv: Province,
     toProv: Province,
     color: string,
+    dashed: boolean,
     showClashDiamond: boolean,
   ) => {
-    const yFrom = fromProv.elevation + 0.24
-    const yTo = toProv.elevation + 0.24
+    const yFrom = fromProv.elevation + 0.25
+    const yTo = toProv.elevation + 0.25
     const midX = (fromProv.center.x + toProv.center.x) * 0.5
     const midZ = (fromProv.center.z + toProv.center.z) * 0.5
-    const midY = Math.max(yFrom, yTo) + 0.55
+    const midY = Math.max(yFrom, yTo) + 0.52
 
     const curve = new THREE.QuadraticBezierCurve3(
       new THREE.Vector3(fromProv.center.x, yFrom, fromProv.center.z),
@@ -941,10 +1126,23 @@ export const createSceneController = (
       new THREE.Vector3(toProv.center.x, yTo, toProv.center.z),
     )
 
-    const pts = curve.getPoints(20)
-    const lineGeo = new THREE.BufferGeometry().setFromPoints(pts)
-    const lineMat = new THREE.LineBasicMaterial({ color })
-    movementLinesGroup.add(new THREE.Line(lineGeo, lineMat))
+    if (dashed) {
+      const mat = new THREE.MeshBasicMaterial({ color })
+      const dashCount = 7
+      for (let i = 0; i < dashCount; i++) {
+        const t0 = i / dashCount
+        const t1 = Math.min(0.88, t0 + 0.085)
+        const p0 = curve.getPoint(t0)
+        const p1 = curve.getPoint(t1)
+        const seg = new THREE.LineCurve3(p0, p1)
+        const tube = new THREE.Mesh(new THREE.TubeGeometry(seg, 2, 0.042, 4, false), mat)
+        movementLinesGroup.add(tube)
+      }
+    } else {
+      const tubeGeo = new THREE.TubeGeometry(curve, 18, 0.048, 5, false)
+      const tubeMat = new THREE.MeshBasicMaterial({ color })
+      movementLinesGroup.add(new THREE.Mesh(tubeGeo, tubeMat))
+    }
 
     const tipPos = curve.getPoint(0.9)
     const tipDir = curve.getTangent(0.9)
@@ -989,15 +1187,16 @@ export const createSceneController = (
           ? '#f97316'
           : '#38bdf8'
 
-      addRouteSegment(fromProv, toProv, lineColor, isAttack && sq.status === 'moving')
+      addRouteSegment(fromProv, toProv, lineColor, !isAttack, isAttack && sq.status === 'moving')
 
       if (sq.factionId === currentState.playerFactionId) {
         let cursor = toProv
         for (const nextId of sq.movement.queuedPath) {
           const nextProv = currentState.provinces[nextId]
           if (!nextProv) break
-          const segColor = nextProv.ownerId !== sq.factionId ? '#fb923c' : '#7dd3fc'
-          addRouteSegment(cursor, nextProv, segColor, false)
+          const segAttack = nextProv.ownerId !== sq.factionId
+          const segColor = segAttack ? '#fb923c' : '#7dd3fc'
+          addRouteSegment(cursor, nextProv, segColor, !segAttack, false)
           cursor = nextProv
         }
       }
@@ -1136,7 +1335,7 @@ export const createSceneController = (
 
     for (const c of clouds) {
       c.group.position.x += c.speed * dt
-      if (c.group.position.x > 28) c.group.position.x = -28
+      if (c.group.position.x > 30) c.group.position.x = -30
     }
 
     const posAttr = waterGeo.attributes.position
@@ -1150,13 +1349,14 @@ export const createSceneController = (
     for (const [id, vis] of Object.entries(squadVisuals)) {
       const sq = currentState.squads[id]
       if (!sq) continue
+      vis.pennant.rotation.y = Math.sin(elapsed * 4.5 + id.length) * 0.24
       if (sq.status === 'moving' || sq.status === 'retreating') {
-        vis.bodyGroup.position.y = Math.abs(Math.sin(elapsed * 8 + id.length)) * 0.14
+        vis.bodyGroup.position.y = Math.abs(Math.sin(elapsed * 8 + id.length)) * 0.13
       } else if (sq.status === 'fighting') {
-        vis.bodyGroup.position.y = Math.abs(Math.sin(elapsed * 15 + id.length)) * 0.12
-        vis.bodyGroup.position.z = Math.sin(elapsed * 12 + id.length) * 0.12
+        vis.bodyGroup.position.y = Math.abs(Math.sin(elapsed * 15 + id.length)) * 0.11
+        vis.bodyGroup.position.z = Math.sin(elapsed * 12 + id.length) * 0.11
       } else {
-        vis.bodyGroup.position.y = Math.sin(elapsed * 2 + id.length) * 0.025
+        vis.bodyGroup.position.y = Math.sin(elapsed * 2 + id.length) * 0.02
         vis.bodyGroup.position.z = 0
       }
     }
@@ -1202,7 +1402,7 @@ export const createSceneController = (
       }
 
       for (const [id, vis] of Object.entries(squadVisuals)) {
-        projVec.set(vis.group.position.x, vis.group.position.y + 1.42, vis.group.position.z)
+        projVec.set(vis.group.position.x, vis.group.position.y + 1.48, vis.group.position.z)
         const p = projectPoint(projVec, w, h)
         projectedSquads[id] = { id, ...p }
       }

@@ -54,3 +54,48 @@ export const FactionFlag = ({ factionId, width = 22, height = 15 }: FactionFlagP
     </svg>
   )
 }
+
+export const FactionShield = ({ factionId, size = 34 }: { factionId: FactionId; size?: number }) => {
+  const h = Math.round(size * 1.15)
+  if (factionId === 'valoria') {
+    return (
+      <svg
+        width={size}
+        height={h}
+        viewBox="0 0 36 42"
+        style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.7))', flexShrink: 0, display: 'block' }}
+      >
+        <path
+          d="M3 4 L33 4 L33 21 C33 31 18 39 18 39 C18 39 3 31 3 21 Z"
+          fill="#1e3a8a"
+          stroke="#facc15"
+          strokeWidth="2.2"
+        />
+        <path
+          d="M5.5 6.5 L30.5 6.5 L30.5 20.5 C30.5 28.5 18 35.5 18 35.5 C18 35.5 5.5 28.5 5.5 20.5 Z"
+          fill="#2563eb"
+        />
+        <path d="M11 22 L13 13 L16.5 17 L18 11.5 L19.5 17 L23 13 L25 22 Z" fill="#facc15" />
+        <rect x="11" y="23" width="14" height="3" rx="0.8" fill="#fde047" />
+      </svg>
+    )
+  }
+
+  return (
+    <svg
+      width={size}
+      height={h}
+      viewBox="0 0 36 42"
+      style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.7))', flexShrink: 0, display: 'block' }}
+    >
+      <path
+        d="M3 4 L33 4 L33 21 C33 31 18 39 18 39 C18 39 3 31 3 21 Z"
+        fill="#7f1d1d"
+        stroke="#e2e8f0"
+        strokeWidth="2.2"
+      />
+      <polygon points="18,11 26,20 18,29 10,20" fill="#dc2626" stroke="#f8fafc" strokeWidth="1.6" />
+      <circle cx="18" cy="20" r="3" fill="#f8fafc" />
+    </svg>
+  )
+}

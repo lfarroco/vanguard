@@ -1,5 +1,5 @@
 import type { GameState } from '../game/types'
-import { FactionFlag } from './FactionFlag'
+import { FactionShield } from './FactionFlag'
 import { Tooltip } from './Tooltip'
 
 type TopBarProps = {
@@ -50,7 +50,7 @@ export const TopBar = ({
   return (
     <div className="panel top-bar">
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <FactionFlag factionId={player.id} width={36} height={24} />
+        <FactionShield factionId={player.id} size={32} />
         <div>
           <div className="font-display" style={{ fontSize: 13, fontWeight: 700, color: '#fef08a' }}>
             {player.name}
