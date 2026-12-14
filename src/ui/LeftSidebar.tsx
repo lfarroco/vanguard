@@ -17,6 +17,7 @@ import {
   UPGRADE_DEFINITIONS,
 } from '../game/units'
 import { FactionFlag, FactionShield } from './FactionFlag'
+import { GameIcon, squadIconId } from './GameIcon'
 import { Minimap } from './Minimap'
 import { Tooltip } from './Tooltip'
 
@@ -154,9 +155,11 @@ export const LeftSidebar = ({
                 }}
               >
                 <FactionFlag factionId={primarySq.factionId} width={22} height={14} />
-                <span style={{ fontSize: 22, lineHeight: 1 }}>
-                  {state.templates[primarySq.templateId]?.icon ?? '⚔'}
-                </span>
+                <GameIcon
+                  id={squadIconId(primarySq, state.templates[primarySq.templateId])}
+                  size={36}
+                  rounded={4}
+                />
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div
@@ -195,22 +198,22 @@ export const LeftSidebar = ({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
               <Tooltip title="Melee Attack" body="Physical damage dealt per combat tick.">
                 <div className="resource-pill" style={{ justifyContent: 'center', width: '100%', padding: '2px 3px' }}>
-                  ⚔ {combinedStats.melee}
+                  <GameIcon id="battle" size={13} /> {combinedStats.melee}
                 </div>
               </Tooltip>
               <Tooltip title="Arcane Attack" body="Magical damage dealt per combat tick.">
                 <div className="resource-pill" style={{ justifyContent: 'center', width: '100%', padding: '2px 3px' }}>
-                  ✦ {combinedStats.arcane}
+                  <GameIcon id="mages" size={13} /> {combinedStats.arcane}
                 </div>
               </Tooltip>
               <Tooltip title="Defense" body="Mitigates enemy attacks on defense.">
                 <div className="resource-pill" style={{ justifyContent: 'center', width: '100%', padding: '2px 3px' }}>
-                  🛡 {combinedStats.defense}
+                  <GameIcon id="stance_bulwark" size={13} /> {combinedStats.defense}
                 </div>
               </Tooltip>
               <Tooltip title="Breakthrough" body="Mitigates defender damage on attack.">
                 <div className="resource-pill" style={{ justifyContent: 'center', width: '100%', padding: '2px 3px' }}>
-                  ⚡ {combinedStats.breakthrough}
+                  <GameIcon id="breakthrough" size={13} /> {combinedStats.breakthrough}
                 </div>
               </Tooltip>
             </div>
@@ -265,8 +268,9 @@ export const LeftSidebar = ({
                     style={{ justifyContent: 'space-between', padding: '4px 7px', fontSize: 10.5 }}
                     onClick={() => onSelectSquad(sq.id, false)}
                   >
-                    <span>
-                      {state.templates[sq.templateId]?.icon ?? '⚔'} {sq.name}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <GameIcon id={squadIconId(sq, state.templates[sq.templateId])} size={16} />
+                      {sq.name}
                     </span>
                     <span style={{ color: '#38bdf8' }}>{Math.round(sq.org)}m</span>
                   </button>
@@ -278,6 +282,9 @@ export const LeftSidebar = ({
                   <span
                     key={u}
                     style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
                       padding: '2px 6px',
                       borderRadius: 3,
                       fontSize: 10.5,
@@ -285,7 +292,7 @@ export const LeftSidebar = ({
                       border: `1px solid ${UNIT_TYPES[u].color}77`,
                     }}
                   >
-                    {UNIT_TYPES[u].icon} {UNIT_TYPES[u].name} ×{primarySq.unitCounts[u]}
+                    <GameIcon id={u} size={15} /> {UNIT_TYPES[u].name} ×{primarySq.unitCounts[u]}
                   </span>
                 ))}
               </div>
@@ -356,13 +363,13 @@ export const LeftSidebar = ({
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
               <div className="resource-pill" style={{ justifyContent: 'center' }}>
-                <span style={{ color: '#facc15' }}>●</span> +{selectedProv.goldIncome + (selectedProv.hasMarket ? 6 : 0)}
+                <GameIcon id="gold" size={14} /> +{selectedProv.goldIncome + (selectedProv.hasMarket ? 6 : 0)}
               </div>
               <div className="resource-pill" style={{ justifyContent: 'center' }}>
-                <span style={{ color: '#c084fc' }}>✦</span> +{selectedProv.manaIncome + (selectedProv.hasSpire ? 6 : 0)}
+                <GameIcon id="mana" size={14} /> +{selectedProv.manaIncome + (selectedProv.hasSpire ? 6 : 0)}
               </div>
               <div className="resource-pill" style={{ justifyContent: 'center' }}>
-                <span style={{ color: '#38bdf8' }}>⚔</span> +{selectedProv.manpowerIncome + (selectedProv.hasMarket ? 6 : 0)}
+                <GameIcon id="manpower" size={14} /> +{selectedProv.manpowerIncome + (selectedProv.hasMarket ? 6 : 0)}
               </div>
             </div>
 
@@ -401,7 +408,7 @@ export const LeftSidebar = ({
                         disabled={!canAfford}
                         onClick={() => onBuildUpgrade(selectedProv.id, uId)}
                       >
-                        <span style={{ fontSize: 14 }}>{def.icon}</span>
+                        <GameIcon id={uId} size={22} />
                         <span>{built ? 'Built' : `${def.goldCost}g`}</span>
                       </button>
                     </Tooltip>
@@ -492,33 +499,33 @@ export const LeftSidebar = ({
                     onFocusPosition(getSquadWorldPosition(sq, state.provinces))
                   }}
                 >
-                  <div
-                    style={{
-                      position: 'relative',
-                      width: '100%',
-                      height: 30,
-                      borderRadius: 2,
-                      background: 'radial-gradient(circle at 50% 35%, #2a3e59 0%, #10151d 85%)',
-                      border: '1px solid #5c4b2c',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: 16,
-                    }}
-                  >
-                    <span>{tpl?.icon ?? '⚔'}</span>
-                    <span
+                    <div
                       style={{
-                        position: 'absolute',
-                        top: 2,
-                        right: 2,
-                        width: 6,
-                        height: 6,
-                        borderRadius: 999,
-                        background: statusColor,
+                        position: 'relative',
+                        width: '100%',
+                        height: 36,
+                        borderRadius: 2,
+                        background: '#080a0c',
+                        border: '1px solid #5c4b2c',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
                       }}
-                    />
-                  </div>
+                    >
+                      <GameIcon id={squadIconId(sq, tpl)} size={32} rounded={2} />
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: 2,
+                          right: 2,
+                          width: 6,
+                          height: 6,
+                          borderRadius: 999,
+                          background: statusColor,
+                          border: '1px solid #090d12',
+                        }}
+                      />
+                    </div>
                   <div className="bar-track" style={{ height: 3 }}>
                     <div className="bar-fill" style={{ width: `${hpPct}%`, background: '#22c55e' }} />
                   </div>
@@ -581,24 +588,24 @@ export const LeftSidebar = ({
             style={{ padding: '3px 6px', fontSize: 10.5 }}
             onClick={() => onSetMapMode('political')}
           >
-            ⚑ Political
+            <GameIcon id="political" size={14} /> Political
           </button>
           <button
             className={`btn ${mapMode === 'terrain' ? 'btn-active' : ''}`}
             style={{ padding: '3px 6px', fontSize: 10.5 }}
             onClick={() => onSetMapMode('terrain')}
           >
-            ⛰ Terrain
+            <GameIcon id="terrain" size={14} /> Terrain
           </button>
           <Tooltip placement="top" title="Center on Capital" body="Focus camera on Valenhold.">
             <button
               className="btn"
-              style={{ padding: '3px 8px', fontSize: 11 }}
+              style={{ padding: '3px 6px' }}
               onClick={() => {
                 if (capitalProv) onFocusPosition(capitalProv.center)
               }}
             >
-              ♛
+              <GameIcon id="castle" size={15} />
             </button>
           </Tooltip>
         </div>

@@ -3,6 +3,7 @@ import { computeSuppliedProvinces, isBlockedByTruce, isTruceActive } from '../ga
 import type { CampReward, CombatForecast, FactionId, GameState, Squad, SquadStatus } from '../game/types'
 import type { OverlayRegistry } from '../render/scene'
 import { FactionFlag } from './FactionFlag'
+import { GameIcon, squadIconId } from './GameIcon'
 
 export type LootPopupItem = {
   id: string
@@ -193,9 +194,9 @@ export const MapOverlays = ({
                 onSelectSquadGroup(squadIds, e.shiftKey)
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                 <FactionFlag factionId={group.factionId} width={19} height={13} />
-                <span style={{ fontSize: 11, lineHeight: 1 }}>{firstTpl?.icon ?? '⚔'}</span>
+                <GameIcon id={squadIconId(group.squads[0], firstTpl)} size={16} rounded={2} />
                 <span
                   style={{
                     fontSize: 11,
@@ -266,8 +267,8 @@ export const MapOverlays = ({
                 onSelectBattle(bat.id)
               }}
             >
-              <span style={{ fontSize: 12, lineHeight: 1 }}>⚔</span>
-              <span style={{ fontSize: 10 }}>{playerProgress}%</span>
+              <GameIcon id="battle" size={18} rounded={99} />
+              <span style={{ fontSize: 9.5, lineHeight: 1 }}>{playerProgress}%</span>
             </div>
           </div>
         )

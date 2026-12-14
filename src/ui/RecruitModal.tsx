@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { GameState } from '../game/types'
 import { computeTemplateStats, TERRAIN_MODIFIERS } from '../game/units'
+import { GameIcon, templateIconId } from './GameIcon'
 
 type RecruitModalProps = {
   state: GameState
@@ -106,8 +107,8 @@ export const RecruitModal = ({
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ fontWeight: 700, color: '#fef08a', fontSize: 12.5 }}>
-                    {tpl.icon} {tpl.name}
+                  <div style={{ fontWeight: 700, color: '#fef08a', fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <GameIcon id={templateIconId(tpl)} size={20} /> {tpl.name}
                   </div>
                   <span style={{ fontSize: 10, color: '#94a3b8' }}>{stats.trainTicks} ticks</span>
                 </div>

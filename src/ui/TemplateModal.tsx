@@ -8,6 +8,7 @@ import {
   UNIT_TYPE_LIST,
   UNIT_TYPES,
 } from '../game/units'
+import { GameIcon, templateIconId } from './GameIcon'
 
 type TemplateModalProps = {
   state: GameState
@@ -119,7 +120,7 @@ export const TemplateModal = ({
                 style={{ padding: '4px 8px', fontSize: 11 }}
                 onClick={() => handleSelectExisting(tpl)}
               >
-                {tpl.icon} {tpl.name}
+                <GameIcon id={templateIconId(tpl)} size={15} /> {tpl.name}
               </button>
             )
           })}
@@ -175,8 +176,8 @@ export const TemplateModal = ({
                   }}
                   onClick={() => setSelectedBrush(uId)}
                 >
-                  <div style={{ fontWeight: 700, fontSize: 11 }}>
-                    {def.icon} {def.name}
+                  <div style={{ fontWeight: 700, fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <GameIcon id={uId} size={18} /> {def.name}
                   </div>
                   <div style={{ fontSize: 9.5, opacity: 0.85 }}>
                     ⚔{def.meleeAttack} ✦{def.arcaneAttack} 🛡{def.defense} · {def.goldCost}g
@@ -230,8 +231,8 @@ export const TemplateModal = ({
                     >
                       {unit ? (
                         <>
-                          <span style={{ fontSize: 13 }}>{unit.icon}</span>
-                          <span style={{ fontSize: 10 }}>{unit.name.split(' ')[0]}</span>
+                          <GameIcon id={unit.id} size={20} />
+                          <span style={{ fontSize: 9.5 }}>{unit.name.split(' ')[0]}</span>
                           {hasSynergy && (
                             <span style={{ fontSize: 8.5, color: '#4ade80' }}>+10%</span>
                           )}

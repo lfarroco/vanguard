@@ -1,5 +1,6 @@
 import type { GameState, RealmStance } from '../game/types'
 import { STANCE_DEFINITIONS, TERRAIN_MODIFIERS } from '../game/units'
+import { GameIcon, stanceIconId } from './GameIcon'
 import { Tooltip } from './Tooltip'
 
 type TopBarProps = {
@@ -81,20 +82,20 @@ export const TopBar = ({
           <Tooltip title="Formation Designer" body="Design and customize 3×3 medieval squad templates.">
             <button
               className={`btn ${activeDrawer === 'templates' ? 'btn-active' : 'btn-gold'}`}
-              style={{ padding: '4px 9px' }}
+              style={{ padding: '3px 8px' }}
               onClick={onOpenTemplates}
             >
-              ❖ Formations
+              <GameIcon id="formations" size={16} /> Formations
             </button>
           </Tooltip>
 
           <Tooltip title="Recruit & Deploy" body="Train new squads and deploy them into any owned province.">
             <button
               className={`btn ${activeDrawer === 'recruit' ? 'btn-active' : ''}`}
-              style={{ padding: '4px 9px' }}
+              style={{ padding: '3px 8px' }}
               onClick={onOpenRecruit}
             >
-              ✚ Recruit ({recruitCount})
+              <GameIcon id="recruit" size={16} /> Recruit ({recruitCount})
             </button>
           </Tooltip>
 
@@ -104,10 +105,10 @@ export const TopBar = ({
           >
             <button
               className={`btn ${player.stance !== 'balanced' ? 'btn-active' : ''}`}
-              style={{ padding: '4px 9px' }}
+              style={{ padding: '3px 8px' }}
               onClick={() => onCycleStance(nextStance)}
             >
-              {stanceDef.icon} {stanceDef.name}
+              <GameIcon id={stanceIconId(player.stance)} size={16} /> {stanceDef.name}
             </button>
           </Tooltip>
         </div>
@@ -115,7 +116,7 @@ export const TopBar = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Tooltip title="Royal Treasury" body={`+${goldIncome} Gold every 6 ticks from ${ownedProvs.length} provinces.`}>
             <div className="resource-pill">
-              <span style={{ color: '#facc15' }}>●</span>
+              <GameIcon id="gold" size={16} />
               <strong style={{ color: '#fef08a' }}>{player.gold}</strong>
               <span style={{ color: '#4ade80', fontSize: 10 }}>+{goldIncome}</span>
             </div>
@@ -123,7 +124,7 @@ export const TopBar = ({
 
           <Tooltip title="Arcane Mana" body={`+${manaIncome} Mana every 6 ticks.`}>
             <div className="resource-pill">
-              <span style={{ color: '#c084fc' }}>✦</span>
+              <GameIcon id="mana" size={16} />
               <strong style={{ color: '#e9d5ff' }}>{player.mana}</strong>
               <span style={{ color: '#c084fc', fontSize: 10 }}>+{manaIncome}</span>
             </div>
@@ -131,7 +132,7 @@ export const TopBar = ({
 
           <Tooltip title="Manpower Reserve" body={`+${manpowerIncome} Manpower every 6 ticks.`}>
             <div className="resource-pill">
-              <span style={{ color: '#38bdf8' }}>⚔</span>
+              <GameIcon id="manpower" size={16} />
               <strong style={{ color: '#e0f2fe' }}>{player.manpower}</strong>
               <span style={{ color: '#38bdf8', fontSize: 10 }}>+{manpowerIncome}</span>
             </div>
@@ -184,17 +185,7 @@ export const TopBar = ({
         }
       >
         <div className="wc3-clock-medallion">
-          <span
-            style={{
-              fontSize: 16,
-              color: isDaytime ? '#facc15' : '#cbd5e1',
-              filter: isDaytime
-                ? 'drop-shadow(0 0 6px rgba(250,204,21,0.8))'
-                : 'drop-shadow(0 0 5px rgba(148,163,184,0.8))',
-            }}
-          >
-            {isDaytime ? '☀' : '☾'}
-          </span>
+          <GameIcon id={isDaytime ? 'sun' : 'moon'} size={22} rounded={99} />
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.15 }}>
             <span className="font-display" style={{ fontSize: 11, fontWeight: 700, color: '#fef08a' }}>
               Day {day} · {String(hour).padStart(2, '0')}:00
@@ -205,8 +196,12 @@ export const TopBar = ({
                 fontWeight: 800,
                 color: inTruce ? '#7dd3fc' : '#f87171',
                 letterSpacing: '0.04em',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
               }}
             >
+              <GameIcon id={inTruce ? 'truce' : 'war'} size={12} rounded={2} />
               {inTruce ? `TRUCE · ${truceDaysLeft}D` : 'AT WAR'}
             </span>
           </div>
