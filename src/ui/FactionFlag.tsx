@@ -1,0 +1,56 @@
+import type { FactionId } from '../game/types'
+
+type FactionFlagProps = {
+  factionId: FactionId
+  width?: number
+  height?: number
+}
+
+export const FactionFlag = ({ factionId, width = 22, height = 15 }: FactionFlagProps) => {
+  if (factionId === 'valoria') {
+    return (
+      <svg
+        width={width}
+        height={height}
+        viewBox="0 0 36 24"
+        style={{
+          borderRadius: 2,
+          border: '1px solid rgba(250,204,21,0.65)',
+          boxShadow: '0 1px 3px rgba(0,0,0,0.6)',
+          flexShrink: 0,
+          display: 'block',
+        }}
+      >
+        <rect width="36" height="24" fill="#1d4ed8" />
+        <rect x="0" y="0" width="18" height="12" fill="#2563eb" />
+        <rect x="18" y="12" width="18" height="12" fill="#2563eb" />
+        <polygon points="0,12 18,3 36,12 18,21" fill="#1e3a8a" stroke="#facc15" strokeWidth="1.2" />
+        <path d="M12 15 L13.5 9.5 L16.5 12 L18 8.5 L19.5 12 L22.5 9.5 L24 15 Z" fill="#facc15" />
+        <rect x="12" y="15.5" width="12" height="2" rx="0.6" fill="#fde047" />
+      </svg>
+    )
+  }
+
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox="0 0 36 24"
+      style={{
+        borderRadius: 2,
+        border: '1px solid rgba(226,232,240,0.55)',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.6)',
+        flexShrink: 0,
+        display: 'block',
+      }}
+    >
+      <rect width="36" height="24" fill="#991b1b" />
+      <polygon points="0,0 36,0 18,12" fill="#b91c1c" />
+      <polygon points="0,24 36,24 18,12" fill="#7f1d1d" />
+      <rect x="0" y="10.2" width="36" height="3.6" fill="#1e293b" />
+      <rect x="16.2" y="0" width="3.6" height="24" fill="#1e293b" />
+      <polygon points="18,5 23,12 18,19 13,12" fill="#dc2626" stroke="#e2e8f0" strokeWidth="1.3" />
+      <circle cx="18" cy="12" r="2.2" fill="#f8fafc" />
+    </svg>
+  )
+}

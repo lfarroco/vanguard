@@ -1,11 +1,13 @@
 import { HALFWAY_THRESHOLD } from '../game/simulation'
 import type { GameState } from '../game/types'
 import { computeTemplateStats, UNIT_TYPE_LIST, UNIT_TYPES } from '../game/units'
+import { FactionFlag } from './FactionFlag'
 import { Tooltip } from './Tooltip'
 
 type SquadPanelProps = {
   state: GameState
   selectedSquadIds: string[]
+  onSelectSingleSquad: (squadId: string) => void
   onCancelMove: (squadId: string) => void
   onSelectBattle: (battleId: string) => void
   onClearSelection: () => void
@@ -14,6 +16,7 @@ type SquadPanelProps = {
 export const SquadPanel = ({
   state,
   selectedSquadIds,
+  onSelectSingleSquad,
   onCancelMove,
   onSelectBattle,
   onClearSelection,
@@ -22,12 +25,36 @@ export const SquadPanel = ({
   if (squads.length === 0) return null
 
   const primary = squads[0]
+  const isGroup = squads.length > 1
   const faction = state.factions[primary.factionId]
-  const tpl = state.templates[primary.templateId]
-  const stats = tpl ? computeTemplateStats(tpl) : null
   const isPlayer = primary.factionId === state.playerFactionId
   const currentProv = state.provinces[primary.provinceId]
   const targetProv = primary.movement ? state.provinces[primary.movement.toProvinceId] : null
+
+  const avgOrgPct = Math.round(
+    squads.reduce((sum, s) => sum + (s.org / Math.max(1, s.maxOrg)) * 100, 0) / squads.length,
+  )
+  const avgHpPct = Math.round(
+    squads.reduce((sum, s) => sum + (s.hp / Math.max(1, s.maxHp)) * 100, 0) / squads.length,
+  )
+
+  const combinedStats = squads.reduce(
+    (acc, sq) => {
+      const tpl = state.templates[sq.templateId]
+      if (!tpl) return acc
+      const st = computeTemplateStats(tpl)
+      return {
+        meleeAttack: acc.meleeAttack + st.meleeAttack,
+        arcaneAttack: acc.arcaneAttack + st.arcaneAttack,
+        defense: acc.defense + st.defense,
+        breakthrough: acc.breakthrough + st.breakthrough,
+      }
+    },
+    { meleeAttack: 0, arcaneAttack: 0, defense: 0, breakthrough: 0 },
+  )
+
+  const anyMoving = squads.some((s) => s.status === 'moving')
+  const activeBattleId = squads.find((s) => s.battleId)?.battleId ?? null
 
   return (
     <div
@@ -36,17 +63,23 @@ export const SquadPanel = ({
         position: 'absolute',
         bottom: 72,
         left: 12,
-        width: 318,
+        width: 330,
+        maxHeight: 'calc(100vh - 170px)',
+        display: 'flex',
+        flexDirection: 'column',
         zIndex: 25,
       }}
     >
       <div className="panel-header">
-        <div>
-          <div className="font-display" style={{ fontSize: 14, fontWeight: 700, color: '#fef08a' }}>
-            {squads.length > 1 ? `${squads.length} Squads Selected` : primary.name}
-          </div>
-          <div style={{ fontSize: 11, color: faction.color, fontWeight: 600 }}>
-            {faction.emblem} {faction.name} · {currentProv?.name}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <FactionFlag factionId={primary.factionId} width={26} height={17} />
+          <div>
+            <div className="font-display" style={{ fontSize: 14, fontWeight: 700, color: '#fef08a' }}>
+              {isGroup ? `${squads.length} Squads Selected` : primary.name}
+            </div>
+            <div style={{ fontSize: 11, color: faction.color, fontWeight: 600 }}>
+              {faction.name} · {currentProv?.name}
+            </div>
           </div>
         </div>
         <button className="btn" style={{ padding: '3px 8px' }} onClick={onClearSelection}>
@@ -54,20 +87,20 @@ export const SquadPanel = ({
         </button>
       </div>
 
-      <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto' }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
-              <span style={{ color: '#86efac' }}>Organization</span>
+              <span style={{ color: '#86efac' }}>{isGroup ? 'Avg Org' : 'Organization'}</span>
               <span>
-                {Math.round(primary.org)} / {primary.maxOrg}
+                {isGroup ? `${avgOrgPct}%` : `${Math.round(primary.org)} / ${primary.maxOrg}`}
               </span>
             </div>
             <div className="bar-track" style={{ height: 8 }}>
               <div
                 className="bar-fill"
                 style={{
-                  width: `${(primary.org / Math.max(1, primary.maxOrg)) * 100}%`,
+                  width: `${avgOrgPct}%`,
                   background: 'linear-gradient(90deg, #16a34a, #4ade80)',
                 }}
               />
@@ -76,16 +109,16 @@ export const SquadPanel = ({
 
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
-              <span style={{ color: '#fcd34d' }}>Strength (HP)</span>
+              <span style={{ color: '#fcd34d' }}>{isGroup ? 'Avg Strength' : 'Strength (HP)'}</span>
               <span>
-                {Math.round(primary.hp)} / {primary.maxHp}
+                {isGroup ? `${avgHpPct}%` : `${Math.round(primary.hp)} / ${primary.maxHp}`}
               </span>
             </div>
             <div className="bar-track" style={{ height: 8 }}>
               <div
                 className="bar-fill"
                 style={{
-                  width: `${(primary.hp / Math.max(1, primary.maxHp)) * 100}%`,
+                  width: `${avgHpPct}%`,
                   background: 'linear-gradient(90deg, #d97706, #facc15)',
                 }}
               />
@@ -93,7 +126,7 @@ export const SquadPanel = ({
           </div>
         </div>
 
-        {primary.movement && targetProv && (
+        {!isGroup && primary.movement && targetProv && (
           <div
             style={{
               padding: '8px 10px',
@@ -139,7 +172,6 @@ export const SquadPanel = ({
                   width: 2,
                   background: '#facc15',
                 }}
-                title="50% Halfway Combat Trigger"
               />
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#94a3b8', marginTop: 3 }}>
@@ -150,63 +182,115 @@ export const SquadPanel = ({
           </div>
         )}
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-          {UNIT_TYPE_LIST.filter((u) => primary.unitCounts[u] > 0).map((u) => {
-            const def = UNIT_TYPES[u]
-            return (
-              <span
-                key={u}
-                style={{
-                  padding: '3px 7px',
-                  borderRadius: 5,
-                  fontSize: 11,
-                  background: 'rgba(30,41,59,0.85)',
-                  border: `1px solid ${def.color}66`,
-                  color: '#f8fafc',
-                }}
-              >
-                {def.icon} {def.name} ×{primary.unitCounts[u]}
-              </span>
-            )
-          })}
-        </div>
-
-        {stats && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, fontSize: 11, color: '#cbd5e1' }}>
-            <Tooltip placement="top" title="Melee Attack" body="Physical damage dealt each combat tick. Strongest in Charge and Melee phases.">
-              <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px', width: '100%' }}>
-                ⚔ {stats.meleeAttack}
-              </div>
-            </Tooltip>
-            <Tooltip placement="top" title="Arcane Attack" body="Magical damage dealt each combat tick. Spikes during Skirmish and Arcane Volley phases.">
-              <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px', width: '100%' }}>
-                ✦ {stats.arcaneAttack}
-              </div>
-            </Tooltip>
-            <Tooltip placement="top" title="Defense" body="Mitigates incoming enemy attacks while defending a province (boosted by terrain).">
-              <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px', width: '100%' }}>
-                🛡 {stats.defense}
-              </div>
-            </Tooltip>
-            <Tooltip placement="top" title="Breakthrough" body="Mitigates incoming defender damage while attacking into hostile territory.">
-              <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px', width: '100%' }}>
-                ⚡ {stats.breakthrough}
-              </div>
-            </Tooltip>
+        {isGroup ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 200, overflowY: 'auto' }}>
+            <div style={{ fontSize: 11, color: '#94a3b8' }}>
+              Squads in Stack (click one to isolate):
+            </div>
+            {squads.map((sq) => {
+              const tpl = state.templates[sq.templateId]
+              const sqOrgPct = Math.round((sq.org / Math.max(1, sq.maxOrg)) * 100)
+              const sqHpPct = Math.round((sq.hp / Math.max(1, sq.maxHp)) * 100)
+              return (
+                <button
+                  key={sq.id}
+                  className="btn"
+                  style={{
+                    flexDirection: 'column',
+                    alignItems: 'stretch',
+                    gap: 4,
+                    padding: '6px 8px',
+                    textAlign: 'left',
+                    borderLeft: `3px solid ${faction.color}`,
+                  }}
+                  onClick={() => onSelectSingleSquad(sq.id)}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 700, fontSize: 11.5 }}>
+                      {tpl?.icon ?? '⚔'} {sq.name}
+                    </span>
+                    <span style={{ fontSize: 10, color: '#94a3b8' }}>
+                      {sq.status === 'moving' && sq.movement
+                        ? `March ${Math.round(sq.movement.progress * 100)}%`
+                        : sq.status}
+                    </span>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                    <div className="bar-track" style={{ height: 4 }}>
+                      <div className="bar-fill" style={{ width: `${sqOrgPct}%`, background: '#22c55e' }} />
+                    </div>
+                    <div className="bar-track" style={{ height: 4 }}>
+                      <div className="bar-fill" style={{ width: `${sqHpPct}%`, background: '#f59e0b' }} />
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, fontSize: 10, color: '#cbd5e1' }}>
+                    {UNIT_TYPE_LIST.filter((u) => sq.unitCounts[u] > 0).map((u) => (
+                      <span key={u}>
+                        {UNIT_TYPES[u].icon}×{sq.unitCounts[u]}
+                      </span>
+                    ))}
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+            {UNIT_TYPE_LIST.filter((u) => primary.unitCounts[u] > 0).map((u) => {
+              const def = UNIT_TYPES[u]
+              return (
+                <span
+                  key={u}
+                  style={{
+                    padding: '3px 7px',
+                    borderRadius: 5,
+                    fontSize: 11,
+                    background: 'rgba(30,41,59,0.85)',
+                    border: `1px solid ${def.color}66`,
+                    color: '#f8fafc',
+                  }}
+                >
+                  {def.icon} {def.name} ×{primary.unitCounts[u]}
+                </span>
+              )
+            })}
           </div>
         )}
 
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, fontSize: 11, color: '#cbd5e1' }}>
+          <Tooltip placement="top" title="Melee Attack" body="Combined physical attack dealt each combat tick. Strongest in Charge and Melee phases.">
+            <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px', width: '100%' }}>
+              ⚔ {combinedStats.meleeAttack}
+            </div>
+          </Tooltip>
+          <Tooltip placement="top" title="Arcane Attack" body="Combined magical attack dealt each combat tick. Spikes during Skirmish and Arcane Volley phases.">
+            <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px', width: '100%' }}>
+              ✦ {combinedStats.arcaneAttack}
+            </div>
+          </Tooltip>
+          <Tooltip placement="top" title="Defense" body="Combined defense mitigating enemy attacks while defending a province (boosted by terrain).">
+            <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px', width: '100%' }}>
+              🛡 {combinedStats.defense}
+            </div>
+          </Tooltip>
+          <Tooltip placement="top" title="Breakthrough" body="Combined breakthrough mitigating defender damage while attacking into hostile territory.">
+            <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px', width: '100%' }}>
+              ⚡ {combinedStats.breakthrough}
+            </div>
+          </Tooltip>
+        </div>
+
         <div style={{ display: 'flex', gap: 8 }}>
-          {primary.battleId && (
+          {activeBattleId && (
             <button
               className="btn btn-danger"
               style={{ flex: 1 }}
-              onClick={() => onSelectBattle(primary.battleId!)}
+              onClick={() => onSelectBattle(activeBattleId)}
             >
               ⚔ Inspect Battle
             </button>
           )}
-          {isPlayer && primary.status === 'moving' && (
+          {isPlayer && anyMoving && (
             <button
               className="btn"
               style={{ flex: 1 }}

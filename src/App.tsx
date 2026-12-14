@@ -67,6 +67,22 @@ export const App = () => {
     })
   }, [])
 
+  const handleSelectSquadGroup = useCallback((squadIds: string[], additive: boolean) => {
+    setSelectedProvinceId(null)
+    setSelectedSquadIds((prev) => {
+      if (additive) {
+        const next = new Set(prev)
+        const allIncluded = squadIds.every((id) => next.has(id))
+        for (const id of squadIds) {
+          if (allIncluded) next.delete(id)
+          else next.add(id)
+        }
+        return Array.from(next)
+      }
+      return squadIds
+    })
+  }, [])
+
   const handleSelectProvince = useCallback((provinceId: string | null) => {
     setSelectedProvinceId(provinceId)
     if (!provinceId) {
@@ -207,7 +223,7 @@ export const App = () => {
         state={gameState}
         projected={projected}
         selectedSquadIds={selectedSquadIds}
-        onSelectSquad={handleSelectSquad}
+        onSelectSquadGroup={handleSelectSquadGroup}
         onSelectBattle={handleSelectBattle}
       />
 
@@ -240,6 +256,7 @@ export const App = () => {
         <SquadPanel
           state={gameState}
           selectedSquadIds={selectedSquadIds}
+          onSelectSingleSquad={(sqId) => setSelectedSquadIds([sqId])}
           onCancelMove={(sqId) => setGameState((prev) => cancelMoveOrder(prev, sqId))}
           onSelectBattle={handleSelectBattle}
           onClearSelection={() => setSelectedSquadIds([])}

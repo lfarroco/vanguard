@@ -320,8 +320,9 @@ export const createInitialGameState = (seed = 1042): GameState => {
     const spawnTargets = borderProvinces.length >= 4 ? borderProvinces : ownedProvinces
 
     const initialTemplates = [defaults[0], defaults[1], defaults[2], defaults[0]]
+    const spawnIndices = [0, 0, 1, 2]
     initialTemplates.forEach((tpl, idx) => {
-      const prov = spawnTargets[idx % spawnTargets.length]
+      const prov = spawnTargets[spawnIndices[idx] % spawnTargets.length]
       const squadId = `sq-${nextEntityId++}`
       const suffix = idx === 0 ? 'st' : idx === 1 ? 'nd' : idx === 2 ? 'rd' : 'th'
       const squadName = `${idx + 1}${suffix} ${tpl.name}`
