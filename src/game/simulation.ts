@@ -713,13 +713,92 @@ export const advanceTick = (state: GameState): GameState => {
   }
 
   for (const prov of Object.values(provinces)) {
+    const besiegers = besiegersByProv[prov.id] ?? []
+    if (besiegers.length > 0) {
+      const reliefDefenders = Object.values(squads).filter(
+        (other) =>
+          other.provinceId === prov.id &&
+          other.factionId !== squads[besiegers[0]]?.factionId &&
+          other.status !== 'retreating' &&
+          other.hp > 0 &&
+          other.org > 0,
+      )
+      const activeProvBattle = Object.values(battles).find((b) => b.targetProvinceId === prov.id)
+      if (reliefDefenders.length > 0 || activeProvBattle) {
+        const atkFactionId = squads[besiegers[0]].factionId
+        if (activeProvBattle) {
+          if (activeProvBattle.attackerFactionId === atkFactionId) {
+            const nextAtkIds = [...activeProvBattle.attackerSquadIds]
+            const nextOrigins = [...activeProvBattle.originProvinceIds]
+            for (const bId of besiegers) {
+              const bSq = squads[bId]
+              if (!bSq || !bSq.movement) continue
+              if (!nextAtkIds.includes(bId)) nextAtkIds.push(bId)
+              if (!nextOrigins.includes(bSq.movement.fromProvinceId)) {
+                nextOrigins.push(bSq.movement.fromProvinceId)
+              }
+              squads[bId] = { ...bSq, status: 'fighting', battleId: activeProvBattle.id }
+            }
+            battles[activeProvBattle.id] = {
+              ...activeProvBattle,
+              originProvinceIds: nextOrigins,
+              attackerSquadIds: nextAtkIds,
+              position: computeBattleMidpoint(prov, nextOrigins, provinces),
+              progress: computeBattleProgress(nextAtkIds, activeProvBattle.defenderSquadIds, squads),
+            }
+          }
+        } else {
+          const battleId = `bat-${nextEntityId++}`
+          const defenderIds = reliefDefenders.map((d) => d.id)
+          const defenderFactionId = reliefDefenders[0].factionId
+          const originIds: string[] = []
+          for (const bId of besiegers) {
+            const bSq = squads[bId]
+            if (!bSq || !bSq.movement) continue
+            if (!originIds.includes(bSq.movement.fromProvinceId)) {
+              originIds.push(bSq.movement.fromProvinceId)
+            }
+            squads[bId] = { ...bSq, status: 'fighting', battleId }
+          }
+          for (const def of reliefDefenders) {
+            squads[def.id] = { ...squads[def.id], status: 'fighting', battleId, movement: null }
+          }
+          battles[battleId] = {
+            id: battleId,
+            targetProvinceId: prov.id,
+            originProvinceIds: originIds,
+            attackerFactionId: atkFactionId,
+            defenderFactionId,
+            attackerSquadIds: [...besiegers],
+            defenderSquadIds: defenderIds,
+            startedTick: nextTick,
+            ticksElapsed: 0,
+            phase: 'skirmish',
+            attackerRoll: 3,
+            defenderRoll: 3,
+            progress: computeBattleProgress(besiegers, defenderIds, squads),
+            position: computeBattleMidpoint(prov, originIds, provinces),
+            log: [],
+          }
+          events = pushEvent(
+            events,
+            nextTick,
+            nextEntityId++,
+            `Garrison sortied against the siege of ${prov.name}!`,
+            'combat',
+            prov.id,
+          )
+        }
+        continue
+      }
+    }
+
     const rawDmg = siegeDamageByProv[prov.id] ?? 0
     if (rawDmg > 0) {
       const toughness =
         (prov.isCapital ? 2.4 : prov.terrain === 'citadel' ? 1.6 : 1.0) +
         (prov.hasFort ? 0.55 : 0)
       const effectiveDmg = rawDmg / toughness
-      const besiegers = besiegersByProv[prov.id] ?? []
       const hasEngine = Boolean(hasSiegeEngineByProv[prov.id])
       const garrisonAttrition =
         (prov.isCapital ? 8.5 : prov.terrain === 'citadel' ? 5.5 : 3.5) * (hasEngine ? 0.45 : 1.0)
@@ -820,7 +899,29 @@ export const advanceTick = (state: GameState): GameState => {
       if (sq.movement.isReversing) {
         const nextProgress = sq.movement.progress - baseStep * RETREAT_SPEED_MULT
         if (nextProgress <= 0) {
-          squads[sqId] = { ...sq, status: 'idle', movement: null }
+          const originProv = provinces[sq.provinceId]
+          if (originProv && originProv.ownerId !== sq.factionId) {
+            const safeRetreat = findRetreatProvince(sq.provinceId, sq.factionId, provinces, squads)
+            if (safeRetreat) {
+              squads[sqId] = {
+                ...sq,
+                status: 'retreating',
+                movement: {
+                  fromProvinceId: sq.provinceId,
+                  toProvinceId: safeRetreat,
+                  queuedPath: [],
+                  progress: 0,
+                  isRetreat: true,
+                  isReversing: false,
+                },
+              }
+            } else {
+              delete squads[sqId]
+              stats.squadsShattered[sq.factionId] += 1
+            }
+          } else {
+            squads[sqId] = { ...sq, status: 'idle', movement: null }
+          }
         } else {
           squads[sqId] = {
             ...sq,
@@ -861,6 +962,59 @@ export const advanceTick = (state: GameState): GameState => {
     const pastHalfway = prevProgress >= HALFWAY_THRESHOLD
 
     if (crossedHalfway || pastHalfway) {
+      const activeBattleAtTarget = Object.values(battles).find(
+        (b) => b.targetProvinceId === sq.movement!.toProvinceId,
+      )
+
+      if (activeBattleAtTarget) {
+        const clampedProgress = crossedHalfway ? HALFWAY_THRESHOLD : prevProgress
+        if (activeBattleAtTarget.attackerFactionId === sq.factionId) {
+          const nextOrigins = activeBattleAtTarget.originProvinceIds.includes(sq.movement.fromProvinceId)
+            ? activeBattleAtTarget.originProvinceIds
+            : [...activeBattleAtTarget.originProvinceIds, sq.movement.fromProvinceId]
+          const nextAtkIds = activeBattleAtTarget.attackerSquadIds.includes(sq.id)
+            ? activeBattleAtTarget.attackerSquadIds
+            : [...activeBattleAtTarget.attackerSquadIds, sq.id]
+
+          battles[activeBattleAtTarget.id] = {
+            ...activeBattleAtTarget,
+            originProvinceIds: nextOrigins,
+            attackerSquadIds: nextAtkIds,
+            position: computeBattleMidpoint(targetProv, nextOrigins, provinces),
+            progress: computeBattleProgress(nextAtkIds, activeBattleAtTarget.defenderSquadIds, squads),
+          }
+          squads[sqId] = {
+            ...sq,
+            status: 'fighting',
+            battleId: activeBattleAtTarget.id,
+            movement: { ...sq.movement, progress: clampedProgress },
+          }
+        } else if (activeBattleAtTarget.defenderFactionId === sq.factionId) {
+          const nextDefIds = activeBattleAtTarget.defenderSquadIds.includes(sq.id)
+            ? activeBattleAtTarget.defenderSquadIds
+            : [...activeBattleAtTarget.defenderSquadIds, sq.id]
+
+          battles[activeBattleAtTarget.id] = {
+            ...activeBattleAtTarget,
+            defenderSquadIds: nextDefIds,
+            progress: computeBattleProgress(activeBattleAtTarget.attackerSquadIds, nextDefIds, squads),
+          }
+          squads[sqId] = {
+            ...sq,
+            provinceId: targetProv.id,
+            status: 'fighting',
+            battleId: activeBattleAtTarget.id,
+            movement: null,
+          }
+        } else {
+          squads[sqId] = {
+            ...sq,
+            movement: { ...sq.movement, progress: clampedProgress },
+          }
+        }
+        continue
+      }
+
       const hostileDefenders = Object.values(squads).filter(
         (other) =>
           other.id !== sq.id &&
@@ -871,85 +1025,55 @@ export const advanceTick = (state: GameState): GameState => {
           other.org > 0,
       )
 
-      const existingBattle = Object.values(battles).find(
-        (b) =>
-          b.targetProvinceId === sq.movement!.toProvinceId &&
-          b.attackerFactionId === sq.factionId,
-      )
-
-      if (hostileDefenders.length > 0 || existingBattle) {
+      if (hostileDefenders.length > 0) {
         const clampedProgress = crossedHalfway ? HALFWAY_THRESHOLD : prevProgress
+        const battleId = `bat-${nextEntityId++}`
+        const defenderIds = hostileDefenders.map((d) => d.id)
+        const defenderFactionId = hostileDefenders[0].factionId
+        const originIds = [sq.movement.fromProvinceId]
 
-        if (existingBattle) {
-          const nextOrigins = existingBattle.originProvinceIds.includes(sq.movement.fromProvinceId)
-            ? existingBattle.originProvinceIds
-            : [...existingBattle.originProvinceIds, sq.movement.fromProvinceId]
-          const nextAtkIds = existingBattle.attackerSquadIds.includes(sq.id)
-            ? existingBattle.attackerSquadIds
-            : [...existingBattle.attackerSquadIds, sq.id]
+        squads[sqId] = {
+          ...sq,
+          status: 'fighting',
+          battleId,
+          movement: { ...sq.movement, progress: clampedProgress },
+        }
 
-          battles[existingBattle.id] = {
-            ...existingBattle,
-            originProvinceIds: nextOrigins,
-            attackerSquadIds: nextAtkIds,
-            position: computeBattleMidpoint(targetProv, nextOrigins, provinces),
-            progress: computeBattleProgress(nextAtkIds, existingBattle.defenderSquadIds, squads),
-          }
-          squads[sqId] = {
-            ...sq,
-            status: 'fighting',
-            battleId: existingBattle.id,
-            movement: { ...sq.movement, progress: clampedProgress },
-          }
-        } else {
-          const battleId = `bat-${nextEntityId++}`
-          const defenderIds = hostileDefenders.map((d) => d.id)
-          const defenderFactionId = hostileDefenders[0].factionId
-          const originIds = [sq.movement.fromProvinceId]
-
-          squads[sqId] = {
-            ...sq,
+        for (const def of hostileDefenders) {
+          squads[def.id] = {
+            ...squads[def.id],
             status: 'fighting',
             battleId,
-            movement: { ...sq.movement, progress: clampedProgress },
+            movement: null,
           }
-
-          for (const def of hostileDefenders) {
-            squads[def.id] = {
-              ...squads[def.id],
-              status: 'fighting',
-              battleId,
-              movement: null,
-            }
-          }
-
-          battles[battleId] = {
-            id: battleId,
-            targetProvinceId: targetProv.id,
-            originProvinceIds: originIds,
-            attackerFactionId: sq.factionId,
-            defenderFactionId,
-            attackerSquadIds: [sqId],
-            defenderSquadIds: defenderIds,
-            startedTick: nextTick,
-            ticksElapsed: 0,
-            phase: 'skirmish',
-            attackerRoll: 3,
-            defenderRoll: 3,
-            progress: computeBattleProgress([sqId], defenderIds, squads),
-            position: computeBattleMidpoint(targetProv, originIds, provinces),
-            log: [],
-          }
-
-          events = pushEvent(
-            events,
-            nextTick,
-            nextEntityId++,
-            `Halfway clash erupted on the march to ${targetProv.name}!`,
-            'combat',
-            targetProv.id,
-          )
         }
+
+        battles[battleId] = {
+          id: battleId,
+          targetProvinceId: targetProv.id,
+          originProvinceIds: originIds,
+          attackerFactionId: sq.factionId,
+          defenderFactionId,
+          attackerSquadIds: [sqId],
+          defenderSquadIds: defenderIds,
+          startedTick: nextTick,
+          ticksElapsed: 0,
+          phase: 'skirmish',
+          attackerRoll: 3,
+          defenderRoll: 3,
+          progress: computeBattleProgress([sqId], defenderIds, squads),
+          position: computeBattleMidpoint(targetProv, originIds, provinces),
+          log: [],
+        }
+
+        events = pushEvent(
+          events,
+          nextTick,
+          nextEntityId++,
+          `Halfway clash erupted on the march to ${targetProv.name}!`,
+          'combat',
+          targetProv.id,
+        )
         continue
       }
     }
