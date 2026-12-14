@@ -353,44 +353,41 @@ const buildHorizonBackdrop = (scene: THREE.Scene) => {
   scene.add(backdropGroup)
 }
 
-const buildProvinceRoads = (provinces: Record<string, Province>): THREE.Group => {
+const buildProvinceRoads = (
+  provinces: Record<string, Province>,
+  roadEdges: Array<[string, string]>,
+): THREE.Group => {
   const group = new THREE.Group()
-  const seen = new Set<string>()
   const roadMat = new THREE.MeshStandardMaterial({
-    color: '#9c8c6e',
+    color: '#b8a27a',
     flatShading: true,
-    roughness: 0.95,
+    roughness: 0.92,
   })
 
-  for (const prov of Object.values(provinces)) {
-    for (const nId of prov.neighbors) {
-      const key = prov.id < nId ? `${prov.id}:${nId}` : `${nId}:${prov.id}`
-      if (seen.has(key)) continue
-      seen.add(key)
+  for (const [aId, bId] of roadEdges) {
+    const prov = provinces[aId]
+    const other = provinces[bId]
+    if (!prov || !other) continue
 
-      const other = provinces[nId]
-      if (!other) continue
+    const yA = prov.elevation + 0.09
+    const yB = other.elevation + 0.09
+    const midX = (prov.center.x + other.center.x) * 0.5
+    const midZ = (prov.center.z + other.center.z) * 0.5
+    const perpX = -(other.center.z - prov.center.z) * 0.08
+    const perpZ = (other.center.x - prov.center.x) * 0.08
 
-      const yA = prov.elevation + 0.085
-      const yB = other.elevation + 0.085
-      const midX = (prov.center.x + other.center.x) * 0.5
-      const midZ = (prov.center.z + other.center.z) * 0.5
-      const perpX = -(other.center.z - prov.center.z) * 0.06
-      const perpZ = (other.center.x - prov.center.x) * 0.06
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(prov.center.x, yA, prov.center.z),
+      new THREE.Vector3(midX + perpX, Math.max(yA, yB) + 0.04, midZ + perpZ),
+      new THREE.Vector3(other.center.x, yB, other.center.z),
+    )
 
-      const curve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(prov.center.x, yA, prov.center.z),
-        new THREE.Vector3(midX + perpX, Math.max(yA, yB) + 0.02, midZ + perpZ),
-        new THREE.Vector3(other.center.x, yB, other.center.z),
-      )
-
-      const tubeGeo = new THREE.TubeGeometry(curve, 12, 0.065, 4, false)
-      tubeGeo.scale(1, 0.25, 1)
-      const roadMesh = new THREE.Mesh(tubeGeo, roadMat)
-      roadMesh.position.y = Math.max(yA, yB) * 0.75
-      roadMesh.receiveShadow = true
-      group.add(roadMesh)
-    }
+    const tubeGeo = new THREE.TubeGeometry(curve, 16, 0.11, 5, false)
+    tubeGeo.scale(1, 0.22, 1)
+    const roadMesh = new THREE.Mesh(tubeGeo, roadMat)
+    roadMesh.position.y = Math.max(yA, yB) * 0.78
+    roadMesh.receiveShadow = true
+    group.add(roadMesh)
   }
 
   return group
@@ -786,6 +783,23 @@ export const createSceneController = (
           group.add(tree)
         }
       }
+    } else if (prov.terrain === 'peaks') {
+      const centerPeak = buildMountain(1.55, isEastern)
+      centerPeak.position.set(prov.center.x, topY - 0.08, prov.center.z)
+      group.add(centerPeak)
+      for (let m = 0; m < 5; m++) {
+        const angle = (m / 5) * Math.PI * 2 + 0.2
+        const dist = 0.72 + propRng() * 0.75
+        const candidate = {
+          x: prov.center.x + Math.cos(angle) * dist,
+          z: prov.center.z + Math.sin(angle) * dist,
+        }
+        if (pointInsidePolygon(candidate, prov.polygon)) {
+          const peak = buildMountain(1.0 + propRng() * 0.45, isEastern && m % 2 === 0)
+          peak.position.set(candidate.x, topY - 0.06, candidate.z)
+          group.add(peak)
+        }
+      }
     } else if (prov.terrain === 'mountains') {
       for (let m = 0; m < 4; m++) {
         const angle = (m / 4) * Math.PI * 2 + 0.3
@@ -873,7 +887,7 @@ export const createSceneController = (
     }
   }
 
-  scene.add(buildProvinceRoads(initialState.provinces))
+  scene.add(buildProvinceRoads(initialState.provinces, initialState.roadEdges))
 
   const squadVisuals: Record<string, SquadVisual> = {}
   const battleVisuals: Record<string, BattleVisual> = {}
@@ -1076,8 +1090,9 @@ export const createSceneController = (
         ? blendColors(terrainColor, '#4a3d3f', 0.35)
         : new THREE.Color(terrainColor)
 
-      const base =
-        currentMapMode === 'political'
+      const base = TERRAIN_MODIFIERS[prov.terrain].isImpassable
+        ? new THREE.Color('#475569')
+        : currentMapMode === 'political'
           ? blendColors(ownerColor, '#1e293b', 0.2)
           : terrainRegional
 

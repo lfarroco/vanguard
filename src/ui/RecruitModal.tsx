@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { GameState } from '../game/types'
-import { computeTemplateStats } from '../game/units'
+import { computeTemplateStats, TERRAIN_MODIFIERS } from '../game/units'
 
 type RecruitModalProps = {
   state: GameState
@@ -17,7 +17,7 @@ export const RecruitModal = ({
 }: RecruitModalProps) => {
   const player = state.factions[state.playerFactionId]
   const ownedProvinces = Object.values(state.provinces).filter(
-    (p) => p.ownerId === state.playerFactionId,
+    (p) => p.ownerId === state.playerFactionId && !TERRAIN_MODIFIERS[p.terrain].isImpassable,
   )
   const templates = Object.values(state.templates).filter(
     (t) => t.factionId === state.playerFactionId,

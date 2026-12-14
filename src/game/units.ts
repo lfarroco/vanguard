@@ -24,6 +24,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     breakthrough: 8,
     speed: 1.0,
     siegePower: 1,
+    canFly: false,
     goldCost: 35,
     manaCost: 0,
     manpowerCost: 80,
@@ -43,6 +44,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     breakthrough: 28,
     speed: 1.45,
     siegePower: 2,
+    canFly: false,
     goldCost: 75,
     manaCost: 0,
     manpowerCost: 60,
@@ -62,6 +64,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     breakthrough: 10,
     speed: 1.15,
     siegePower: 1,
+    canFly: false,
     goldCost: 40,
     manaCost: 0,
     manpowerCost: 60,
@@ -81,6 +84,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     breakthrough: 22,
     speed: 1.05,
     siegePower: 4,
+    canFly: false,
     goldCost: 65,
     manaCost: 35,
     manpowerCost: 30,
@@ -100,6 +104,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     breakthrough: 18,
     speed: 1.15,
     siegePower: 2,
+    canFly: false,
     goldCost: 85,
     manaCost: 20,
     manpowerCost: 50,
@@ -119,6 +124,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     breakthrough: 24,
     speed: 0.72,
     siegePower: 12,
+    canFly: false,
     goldCost: 80,
     manaCost: 10,
     manpowerCost: 40,
@@ -141,59 +147,90 @@ export const TERRAIN_MODIFIERS: Record<
     label: string
     defenseBonus: number
     moveCost: number
+    roadBuildCost: number
     color: string
     accentColor: string
     isFortified: boolean
+    isImpassable: boolean
   }
 > = {
   plains: {
     label: 'Plains',
     defenseBonus: 0,
     moveCost: 1.0,
+    roadBuildCost: 1.0,
     color: '#7da852',
     accentColor: '#91bc65',
     isFortified: false,
+    isImpassable: false,
   },
   forest: {
     label: 'Woodlands',
     defenseBonus: 0.2,
-    moveCost: 1.25,
+    moveCost: 1.35,
+    roadBuildCost: 2.2,
     color: '#4f7d42',
     accentColor: '#3a6131',
     isFortified: false,
+    isImpassable: false,
   },
   hills: {
     label: 'Highlands',
     defenseBonus: 0.25,
-    moveCost: 1.3,
+    moveCost: 1.35,
+    roadBuildCost: 1.8,
     color: '#9c8f62',
     accentColor: '#b3a576',
     isFortified: false,
+    isImpassable: false,
   },
   mountains: {
-    label: 'Peaks',
+    label: 'Mountain Pass',
     defenseBonus: 0.45,
-    moveCost: 1.65,
+    moveCost: 1.75,
+    roadBuildCost: 4.5,
     color: '#797d85',
     accentColor: '#cbd5e1',
     isFortified: false,
+    isImpassable: false,
+  },
+  peaks: {
+    label: 'Impassable Peaks',
+    defenseBonus: 0.6,
+    moveCost: 99,
+    roadBuildCost: 999,
+    color: '#5c636e',
+    accentColor: '#f1f5f9',
+    isFortified: false,
+    isImpassable: true,
   },
   marsh: {
     label: 'Fenlands',
     defenseBonus: 0.15,
-    moveCost: 1.45,
+    moveCost: 1.55,
+    roadBuildCost: 3.4,
     color: '#526b5c',
     accentColor: '#3d5447',
     isFortified: false,
+    isImpassable: false,
   },
   citadel: {
     label: 'Citadel',
     defenseBonus: 0.4,
-    moveCost: 1.1,
+    moveCost: 1.0,
+    roadBuildCost: 1.0,
     color: '#8f9868',
     accentColor: '#cbd5e1',
     isFortified: true,
+    isImpassable: false,
   },
+}
+
+export const isTemplateFlying = (template: FormationTemplate | undefined): boolean => {
+  if (!template) return false
+  const filled = template.slots.filter((s) => s.unitType !== null)
+  if (filled.length === 0) return false
+  return filled.every((s) => UNIT_TYPES[s.unitType!].canFly)
 }
 
 export const FORMATION_ROWS: FormationRow[] = ['front', 'flank', 'back']
@@ -271,6 +308,7 @@ export const computeTemplateStats = (template: FormationTemplate): TemplateStats
     breakthrough: Math.round(breakthrough),
     speed,
     siegePower,
+    canFly: isTemplateFlying(template),
     goldCost,
     manaCost,
     manpowerCost,

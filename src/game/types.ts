@@ -2,7 +2,7 @@ export type FactionId = 'valoria' | 'ironhold'
 
 export type MapMode = 'political' | 'terrain'
 
-export type TerrainType = 'plains' | 'forest' | 'hills' | 'mountains' | 'marsh' | 'citadel'
+export type TerrainType = 'plains' | 'forest' | 'hills' | 'mountains' | 'peaks' | 'marsh' | 'citadel'
 
 export type UnitTypeId = 'footmen' | 'knights' | 'archers' | 'mages' | 'paladins' | 'siege'
 
@@ -22,6 +22,7 @@ export type UnitDefinition = {
   breakthrough: number
   speed: number
   siegePower: number
+  canFly: boolean
   goldCost: number
   manaCost: number
   manpowerCost: number
@@ -52,6 +53,7 @@ export type TemplateStats = {
   breakthrough: number
   speed: number
   siegePower: number
+  canFly: boolean
   goldCost: number
   manaCost: number
   manpowerCost: number
@@ -174,6 +176,7 @@ export type GameState = {
   playerFactionId: FactionId
   factions: Record<FactionId, Faction>
   provinces: Record<string, Province>
+  roadEdges: Array<[string, string]>
   templates: Record<string, FormationTemplate>
   squads: Record<string, Squad>
   battles: Record<string, Battle>

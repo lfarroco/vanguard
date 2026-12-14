@@ -8,7 +8,7 @@ import type {
   TerrainType,
   Vec2,
 } from './types'
-import { computeTemplateStats, createDefaultTemplates } from './units'
+import { computeTemplateStats, createDefaultTemplates, TERRAIN_MODIFIERS } from './units'
 
 const createSeededRandom = (seed: number): (() => number) => {
   let state = seed >>> 0
@@ -142,7 +142,7 @@ const SITE_SEEDS: SiteSeed[] = [
   { x: -2.2, z: 7.4, ownerId: 'valoria', terrain: 'forest', isCapital: false },
   { x: -2.4, z: 1.8, ownerId: 'valoria', terrain: 'hills', isCapital: false },
   { x: -12.5, z: -7.0, ownerId: 'valoria', terrain: 'citadel', isCapital: false },
-  { x: -7.0, z: -8.5, ownerId: 'valoria', terrain: 'mountains', isCapital: false },
+  { x: -7.0, z: -8.5, ownerId: 'valoria', terrain: 'peaks', isCapital: false },
   { x: -7.4, z: -2.8, ownerId: 'valoria', terrain: 'hills', isCapital: false },
   { x: -2.0, z: -7.5, ownerId: 'valoria', terrain: 'mountains', isCapital: false },
   { x: -2.2, z: -2.5, ownerId: 'valoria', terrain: 'plains', isCapital: false },
@@ -155,7 +155,7 @@ const SITE_SEEDS: SiteSeed[] = [
   { x: 13.2, z: 1.8, ownerId: 'ironhold', terrain: 'plains', isCapital: false },
   { x: 2.5, z: 2.2, ownerId: 'ironhold', terrain: 'plains', isCapital: false },
   { x: 13.0, z: -7.0, ownerId: 'ironhold', terrain: 'citadel', isCapital: true },
-  { x: 7.4, z: -8.2, ownerId: 'ironhold', terrain: 'mountains', isCapital: false },
+  { x: 7.4, z: -8.2, ownerId: 'ironhold', terrain: 'peaks', isCapital: false },
   { x: 7.2, z: -2.8, ownerId: 'ironhold', terrain: 'hills', isCapital: false },
   { x: 13.0, z: -2.4, ownerId: 'ironhold', terrain: 'marsh', isCapital: false },
   { x: 2.6, z: -7.2, ownerId: 'ironhold', terrain: 'hills', isCapital: false },
@@ -169,6 +169,7 @@ const TERRAIN_ELEVATION: Record<TerrainType, number> = {
   hills: 0.96,
   citadel: 0.88,
   mountains: 1.25,
+  peaks: 1.52,
 }
 
 const TERRAIN_ECONOMY: Record<
@@ -179,6 +180,7 @@ const TERRAIN_ECONOMY: Record<
   forest: { gold: 4, mana: 3, manpower: 6 },
   hills: { gold: 6, mana: 2, manpower: 5 },
   mountains: { gold: 4, mana: 4, manpower: 3 },
+  peaks: { gold: 0, mana: 2, manpower: 0 },
   marsh: { gold: 3, mana: 5, manpower: 4 },
   citadel: { gold: 10, mana: 5, manpower: 12 },
 }
@@ -299,9 +301,106 @@ export const createSquadFromTemplate = (
   }
 }
 
+const shortestRoadPath = (
+  startId: string,
+  goalId: string,
+  provinces: Record<string, Province>,
+): { path: string[]; cost: number } | null => {
+  const dist: Record<string, number> = { [startId]: 0 }
+  const prev: Record<string, string | null> = { [startId]: null }
+  const unvisited = new Set<string>(Object.keys(provinces))
+
+  while (unvisited.size > 0) {
+    let bestId: string | null = null
+    let bestDist = Infinity
+    for (const id of unvisited) {
+      const d = dist[id] ?? Infinity
+      if (d < bestDist) {
+        bestDist = d
+        bestId = id
+      }
+    }
+    if (!bestId || bestDist === Infinity) break
+    if (bestId === goalId) {
+      const path: string[] = []
+      let cur: string | null = goalId
+      while (cur) {
+        path.unshift(cur)
+        cur = prev[cur] ?? null
+      }
+      return { path, cost: bestDist }
+    }
+    unvisited.delete(bestId)
+
+    const current = provinces[bestId]
+    for (const nId of current.neighbors) {
+      if (!unvisited.has(nId)) continue
+      const neighbor = provinces[nId]
+      const mod = TERRAIN_MODIFIERS[neighbor.terrain]
+      if (mod.isImpassable) continue
+      const alt = bestDist + mod.roadBuildCost
+      if (alt < (dist[nId] ?? Infinity)) {
+        dist[nId] = alt
+        prev[nId] = bestId
+      }
+    }
+  }
+  return null
+}
+
+export const generateCityRoads = (
+  provinces: Record<string, Province>,
+): Array<[string, string]> => {
+  const cities = Object.values(provinces)
+    .filter((p) => p.terrain === 'citadel' || p.isCapital)
+    .map((p) => p.id)
+
+  if (cities.length < 2) return []
+
+  const connected = new Set<string>([cities[0]])
+  const remaining = new Set<string>(cities.slice(1))
+  const edgeSet = new Set<string>()
+  const roadEdges: Array<[string, string]> = []
+
+  const addPathEdges = (path: string[]) => {
+    for (let i = 0; i < path.length - 1; i++) {
+      const a = path[i]
+      const b = path[i + 1]
+      const key = a < b ? `${a}:${b}` : `${b}:${a}`
+      if (!edgeSet.has(key)) {
+        edgeSet.add(key)
+        roadEdges.push(a < b ? [a, b] : [b, a])
+      }
+    }
+  }
+
+  while (remaining.size > 0) {
+    let bestTarget: string | null = null
+    let bestResult: { path: string[]; cost: number } | null = null
+
+    for (const src of connected) {
+      for (const dst of remaining) {
+        const res = shortestRoadPath(src, dst, provinces)
+        if (res && (!bestResult || res.cost < bestResult.cost)) {
+          bestResult = res
+          bestTarget = dst
+        }
+      }
+    }
+
+    if (!bestTarget || !bestResult) break
+    addPathEdges(bestResult.path)
+    connected.add(bestTarget)
+    remaining.delete(bestTarget)
+  }
+
+  return roadEdges
+}
+
 export const createInitialGameState = (seed = 1042): GameState => {
   const factions = createInitialFactions()
   const provinces = generateProvinces(seed)
+  const roadEdges = generateCityRoads(provinces)
   const templates: Record<string, FormationTemplate> = {}
   const squads: Record<string, Squad> = {}
   let nextEntityId = 1
@@ -313,11 +412,17 @@ export const createInitialGameState = (seed = 1042): GameState => {
       templates[tpl.id] = tpl
     }
 
-    const ownedProvinces = Object.values(provinces).filter((p) => p.ownerId === factionId)
-    const borderProvinces = ownedProvinces.filter((p) =>
-      p.neighbors.some((nId) => provinces[nId].ownerId !== factionId),
+    const ownedProvinces = Object.values(provinces).filter(
+      (p) => p.ownerId === factionId && !TERRAIN_MODIFIERS[p.terrain].isImpassable,
     )
-    const spawnTargets = borderProvinces.length >= 4 ? borderProvinces : ownedProvinces
+    const borderProvinces = ownedProvinces.filter((p) =>
+      p.neighbors.some(
+        (nId) =>
+          provinces[nId].ownerId !== factionId &&
+          !TERRAIN_MODIFIERS[provinces[nId].terrain].isImpassable,
+      ),
+    )
+    const spawnTargets = borderProvinces.length >= 3 ? borderProvinces : ownedProvinces
 
     const initialTemplates = [defaults[0], defaults[1], defaults[2], defaults[0]]
     const spawnIndices = [0, 0, 1, 2]
@@ -337,6 +442,7 @@ export const createInitialGameState = (seed = 1042): GameState => {
     playerFactionId: 'valoria',
     factions,
     provinces,
+    roadEdges,
     templates,
     squads,
     battles: {},

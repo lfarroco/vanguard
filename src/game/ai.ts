@@ -1,5 +1,5 @@
 import type { FactionId, GameState, Squad } from './types'
-import { computeTemplateStats } from './units'
+import { computeTemplateStats, TERRAIN_MODIFIERS } from './units'
 
 export type AiAction =
   | { type: 'move'; squadId: string; targetProvinceId: string }
@@ -73,7 +73,7 @@ const pickAiMoveTarget = (
 
   const enemyNeighbors = current.neighbors
     .map((id) => state.provinces[id])
-    .filter((p) => p && p.ownerId !== sq.factionId)
+    .filter((p) => p && p.ownerId !== sq.factionId && !TERRAIN_MODIFIERS[p.terrain].isImpassable)
 
   if (enemyNeighbors.length > 0) {
     const scored = enemyNeighbors.map((prov) => {
@@ -104,7 +104,7 @@ const pickAiMoveTarget = (
 
   const friendlyNeighbors = current.neighbors
     .map((id) => state.provinces[id])
-    .filter((p) => p && p.ownerId === sq.factionId)
+    .filter((p) => p && p.ownerId === sq.factionId && !TERRAIN_MODIFIERS[p.terrain].isImpassable)
 
   const frontier = friendlyNeighbors.find((p) =>
     p.neighbors.some((nId) => state.provinces[nId]?.ownerId !== sq.factionId),

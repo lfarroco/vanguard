@@ -17,11 +17,38 @@ import type {
   RecruitmentOrder,
   Squad,
 } from './types'
-import { computeTemplateStats, TERRAIN_MODIFIERS } from './units'
+import { computeTemplateStats, isTemplateFlying, TERRAIN_MODIFIERS } from './units'
 
 export const HALFWAY_THRESHOLD = 0.5
 export const BASE_MOVE_TICKS = 16
 export const RETREAT_SPEED_MULT = 1.35
+export const ROAD_MOVE_COST = 0.85
+export const OFF_ROAD_PENALTY = 1.35
+
+export const hasRoadBetween = (
+  provAId: string,
+  provBId: string,
+  roadEdges: Array<[string, string]>,
+): boolean =>
+  roadEdges.some(
+    ([a, b]) => (a === provAId && b === provBId) || (a === provBId && b === provAId),
+  )
+
+export const computeEdgeMoveCost = (
+  fromId: string,
+  toId: string,
+  provinces: Record<string, Province>,
+  roadEdges: Array<[string, string]>,
+  isFlying: boolean,
+): number => {
+  const target = provinces[toId]
+  if (!target) return Infinity
+  const terrainMod = TERRAIN_MODIFIERS[target.terrain]
+  if (isFlying) return 1.0
+  if (terrainMod.isImpassable) return Infinity
+  if (hasRoadBetween(fromId, toId, roadEdges)) return ROAD_MOVE_COST
+  return Number((terrainMod.moveCost * OFF_ROAD_PENALTY).toFixed(2))
+}
 
 const pushEvent = (
   events: GameEvent[],
@@ -45,23 +72,49 @@ export const findProvincePath = (
   startId: string,
   goalId: string,
   provinces: Record<string, Province>,
+  roadEdges: Array<[string, string]> = [],
+  isFlying = false,
 ): string[] => {
   if (startId === goalId) return []
-  const queue: string[][] = [[startId]]
-  const visited = new Set<string>([startId])
+  const goalProv = provinces[goalId]
+  if (!goalProv || (!isFlying && TERRAIN_MODIFIERS[goalProv.terrain].isImpassable)) return []
 
-  while (queue.length > 0) {
-    const path = queue.shift()!
-    const current = path[path.length - 1]
-    const prov = provinces[current]
-    if (!prov) continue
-    for (const neighborId of prov.neighbors) {
-      if (neighborId === goalId) {
-        return [...path.slice(1), neighborId]
+  const dist: Record<string, number> = { [startId]: 0 }
+  const prev: Record<string, string | null> = { [startId]: null }
+  const unvisited = new Set<string>(Object.keys(provinces))
+
+  while (unvisited.size > 0) {
+    let bestId: string | null = null
+    let bestDist = Infinity
+    for (const id of unvisited) {
+      const d = dist[id] ?? Infinity
+      if (d < bestDist) {
+        bestDist = d
+        bestId = id
       }
-      if (!visited.has(neighborId)) {
-        visited.add(neighborId)
-        queue.push([...path, neighborId])
+    }
+    if (!bestId || bestDist === Infinity) break
+    if (bestId === goalId) {
+      const path: string[] = []
+      let cur: string | null = goalId
+      while (cur && cur !== startId) {
+        path.unshift(cur)
+        cur = prev[cur] ?? null
+      }
+      return path
+    }
+    unvisited.delete(bestId)
+
+    const current = provinces[bestId]
+    if (!current) continue
+    for (const neighborId of current.neighbors) {
+      if (!unvisited.has(neighborId)) continue
+      const stepCost = computeEdgeMoveCost(bestId, neighborId, provinces, roadEdges, isFlying)
+      if (!Number.isFinite(stepCost)) continue
+      const alt = bestDist + stepCost
+      if (alt < (dist[neighborId] ?? Infinity)) {
+        dist[neighborId] = alt
+        prev[neighborId] = bestId
       }
     }
   }
@@ -78,7 +131,14 @@ export const issueMoveOrder = (
   if (sq.status === 'retreating' || sq.status === 'fighting') return state
   if (sq.provinceId === targetProvinceId) return state
 
-  const path = findProvincePath(sq.provinceId, targetProvinceId, state.provinces)
+  const isFlying = isTemplateFlying(state.templates[sq.templateId])
+  const path = findProvincePath(
+    sq.provinceId,
+    targetProvinceId,
+    state.provinces,
+    state.roadEdges,
+    isFlying,
+  )
   if (path.length === 0) return state
 
   const [firstHop, ...restPath] = path
@@ -472,8 +532,15 @@ export const advanceTick = (state: GameState): GameState => {
 
     const tpl = state.templates[sq.templateId]
     const speed = tpl ? computeTemplateStats(tpl).speed : 1.0
-    const terrainCost = TERRAIN_MODIFIERS[targetProv.terrain].moveCost
-    const baseStep = speed / (BASE_MOVE_TICKS * terrainCost)
+    const isFlying = isTemplateFlying(tpl)
+    const edgeCost = computeEdgeMoveCost(
+      sq.movement.fromProvinceId,
+      sq.movement.toProvinceId,
+      provinces,
+      state.roadEdges,
+      isFlying,
+    )
+    const baseStep = speed / (BASE_MOVE_TICKS * Math.max(0.5, edgeCost))
 
     if (sq.status === 'retreating') {
       if (sq.movement.isReversing) {
@@ -682,16 +749,18 @@ export const advanceTick = (state: GameState): GameState => {
     }
   }
 
-  const totalProvinces = Object.keys(nextState.provinces).length
+  const passableProvinces = Object.values(nextState.provinces).filter(
+    (p) => !TERRAIN_MODIFIERS[p.terrain].isImpassable,
+  )
   const countsByFaction: Record<FactionId, number> = {
     valoria: 0,
     ironhold: 0,
   }
-  for (const p of Object.values(nextState.provinces)) {
+  for (const p of passableProvinces) {
     countsByFaction[p.ownerId] += 1
   }
   for (const fId of Object.keys(countsByFaction) as FactionId[]) {
-    if (countsByFaction[fId] === totalProvinces) {
+    if (countsByFaction[fId] === passableProvinces.length) {
       nextState = { ...nextState, winnerFactionId: fId, paused: true }
       break
     }

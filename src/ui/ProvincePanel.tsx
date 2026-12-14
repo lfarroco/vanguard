@@ -22,7 +22,8 @@ export const ProvincePanel = ({
   const owner = state.factions[prov.ownerId]
   const terrain = TERRAIN_MODIFIERS[prov.terrain]
   const stationed = Object.values(state.squads).filter((s) => s.provinceId === prov.id)
-  const isPlayerOwned = prov.ownerId === state.playerFactionId
+  const isPlayerOwned = prov.ownerId === state.playerFactionId && !terrain.isImpassable
+  const hasRoad = state.roadEdges.some(([a, b]) => a === prov.id || b === prov.id)
 
   return (
     <div
@@ -65,10 +66,23 @@ export const ProvincePanel = ({
           <div>
             <div style={{ fontSize: 11, color: '#94a3b8' }}>Terrain</div>
             <div style={{ fontWeight: 700, color: '#f8fafc' }}>{terrain.label}</div>
+            {hasRoad && (
+              <div style={{ fontSize: 10, color: '#facc15', marginTop: 2 }}>
+                🛣 Royal Road (Fast March)
+              </div>
+            )}
           </div>
           <div style={{ textAlign: 'right', fontSize: 11 }}>
-            <div style={{ color: '#4ade80' }}>Def +{Math.round(terrain.defenseBonus * 100)}%</div>
-            <div style={{ color: '#cbd5e1' }}>Move ×{terrain.moveCost.toFixed(2)}</div>
+            {terrain.isImpassable ? (
+              <div style={{ color: '#f87171', fontWeight: 700 }}>Ground Blocked</div>
+            ) : (
+              <>
+                <div style={{ color: '#4ade80' }}>Def +{Math.round(terrain.defenseBonus * 100)}%</div>
+                <div style={{ color: '#cbd5e1' }}>
+                  Off-Road ×{(terrain.moveCost * 1.35).toFixed(2)}
+                </div>
+              </>
+            )}
           </div>
         </div>
 

@@ -277,7 +277,7 @@ export const findRetreatProvince = (
   const candidates = origin.neighbors
     .map((id) => provinces[id])
     .filter((p) => {
-      if (!p || p.ownerId !== factionId) return false
+      if (!p || p.ownerId !== factionId || TERRAIN_MODIFIERS[p.terrain].isImpassable) return false
       const hasHostile = Object.values(squads).some(
         (sq) => sq.provinceId === p.id && sq.factionId !== factionId && sq.hp > 0,
       )

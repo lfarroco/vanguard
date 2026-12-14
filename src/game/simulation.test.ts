@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { createInitialGameState } from './mapGen'
-import { advanceTick, HALFWAY_THRESHOLD, issueMoveOrder } from './simulation'
+import {
+  advanceTick,
+  computeEdgeMoveCost,
+  findProvincePath,
+  HALFWAY_THRESHOLD,
+  issueMoveOrder,
+  ROAD_MOVE_COST,
+} from './simulation'
+import { TERRAIN_MODIFIERS } from './units'
 
 describe('halfway combat simulation', () => {
   it('does not start combat before 50% movement, then triggers multi-tick combat at 50%', () => {
@@ -152,7 +160,10 @@ describe('halfway combat simulation', () => {
     const valoriaSquad = Object.values(state.squads).find((s) => s.factionId === 'valoria')!
     const originProv = state.provinces[valoriaSquad.provinceId]
     const distantProv = Object.values(state.provinces).find(
-      (p) => p.id !== originProv.id && !originProv.neighbors.includes(p.id),
+      (p) =>
+        p.id !== originProv.id &&
+        !originProv.neighbors.includes(p.id) &&
+        !TERRAIN_MODIFIERS[p.terrain].isImpassable,
     )!
 
     state = issueMoveOrder(state, valoriaSquad.id, distantProv.id)
@@ -175,5 +186,55 @@ describe('halfway combat simulation', () => {
 
     expect(runA).toEqual(runB)
     expect(createInitialGameState(1042)).toEqual(snapshotBefore)
+  })
+
+  it('connects cities with sparse roads, blocks ground entry to impassable peaks, and applies off-road penalty', () => {
+    const state = createInitialGameState(1042)
+    expect(state.roadEdges.length).toBeGreaterThan(0)
+    expect(state.roadEdges.length).toBeLessThan(20)
+
+    for (const [a, b] of state.roadEdges) {
+      expect(TERRAIN_MODIFIERS[state.provinces[a].terrain].isImpassable).toBe(false)
+      expect(TERRAIN_MODIFIERS[state.provinces[b].terrain].isImpassable).toBe(false)
+    }
+
+    const [roadA, roadB] = state.roadEdges[0]
+    const roadCost = computeEdgeMoveCost(roadA, roadB, state.provinces, state.roadEdges, false)
+    expect(roadCost).toBe(ROAD_MOVE_COST)
+
+    const offRoadNeighbor = state.provinces[roadA].neighbors.find(
+      (nId) =>
+        nId !== roadB &&
+        !TERRAIN_MODIFIERS[state.provinces[nId].terrain].isImpassable &&
+        !state.roadEdges.some(([x, y]) => (x === roadA && y === nId) || (x === nId && y === roadA)),
+    )!
+    const offRoadCost = computeEdgeMoveCost(
+      roadA,
+      offRoadNeighbor,
+      state.provinces,
+      state.roadEdges,
+      false,
+    )
+    expect(offRoadCost).toBeGreaterThan(roadCost)
+
+    const peaksProv = Object.values(state.provinces).find((p) => p.terrain === 'peaks')!
+    const valoriaSquad = Object.values(state.squads).find((s) => s.factionId === 'valoria')!
+    const groundPathToPeaks = findProvincePath(
+      valoriaSquad.provinceId,
+      peaksProv.id,
+      state.provinces,
+      state.roadEdges,
+      false,
+    )
+    expect(groundPathToPeaks).toHaveLength(0)
+
+    const flyingPathToPeaks = findProvincePath(
+      valoriaSquad.provinceId,
+      peaksProv.id,
+      state.provinces,
+      state.roadEdges,
+      true,
+    )
+    expect(flyingPathToPeaks.length).toBeGreaterThan(0)
   })
 })
