@@ -538,4 +538,76 @@ describe('halfway combat simulation', () => {
     expect(crownRoadNeighbors.some((n) => n.center.x < -0.5)).toBe(true)
     expect(crownRoadNeighbors.some((n) => n.center.x > 0.5)).toBe(true)
   })
+
+  it('routes multi-hop paths around hostile neutral camps, combines converging forecasts, and defends AI capital', () => {
+    let state = createInitialGameState(1042, 'standard', 0)
+    const valenhold = Object.values(state.provinces).find((p) => p.name === 'Valenhold')!
+    const sunspire = Object.values(state.provinces).find((p) => p.name === 'Sunspire')!
+    const greenhollow = Object.values(state.provinces).find((p) => p.name === 'Greenhollow')!
+    const oakhaven = Object.values(state.provinces).find((p) => p.name === 'Oakhaven')!
+    const dreadmoor = Object.values(state.provinces).find((p) => p.name === 'Dreadmoor')!
+
+    const safeProvs = {
+      ...state.provinces,
+      [sunspire.id]: { ...sunspire, ownerId: 'valoria' as const, campReward: null },
+      [greenhollow.id]: { ...greenhollow, ownerId: 'valoria' as const, campReward: null },
+      [oakhaven.id]: { ...oakhaven, ownerId: 'valoria' as const, campReward: null },
+    }
+    const path = findProvincePath(
+      valenhold.id,
+      oakhaven.id,
+      safeProvs,
+      state.roadEdges,
+      false,
+      'valoria',
+      false,
+    )
+    expect(path.length).toBeGreaterThan(0)
+    expect(path.includes(dreadmoor.id)).toBe(false)
+
+    const valSquads = Object.values(state.squads).filter((s) => s.factionId === 'valoria')
+    const crownreach = Object.values(state.provinces).find((p) => p.name === 'Crownreach')!
+    const supplied = {
+      valoria: computeSuppliedProvinces('valoria', state.provinces),
+      ironhold: computeSuppliedProvinces('ironhold', state.provinces),
+      neutral: new Set<string>(Object.keys(state.provinces)),
+    }
+    const soloFc = estimateCombatOutcome([valSquads[0].id], crownreach.id, state, supplied)!
+    const convergingState = {
+      ...state,
+      squads: {
+        ...state.squads,
+        [valSquads[1].id]: {
+          ...valSquads[1],
+          status: 'moving' as const,
+          movement: {
+            fromProvinceId: valSquads[1].provinceId,
+            toProvinceId: crownreach.id,
+            progress: 20,
+            queuedPath: [],
+            isRetreat: false,
+            isReversing: false,
+          },
+        },
+      },
+    }
+    const combinedFc = estimateCombatOutcome(
+      [valSquads[0].id],
+      crownreach.id,
+      convergingState,
+      supplied,
+    )!
+    expect(combinedFc.ratio).toBeGreaterThan(soloFc.ratio)
+
+    let truceSim = createInitialGameState(1042, 'standard', DEFAULT_TRUCE_TICKS)
+    for (let i = 0; i < 90; i++) {
+      truceSim = advanceTick(truceSim)
+    }
+    const ironProvs = Object.values(truceSim.provinces).filter((p) => p.ownerId === 'ironhold')
+    const ironCapital = ironProvs.find((p) => p.isCapital)!
+    const ironSquads = Object.values(truceSim.squads).filter((s) => s.factionId === 'ironhold')
+    expect(ironProvs.length).toBeGreaterThanOrEqual(4)
+    expect(ironCapital.hasMarket).toBe(true)
+    expect(ironSquads.length + truceSim.recruitmentQueue.filter((r) => r.factionId === 'ironhold').length).toBeGreaterThanOrEqual(3)
+  })
 })

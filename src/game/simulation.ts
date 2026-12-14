@@ -170,7 +170,15 @@ export const findProvincePath = (
       }
       const stepCost = computeEdgeMoveCost(bestId, neighborId, provinces, roadEdges, isFlying)
       if (!Number.isFinite(stepCost)) continue
-      const alt = bestDist + stepCost
+      let transitPenalty = 0
+      if (moverFactionId && neighborId !== goalId && nProv && nProv.ownerId !== moverFactionId) {
+        if (nProv.campReward || nProv.ownerId !== 'neutral') {
+          transitPenalty = 12
+        } else {
+          transitPenalty = 2.5
+        }
+      }
+      const alt = bestDist + stepCost + transitPenalty
       if (alt < (dist[neighborId] ?? Infinity)) {
         dist[neighborId] = alt
         prev[neighborId] = bestId
@@ -1210,7 +1218,7 @@ export const advanceTick = (state: GameState): GameState => {
     stats,
   }
 
-  if (nextTick % 10 === 0) {
+  if (nextTick === 1 || nextTick % 5 === 0) {
     const aiActions = planAiActions(nextState)
     for (const action of aiActions) {
       if (action.type === 'move') {

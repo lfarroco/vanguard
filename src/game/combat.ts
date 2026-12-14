@@ -340,12 +340,28 @@ export const estimateCombatOutcome = (
   const targetProv = state.provinces[targetProvinceId]
   if (!targetProv) return null
 
-  const attackers = attackerSquadIds
+  const explicitAttackers = attackerSquadIds
     .map((id) => state.squads[id])
     .filter((s) => s && s.hp > 0 && s.org > 0)
-  if (attackers.length === 0) return null
+  if (explicitAttackers.length === 0) return null
 
-  const atkFactionId = attackers[0].factionId
+  const atkFactionId = explicitAttackers[0].factionId
+  const attackerIdSet = new Set(explicitAttackers.map((s) => s.id))
+  for (const s of Object.values(state.squads)) {
+    if (
+      s.factionId === atkFactionId &&
+      s.hp > 0 &&
+      s.org > 0 &&
+      !attackerIdSet.has(s.id) &&
+      (s.status === 'moving' || s.status === 'fighting' || s.status === 'sieging') &&
+      s.movement?.toProvinceId === targetProvinceId
+    ) {
+      attackerIdSet.add(s.id)
+    }
+  }
+  const attackers = Array.from(attackerIdSet)
+    .map((id) => state.squads[id])
+    .filter((s) => s && s.hp > 0 && s.org > 0)
   const defenders = Object.values(state.squads).filter(
     (s) =>
       s.provinceId === targetProvinceId &&
