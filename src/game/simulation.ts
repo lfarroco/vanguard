@@ -187,7 +187,11 @@ export const issueMoveOrder = (
   if (!sq) return state
   if (sq.factionId === 'neutral') return state
   if (sq.status === 'retreating' || sq.status === 'fighting') return state
-  if (sq.provinceId === targetProvinceId) return state
+  if (sq.provinceId === targetProvinceId) {
+    return sq.status === 'moving' || sq.status === 'sieging'
+      ? cancelMoveOrder(state, squadId)
+      : state
+  }
 
   const isFlying = isTemplateFlying(state.templates[sq.templateId])
   const path = findProvincePath(

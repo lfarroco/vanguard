@@ -187,6 +187,10 @@ describe('halfway combat simulation', () => {
     expect(sq.movement).not.toBeNull()
     expect(sq.movement!.queuedPath.length).toBeGreaterThanOrEqual(1)
     expect(sq.movement!.queuedPath[sq.movement!.queuedPath.length - 1]).toBe(distantProv.id)
+
+    state = issueMoveOrder(state, valoriaSquad.id, originProv.id)
+    expect(state.squads[valoriaSquad.id].status).toBe('idle')
+    expect(state.squads[valoriaSquad.id].movement).toBeNull()
   })
 
   it('is pure and deterministic across repeated multi-tick runs', () => {
