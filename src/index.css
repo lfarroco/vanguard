@@ -303,8 +303,8 @@ body,
   transform: translate(-50%, -50%);
   pointer-events: auto;
   cursor: pointer;
-  width: 44px;
-  height: 44px;
+  width: 50px;
+  height: 50px;
   border-radius: 999px;
   display: flex;
   flex-direction: column;
@@ -316,6 +316,20 @@ body,
   border: 2.5px solid #facc15;
   box-shadow: 0 0 16px rgba(239, 68, 68, 0.8);
   animation: pulseBattle 1.3s ease-in-out infinite;
+}
+
+.train-pill {
+  position: relative;
+  transform: translate(-50%, 60%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: rgba(14, 13, 11, 0.94);
+  border: 1.5px solid #c9a24b;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.78);
+  pointer-events: none;
 }
 
 @keyframes pulseBattle {

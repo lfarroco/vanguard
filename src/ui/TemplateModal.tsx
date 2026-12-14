@@ -120,7 +120,7 @@ export const TemplateModal = ({
                 style={{ padding: '4px 8px', fontSize: 11 }}
                 onClick={() => handleSelectExisting(tpl)}
               >
-                <GameIcon id={templateIconId(tpl)} size={15} /> {tpl.name}
+                <GameIcon id={templateIconId(tpl)} size={20} /> {tpl.name}
               </button>
             )
           })}
@@ -176,8 +176,8 @@ export const TemplateModal = ({
                   }}
                   onClick={() => setSelectedBrush(uId)}
                 >
-                  <div style={{ fontWeight: 700, fontSize: 11, display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <GameIcon id={uId} size={18} /> {def.name}
+                  <div style={{ fontWeight: 700, fontSize: 11.5, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <GameIcon id={uId} size={28} /> {def.name}
                   </div>
                   <div style={{ fontSize: 9.5, opacity: 0.85 }}>
                     ⚔{def.meleeAttack} ✦{def.arcaneAttack} 🛡{def.defense} · {def.goldCost}g
@@ -220,9 +220,9 @@ export const TemplateModal = ({
                       key={col}
                       className="btn"
                       style={{
-                        height: 46,
+                        height: 60,
                         flexDirection: 'column',
-                        gap: 1,
+                        gap: 2,
                         padding: 3,
                         borderColor: unit ? unit.color : 'rgba(148,163,184,0.22)',
                         background: unit ? 'rgba(30,41,59,0.92)' : 'rgba(15,23,42,0.45)',
@@ -231,7 +231,7 @@ export const TemplateModal = ({
                     >
                       {unit ? (
                         <>
-                          <GameIcon id={unit.id} size={20} />
+                          <GameIcon id={unit.id} size={32} />
                           <span style={{ fontSize: 9.5 }}>{unit.name.split(' ')[0]}</span>
                           {hasSynergy && (
                             <span style={{ fontSize: 8.5, color: '#4ade80' }}>+10%</span>

@@ -17,7 +17,7 @@ import {
   UPGRADE_DEFINITIONS,
 } from '../game/units'
 import { FactionFlag, FactionShield } from './FactionFlag'
-import { GameIcon, squadIconId } from './GameIcon'
+import { GameIcon, squadIconId, templateIconId } from './GameIcon'
 import { Minimap } from './Minimap'
 import { Tooltip } from './Tooltip'
 
@@ -33,6 +33,7 @@ type LeftSidebarProps = {
   onCancelMove: (squadId: string) => void
   onSelectBattle: (battleId: string) => void
   onBuildUpgrade: (provinceId: string, upgradeId: ProvinceUpgradeId) => void
+  onQueueRecruitment: (templateId: string, provinceId: string) => void
 }
 
 const FORECAST_BADGE: Record<CombatForecast, { label: string; color: string }> = {
@@ -53,6 +54,7 @@ export const LeftSidebar = ({
   onCancelMove,
   onSelectBattle,
   onBuildUpgrade,
+  onQueueRecruitment,
 }: LeftSidebarProps) => {
   const player = state.factions[state.playerFactionId]
   const playerSquads = Object.values(state.squads).filter(
@@ -121,6 +123,13 @@ export const LeftSidebar = ({
     selectedProv.ownerId === state.playerFactionId &&
     !TERRAIN_MODIFIERS[selectedProv.terrain].isImpassable
 
+  const playerTemplates = Object.values(state.templates).filter(
+    (t) => t.factionId === state.playerFactionId,
+  )
+  const provTrainingOrders = selectedProv
+    ? state.recruitmentQueue.filter((r) => r.provinceId === selectedProv.id)
+    : []
+
   return (
     <aside className="wc3-sidebar">
       <div
@@ -130,8 +139,8 @@ export const LeftSidebar = ({
           display: 'flex',
           flexDirection: 'column',
           gap: 7,
-          minHeight: 192,
-          maxHeight: 295,
+          minHeight: 200,
+          maxHeight: 350,
           overflowY: 'auto',
           flexShrink: 0,
         }}
@@ -141,9 +150,9 @@ export const LeftSidebar = ({
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <div
                 style={{
-                  width: 58,
-                  height: 64,
-                  borderRadius: '26px 26px 4px 4px',
+                  width: 68,
+                  height: 76,
+                  borderRadius: '30px 30px 4px 4px',
                   border: '2px solid #9c7a3c',
                   background: 'radial-gradient(circle at 50% 35%, #2b3c54 0%, #0d1118 85%)',
                   display: 'flex',
@@ -157,7 +166,7 @@ export const LeftSidebar = ({
                 <FactionFlag factionId={primarySq.factionId} width={22} height={14} />
                 <GameIcon
                   id={squadIconId(primarySq, state.templates[primarySq.templateId])}
-                  size={36}
+                  size={48}
                   rounded={4}
                 />
               </div>
@@ -197,23 +206,23 @@ export const LeftSidebar = ({
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
               <Tooltip title="Melee Attack" body="Physical damage dealt per combat tick.">
-                <div className="resource-pill" style={{ justifyContent: 'center', width: '100%', padding: '2px 3px' }}>
-                  <GameIcon id="battle" size={13} /> {combinedStats.melee}
+                <div className="resource-pill" style={{ justifyContent: 'center', width: '100%', padding: '3px 3px' }}>
+                  <GameIcon id="battle" size={18} /> {combinedStats.melee}
                 </div>
               </Tooltip>
               <Tooltip title="Arcane Attack" body="Magical damage dealt per combat tick.">
-                <div className="resource-pill" style={{ justifyContent: 'center', width: '100%', padding: '2px 3px' }}>
-                  <GameIcon id="mages" size={13} /> {combinedStats.arcane}
+                <div className="resource-pill" style={{ justifyContent: 'center', width: '100%', padding: '3px 3px' }}>
+                  <GameIcon id="mages" size={18} /> {combinedStats.arcane}
                 </div>
               </Tooltip>
               <Tooltip title="Defense" body="Mitigates enemy attacks on defense.">
-                <div className="resource-pill" style={{ justifyContent: 'center', width: '100%', padding: '2px 3px' }}>
-                  <GameIcon id="stance_bulwark" size={13} /> {combinedStats.defense}
+                <div className="resource-pill" style={{ justifyContent: 'center', width: '100%', padding: '3px 3px' }}>
+                  <GameIcon id="stance_bulwark" size={18} /> {combinedStats.defense}
                 </div>
               </Tooltip>
               <Tooltip title="Breakthrough" body="Mitigates defender damage on attack.">
-                <div className="resource-pill" style={{ justifyContent: 'center', width: '100%', padding: '2px 3px' }}>
-                  <GameIcon id="breakthrough" size={13} /> {combinedStats.breakthrough}
+                <div className="resource-pill" style={{ justifyContent: 'center', width: '100%', padding: '3px 3px' }}>
+                  <GameIcon id="breakthrough" size={18} /> {combinedStats.breakthrough}
                 </div>
               </Tooltip>
             </div>
@@ -292,7 +301,7 @@ export const LeftSidebar = ({
                       border: `1px solid ${UNIT_TYPES[u].color}77`,
                     }}
                   >
-                    <GameIcon id={u} size={15} /> {UNIT_TYPES[u].name} ×{primarySq.unitCounts[u]}
+                    <GameIcon id={u} size={20} /> {UNIT_TYPES[u].name} ×{primarySq.unitCounts[u]}
                   </span>
                 ))}
               </div>
@@ -363,13 +372,13 @@ export const LeftSidebar = ({
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
               <div className="resource-pill" style={{ justifyContent: 'center' }}>
-                <GameIcon id="gold" size={14} /> +{selectedProv.goldIncome + (selectedProv.hasMarket ? 6 : 0)}
+                <GameIcon id="gold" size={18} /> +{selectedProv.goldIncome + (selectedProv.hasMarket ? 6 : 0)}
               </div>
               <div className="resource-pill" style={{ justifyContent: 'center' }}>
-                <GameIcon id="mana" size={14} /> +{selectedProv.manaIncome + (selectedProv.hasSpire ? 6 : 0)}
+                <GameIcon id="mana" size={18} /> +{selectedProv.manaIncome + (selectedProv.hasSpire ? 6 : 0)}
               </div>
               <div className="resource-pill" style={{ justifyContent: 'center' }}>
-                <GameIcon id="manpower" size={14} /> +{selectedProv.manpowerIncome + (selectedProv.hasMarket ? 6 : 0)}
+                <GameIcon id="manpower" size={18} /> +{selectedProv.manpowerIncome + (selectedProv.hasMarket ? 6 : 0)}
               </div>
             </div>
 
@@ -391,30 +400,102 @@ export const LeftSidebar = ({
             )}
 
             {isPlayerProv && (
-              <div className="wc3-command-grid">
-                {(['fort', 'market', 'spire'] as ProvinceUpgradeId[]).map((uId) => {
-                  const def = UPGRADE_DEFINITIONS[uId]
-                  const built =
-                    (uId === 'fort' && selectedProv.hasFort) ||
-                    (uId === 'market' && selectedProv.hasMarket) ||
-                    (uId === 'spire' && selectedProv.hasSpire)
-                  const canAfford =
-                    !built && player.gold >= def.goldCost && player.mana >= def.manaCost
-                  return (
-                    <Tooltip key={uId} title={def.name} body={def.summary}>
-                      <button
-                        className="wc3-cmd-btn"
-                        style={{ width: '100%', height: 42, borderColor: built ? '#facc15' : undefined }}
-                        disabled={!canAfford}
-                        onClick={() => onBuildUpgrade(selectedProv.id, uId)}
-                      >
-                        <GameIcon id={uId} size={22} />
-                        <span>{built ? 'Built' : `${def.goldCost}g`}</span>
-                      </button>
-                    </Tooltip>
-                  )
-                })}
-              </div>
+              <>
+                <div className="wc3-command-grid">
+                  {(['fort', 'market', 'spire'] as ProvinceUpgradeId[]).map((uId) => {
+                    const def = UPGRADE_DEFINITIONS[uId]
+                    const built =
+                      (uId === 'fort' && selectedProv.hasFort) ||
+                      (uId === 'market' && selectedProv.hasMarket) ||
+                      (uId === 'spire' && selectedProv.hasSpire)
+                    const canAfford =
+                      !built && player.gold >= def.goldCost && player.mana >= def.manaCost
+                    return (
+                      <Tooltip key={uId} title={def.name} body={def.summary}>
+                        <button
+                          className="wc3-cmd-btn"
+                          style={{ width: '100%', height: 54, borderColor: built ? '#facc15' : undefined }}
+                          disabled={!canAfford}
+                          onClick={() => onBuildUpgrade(selectedProv.id, uId)}
+                        >
+                          <GameIcon id={uId} size={30} />
+                          <span>{built ? 'Built' : `${def.goldCost}g`}</span>
+                        </button>
+                      </Tooltip>
+                    )
+                  })}
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div style={{ fontSize: 10.5, color: '#fef08a', fontWeight: 700 }}>
+                    Raise Squad Here
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
+                    {playerTemplates.map((tpl) => {
+                      const st = computeTemplateStats(tpl)
+                      const canAfford =
+                        player.gold >= st.goldCost &&
+                        player.mana >= st.manaCost &&
+                        player.manpower >= st.manpowerCost
+                      return (
+                        <Tooltip
+                          key={tpl.id}
+                          title={`Raise ${tpl.name}`}
+                          body={`HP ${st.maxHp} · Morale ${st.maxOrg} · Cost: ${st.goldCost}g${st.manaCost > 0 ? ` ${st.manaCost}✦` : ''} ${st.manpowerCost}mp · Trains in ${st.trainTicks}t.`}
+                        >
+                          <button
+                            className="wc3-cmd-btn"
+                            style={{
+                              width: '100%',
+                              height: 50,
+                              flexDirection: 'row',
+                              justifyContent: 'flex-start',
+                              gap: 6,
+                              padding: '4px 6px',
+                              textAlign: 'left',
+                            }}
+                            disabled={!canAfford}
+                            onClick={() => onQueueRecruitment(tpl.id, selectedProv.id)}
+                          >
+                            <GameIcon id={templateIconId(tpl)} size={32} />
+                            <div style={{ minWidth: 0, overflow: 'hidden' }}>
+                              <div style={{ fontSize: 10, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {tpl.name.split(' ')[0]}
+                              </div>
+                              <div style={{ fontSize: 9.5, color: '#facc15' }}>
+                                {st.goldCost}g{st.manaCost > 0 ? ` · ${st.manaCost}✦` : ''}
+                              </div>
+                            </div>
+                          </button>
+                        </Tooltip>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {provTrainingOrders.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {provTrainingOrders.map((order) => {
+                      const tpl = state.templates[order.templateId]
+                      const pct = Math.round(
+                        ((order.totalTicks - order.ticksRemaining) / Math.max(1, order.totalTicks)) *
+                          100,
+                      )
+                      return (
+                        <div key={order.id} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
+                            <span style={{ color: '#fef08a' }}>Training {tpl?.name}</span>
+                            <span style={{ color: '#38bdf8' }}>{order.ticksRemaining}t</span>
+                          </div>
+                          <div className="bar-track" style={{ height: 5 }}>
+                            <div className="bar-fill" style={{ width: `${pct}%`, background: '#facc15' }} />
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </>
             )}
 
             {Object.values(state.squads)
@@ -465,8 +546,8 @@ export const LeftSidebar = ({
           style={{
             padding: 5,
             display: 'grid',
-            gridTemplateColumns: 'repeat(4, 1fr)',
-            gap: 4,
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: 5,
             overflowY: 'auto',
             alignContent: 'start',
             flex: 1,
@@ -503,7 +584,7 @@ export const LeftSidebar = ({
                       style={{
                         position: 'relative',
                         width: '100%',
-                        height: 36,
+                        height: 50,
                         borderRadius: 2,
                         background: '#080a0c',
                         border: '1px solid #5c4b2c',
@@ -512,14 +593,14 @@ export const LeftSidebar = ({
                         justifyContent: 'center',
                       }}
                     >
-                      <GameIcon id={squadIconId(sq, tpl)} size={32} rounded={2} />
+                      <GameIcon id={squadIconId(sq, tpl)} size={44} rounded={3} />
                       <span
                         style={{
                           position: 'absolute',
                           top: 2,
                           right: 2,
-                          width: 6,
-                          height: 6,
+                          width: 7,
+                          height: 7,
                           borderRadius: 999,
                           background: statusColor,
                           border: '1px solid #090d12',
@@ -585,27 +666,27 @@ export const LeftSidebar = ({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 4 }}>
           <button
             className={`btn ${mapMode === 'political' ? 'btn-active' : ''}`}
-            style={{ padding: '3px 6px', fontSize: 10.5 }}
+            style={{ padding: '4px 6px', fontSize: 11 }}
             onClick={() => onSetMapMode('political')}
           >
-            <GameIcon id="political" size={14} /> Political
+            <GameIcon id="political" size={18} /> Political
           </button>
           <button
             className={`btn ${mapMode === 'terrain' ? 'btn-active' : ''}`}
-            style={{ padding: '3px 6px', fontSize: 10.5 }}
+            style={{ padding: '4px 6px', fontSize: 11 }}
             onClick={() => onSetMapMode('terrain')}
           >
-            <GameIcon id="terrain" size={14} /> Terrain
+            <GameIcon id="terrain" size={18} /> Terrain
           </button>
           <Tooltip placement="top" title="Center on Capital" body="Focus camera on Valenhold.">
             <button
               className="btn"
-              style={{ padding: '3px 6px' }}
+              style={{ padding: '4px 6px' }}
               onClick={() => {
                 if (capitalProv) onFocusPosition(capitalProv.center)
               }}
             >
-              <GameIcon id="castle" size={15} />
+              <GameIcon id="castle" size={19} />
             </button>
           </Tooltip>
         </div>

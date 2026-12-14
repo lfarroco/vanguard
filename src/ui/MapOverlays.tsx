@@ -3,7 +3,7 @@ import { computeSuppliedProvinces, isBlockedByTruce, isTruceActive } from '../ga
 import type { CampReward, CombatForecast, FactionId, GameState, Squad, SquadStatus } from '../game/types'
 import type { OverlayRegistry } from '../render/scene'
 import { FactionFlag } from './FactionFlag'
-import { GameIcon, squadIconId } from './GameIcon'
+import { GameIcon, squadIconId, templateIconId } from './GameIcon'
 
 export type LootPopupItem = {
   id: string
@@ -194,16 +194,16 @@ export const MapOverlays = ({
                 onSelectSquadGroup(squadIds, e.shiftKey)
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <FactionFlag factionId={group.factionId} width={19} height={13} />
-                <GameIcon id={squadIconId(group.squads[0], firstTpl)} size={16} rounded={2} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <FactionFlag factionId={group.factionId} width={22} height={15} />
+                <GameIcon id={squadIconId(group.squads[0], firstTpl)} size={24} rounded={3} />
                 <span
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 800,
                     color: '#f8fafc',
                     fontVariantNumeric: 'tabular-nums',
-                    minWidth: 12,
+                    minWidth: 13,
                     textAlign: 'center',
                   }}
                 >
@@ -267,8 +267,8 @@ export const MapOverlays = ({
                 onSelectBattle(bat.id)
               }}
             >
-              <GameIcon id="battle" size={18} rounded={99} />
-              <span style={{ fontSize: 9.5, lineHeight: 1 }}>{playerProgress}%</span>
+              <GameIcon id="battle" size={24} rounded={99} />
+              <span style={{ fontSize: 10, lineHeight: 1 }}>{playerProgress}%</span>
             </div>
           </div>
         )
@@ -297,6 +297,49 @@ export const MapOverlays = ({
           </div>
         </div>
       )}
+
+      {Object.values(state.provinces)
+        .filter((prov) =>
+          state.recruitmentQueue.some(
+            (r) => r.provinceId === prov.id && r.factionId === state.playerFactionId,
+          ),
+        )
+        .map((prov) => {
+          const orders = state.recruitmentQueue.filter(
+            (r) => r.provinceId === prov.id && r.factionId === state.playerFactionId,
+          )
+          const active = orders[0]
+          const tpl = state.templates[active.templateId]
+          const pct = Math.round(
+            ((active.totalTicks - active.ticksRemaining) / Math.max(1, active.totalTicks)) * 100,
+          )
+          return (
+            <div
+              key={`train-${prov.id}`}
+              className="overlay-anchor"
+              style={{ zIndex: 21 }}
+              ref={(el) => {
+                overlayRegistry?.setTarget(
+                  `train:${prov.id}`,
+                  el ? { kind: 'province', id: prov.id, el } : null,
+                )
+              }}
+            >
+              <div className="train-pill">
+                <GameIcon id={templateIconId(tpl)} size={20} rounded={2} />
+                <div style={{ width: 52, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: '#fef08a', fontWeight: 700 }}>
+                    <span>{orders.length > 1 ? `×${orders.length}` : 'Train'}</span>
+                    <span>{active.ticksRemaining}t</span>
+                  </div>
+                  <div className="bar-track" style={{ height: 4 }}>
+                    <div className="bar-fill" style={{ width: `${pct}%`, background: '#facc15' }} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )
+        })}
 
       {lootPopups.map((popup) => (
         <div

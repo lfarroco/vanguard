@@ -1,0 +1,49 @@
+{
+  "style": "Classic Warcraft III: Reign of Chaos / Frozen Throne 2000s painted fantasy RTS game icons. Chunky hand-painted fantasy objects, bold silhouettes, painterly shading, pure solid black backgrounds, vibrant colored glow auras behind each object for high contrast, thin dark silver-steel beveled square borders, zero text/letters/numbers.",
+  "sheets": {
+    "units-sheet.jpg": {
+      "resolution": "1024x1024",
+      "grid": { "cols": 4, "rows": 4 },
+      "icons": [
+        { "id": "footmen", "col": 0, "row": 0, "prompt": "Steel medieval kite shield and broadsword with cool blue aura" },
+        { "id": "knights", "col": 1, "row": 0, "prompt": "Plumed medieval knight helmet and golden lance with warm amber-gold aura" },
+        { "id": "archers", "col": 2, "row": 0, "prompt": "Curved wooden ranger bow and green-fletched arrow with emerald green aura" },
+        { "id": "mages", "col": 3, "row": 0, "prompt": "Arcane wizard wooden staff topped with a glowing violet crystal orb and purple magic aura" },
+        { "id": "paladins", "col": 0, "row": 1, "prompt": "Radiant golden paladin warhammer and holy winged shield with bright cyan-gold aura" },
+        { "id": "siege", "col": 1, "row": 1, "prompt": "Wooden medieval siege trebuchet launching a flaming boulder with fiery orange aura" },
+        { "id": "gryphons", "col": 2, "row": 1, "prompt": "Fierce armored golden-feathered gryphon head and wings with sky-blue wind aura" },
+        { "id": "bandits", "col": 3, "row": 1, "prompt": "Curved bandit dagger and stolen pouch with dark amber aura" },
+        { "id": "ogres", "col": 0, "row": 2, "prompt": "Spiked heavy wooden ogre club and tusked skull with fiery orange-red aura" },
+        { "id": "golems", "col": 1, "row": 2, "prompt": "Blocky runic stone golem head with glowing cyan eyes and blue rune aura" },
+        { "id": "dragon", "col": 2, "row": 2, "prompt": "Fierce crimson elder dragon head breathing golden fire with red-orange aura" },
+        { "id": "battle", "col": 3, "row": 2, "prompt": "Crossed gleaming steel broadswords clashing with bright fiery orange sparks aura" },
+        { "id": "fort", "col": 0, "row": 3, "prompt": "Medieval stone watchtower battlement with warm torchlight glow aura" },
+        { "id": "market", "col": 1, "row": 3, "prompt": "Medieval golden merchant scales and overflowing coin chest with warm gold aura" },
+        { "id": "spire", "col": 2, "row": 3, "prompt": "Dark stone arcane spire tower topped with a glowing violet crystal aura" },
+        { "id": "castle", "col": 3, "row": 3, "prompt": "Grand royal medieval stone castle keep with blue and gold banners" }
+      ]
+    },
+    "ui-sheet.jpg": {
+      "resolution": "1024x1024",
+      "grid": { "cols": 4, "rows": 4 },
+      "icons": [
+        { "id": "gold", "col": 0, "row": 0, "prompt": "Gleaming stamped medieval gold coin with warm golden glow aura" },
+        { "id": "mana", "col": 1, "row": 0, "prompt": "Faceted glowing violet-blue arcane mana potion crystal vial with purple aura" },
+        { "id": "manpower", "col": 2, "row": 0, "prompt": "Steel medieval soldier helmet with crossed spears and steel-blue aura" },
+        { "id": "formations", "col": 3, "row": 0, "prompt": "Rolled parchment war-scroll with golden wax seal and warm amber aura" },
+        { "id": "recruit", "col": 0, "row": 1, "prompt": "Ornate curved brass war horn with red tassel and bright gold aura" },
+        { "id": "stance_balanced", "col": 1, "row": 1, "prompt": "Ornate medieval golden balance scales with soft silver-gold aura" },
+        { "id": "stance_vanguard", "col": 2, "row": 1, "prompt": "Flaming armored gauntlet gripping a charging sword with fiery red-orange aura" },
+        { "id": "stance_bulwark", "col": 3, "row": 1, "prompt": "Heavy reinforced iron tower shield with glowing steel-blue aura" },
+        { "id": "stance_arcane", "col": 0, "row": 2, "prompt": "Open glowing arcane spellbook with violet lightning energy aura" },
+        { "id": "truce", "col": 1, "row": 2, "prompt": "White dove and olive branch over a sheathed sword with serene cyan-blue aura" },
+        { "id": "war", "col": 2, "row": 2, "prompt": "Crimson war banner with crossed battle axes and fiery red aura" },
+        { "id": "sun", "col": 3, "row": 2, "prompt": "Radiant golden medieval sun emblem with warm golden solar aura" },
+        { "id": "moon", "col": 0, "row": 3, "prompt": "Silver crescent moon with starry twilight-blue glow aura" },
+        { "id": "political", "col": 1, "row": 3, "prompt": "Royal golden crown resting over a folded map with warm gold aura" },
+        { "id": "terrain", "col": 2, "row": 3, "prompt": "Painted snow-capped mountain peak with pine trees and emerald-blue aura" },
+        { "id": "breakthrough", "col": 3, "row": 3, "prompt": "Glowing golden lightning-charged lance tip shattering armor with bright yellow aura" }
+      ]
+    }
+  }
+}

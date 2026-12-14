@@ -29,7 +29,6 @@ import {
 import { BattlePanel } from './ui/BattlePanel'
 import { LeftSidebar } from './ui/LeftSidebar'
 import { MapOverlays, type LootPopupItem } from './ui/MapOverlays'
-import { RecruitModal } from './ui/RecruitModal'
 import { SetupModal } from './ui/SetupModal'
 import { TemplateModal } from './ui/TemplateModal'
 import { TopBar } from './ui/TopBar'
@@ -50,8 +49,7 @@ export const App = () => {
   const [overlayRegistry, setOverlayRegistry] = useState<OverlayRegistry | null>(null)
   const [selectionBox, setSelectionBox] = useState<SelectionBoxRect | null>(null)
   const [lootPopups, setLootPopups] = useState<LootPopupItem[]>([])
-  const [activeDrawer, setActiveDrawer] = useState<'templates' | 'recruit' | 'setup' | null>(null)
-  const [recruitProvinceId, setRecruitProvinceId] = useState<string | null>(null)
+  const [activeDrawer, setActiveDrawer] = useState<'templates' | 'setup' | null>(null)
   const [mapMode, setMapMode] = useState<MapMode>('political')
   const [muted, setMuted] = useState<boolean>(() => isSfxMuted())
 
@@ -96,12 +94,7 @@ export const App = () => {
   const handleSelectProvince = useCallback((provinceId: string | null) => {
     if (provinceId) playSfx('click')
     setSelectedProvinceId(provinceId)
-    if (provinceId) {
-      setRecruitProvinceId(provinceId)
-      setSelectedSquadIds([])
-    } else {
-      setSelectedSquadIds([])
-    }
+    setSelectedSquadIds([])
   }, [])
 
   const handleSelectBattle = useCallback((battleId: string) => {
@@ -329,10 +322,6 @@ export const App = () => {
         onOpenTemplates={() =>
           setActiveDrawer((prev) => (prev === 'templates' ? null : 'templates'))
         }
-        onOpenRecruit={() => {
-          setRecruitProvinceId(selectedProvinceId)
-          setActiveDrawer((prev) => (prev === 'recruit' ? null : 'recruit'))
-        }}
         onOpenSetup={() => setActiveDrawer((prev) => (prev === 'setup' ? null : 'setup'))}
       />
 
@@ -352,6 +341,7 @@ export const App = () => {
         onCancelMove={(sqId) => setGameState((prev) => cancelMoveOrder(prev, sqId))}
         onSelectBattle={handleSelectBattle}
         onBuildUpgrade={handleBuildUpgrade}
+        onQueueRecruitment={handleQueueRecruitment}
       />
 
       {selectedBattleId && (
@@ -367,15 +357,6 @@ export const App = () => {
           state={gameState}
           onSaveTemplate={handleSaveTemplate}
           onDeleteTemplate={handleDeleteTemplate}
-          onClose={() => setActiveDrawer(null)}
-        />
-      )}
-
-      {activeDrawer === 'recruit' && (
-        <RecruitModal
-          state={gameState}
-          initialProvinceId={recruitProvinceId}
-          onQueueRecruitment={handleQueueRecruitment}
           onClose={() => setActiveDrawer(null)}
         />
       )}
