@@ -1,6 +1,7 @@
 import { HALFWAY_THRESHOLD } from '../game/simulation'
 import type { GameState } from '../game/types'
 import { computeTemplateStats, UNIT_TYPE_LIST, UNIT_TYPES } from '../game/units'
+import { Tooltip } from './Tooltip'
 
 type SquadPanelProps = {
   state: GameState
@@ -172,18 +173,26 @@ export const SquadPanel = ({
 
         {stats && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4, fontSize: 11, color: '#cbd5e1' }}>
-            <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px' }} title="Melee Attack">
-              ⚔ {stats.meleeAttack}
-            </div>
-            <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px' }} title="Arcane Attack">
-              ✦ {stats.arcaneAttack}
-            </div>
-            <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px' }} title="Defense">
-              🛡 {stats.defense}
-            </div>
-            <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px' }} title="Breakthrough">
-              ⚡ {stats.breakthrough}
-            </div>
+            <Tooltip placement="top" title="Melee Attack" body="Physical damage dealt each combat tick. Strongest in Charge and Melee phases.">
+              <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px', width: '100%' }}>
+                ⚔ {stats.meleeAttack}
+              </div>
+            </Tooltip>
+            <Tooltip placement="top" title="Arcane Attack" body="Magical damage dealt each combat tick. Spikes during Skirmish and Arcane Volley phases.">
+              <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px', width: '100%' }}>
+                ✦ {stats.arcaneAttack}
+              </div>
+            </Tooltip>
+            <Tooltip placement="top" title="Defense" body="Mitigates incoming enemy attacks while defending a province (boosted by terrain).">
+              <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px', width: '100%' }}>
+                🛡 {stats.defense}
+              </div>
+            </Tooltip>
+            <Tooltip placement="top" title="Breakthrough" body="Mitigates incoming defender damage while attacking into hostile territory.">
+              <div className="resource-pill" style={{ justifyContent: 'center', padding: '3px 4px', width: '100%' }}>
+                ⚡ {stats.breakthrough}
+              </div>
+            </Tooltip>
           </div>
         )}
 

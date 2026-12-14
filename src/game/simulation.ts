@@ -26,12 +26,13 @@ export const RETREAT_SPEED_MULT = 1.35
 const pushEvent = (
   events: GameEvent[],
   tick: number,
+  seqId: number,
   text: string,
   kind: GameEvent['kind'],
   provinceId?: string,
 ): GameEvent[] => {
   const next: GameEvent = {
-    id: `evt-${tick}-${events.length}-${Math.floor(Math.random() * 10000)}`,
+    id: `evt-${tick}-${seqId}`,
     tick,
     text,
     kind,
@@ -322,6 +323,7 @@ export const advanceTick = (state: GameState): GameState => {
       events = pushEvent(
         events,
         nextTick,
+        nextEntityId++,
         `${sqName} deployed in ${deployProv.name}.`,
         'recruit',
         deployProv.id,
@@ -368,6 +370,7 @@ export const advanceTick = (state: GameState): GameState => {
         events = pushEvent(
           events,
           nextTick,
+          nextEntityId++,
           `${sq.name} was destroyed at ${provinces[battle.targetProvinceId]?.name}!`,
           'shatter',
           battle.targetProvinceId,
@@ -386,6 +389,7 @@ export const advanceTick = (state: GameState): GameState => {
         events = pushEvent(
           events,
           nextTick,
+          nextEntityId++,
           `${sq.name} was encircled and shattered in ${provinces[battle.targetProvinceId]?.name}!`,
           'shatter',
           battle.targetProvinceId,
@@ -395,6 +399,7 @@ export const advanceTick = (state: GameState): GameState => {
         events = pushEvent(
           events,
           nextTick,
+          nextEntityId++,
           `${sq.name} retreated to ${defOutcome.retreatToName}.`,
           'retreat',
           battle.targetProvinceId,
@@ -421,6 +426,7 @@ export const advanceTick = (state: GameState): GameState => {
       events = pushEvent(
         events,
         nextTick,
+        nextEntityId++,
         `${factions[battle.attackerFactionId].name} won the clash for ${provinces[battle.targetProvinceId]?.name}!`,
         'combat',
         battle.targetProvinceId,
@@ -439,6 +445,7 @@ export const advanceTick = (state: GameState): GameState => {
       events = pushEvent(
         events,
         nextTick,
+        nextEntityId++,
         `${factions[battle.defenderFactionId].name} repelled the assault on ${provinces[battle.targetProvinceId]?.name}!`,
         'retreat',
         battle.targetProvinceId,
@@ -590,6 +597,7 @@ export const advanceTick = (state: GameState): GameState => {
           events = pushEvent(
             events,
             nextTick,
+            nextEntityId++,
             `Halfway clash erupted on the march to ${targetProv.name}!`,
             'combat',
             targetProv.id,
@@ -609,6 +617,7 @@ export const advanceTick = (state: GameState): GameState => {
         events = pushEvent(
           events,
           nextTick,
+          nextEntityId++,
           `${factions[sq.factionId].name} conquered ${targetProv.name}!`,
           'conquest',
           targetProv.id,

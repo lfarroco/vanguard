@@ -8,7 +8,7 @@ import {
   queueRecruitment,
   saveTemplate,
 } from './game/simulation'
-import type { FormationTemplate, GameState } from './game/types'
+import type { FormationTemplate, GameState, MapMode } from './game/types'
 import {
   createSceneController,
   type ProjectedOverlayData,
@@ -21,6 +21,7 @@ import { ProvincePanel } from './ui/ProvincePanel'
 import { RecruitModal } from './ui/RecruitModal'
 import { SquadPanel } from './ui/SquadPanel'
 import { TemplateModal } from './ui/TemplateModal'
+import { Tooltip } from './ui/Tooltip'
 import { TopBar } from './ui/TopBar'
 
 const SPEED_MS: Record<1 | 2 | 3 | 5, number> = {
@@ -46,6 +47,7 @@ export const App = () => {
   const [showTemplates, setShowTemplates] = useState(false)
   const [recruitProvinceId, setRecruitProvinceId] = useState<string | null>(null)
   const [showRecruit, setShowRecruit] = useState(false)
+  const [mapMode, setMapMode] = useState<MapMode>('political')
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<SceneController | null>(null)
@@ -116,8 +118,9 @@ export const App = () => {
       selectedProvinceId,
       selectedSquadIds,
       selectedBattleId,
+      mapMode,
     )
-  }, [gameState, selectedProvinceId, selectedSquadIds, selectedBattleId])
+  }, [gameState, selectedProvinceId, selectedSquadIds, selectedBattleId, mapMode])
 
   useEffect(() => {
     setSelectedSquadIds((prev) => prev.filter((id) => Boolean(gameState.squads[id])))
@@ -148,6 +151,8 @@ export const App = () => {
         setGameState((prev) => ({ ...prev, speed: 3 }))
       } else if (e.key === '4') {
         setGameState((prev) => ({ ...prev, speed: 5 }))
+      } else if (e.key.toLowerCase() === 'm') {
+        setMapMode((prev) => (prev === 'political' ? 'terrain' : 'political'))
       } else if (e.key === 'Escape') {
         setShowTemplates(false)
         setShowRecruit(false)
@@ -248,6 +253,27 @@ export const App = () => {
           onClose={() => setSelectedBattleId(null)}
         />
       )}
+
+      <div className="panel map-mode-bar">
+        <Tooltip placement="top" title="Political Map Mode" body="Uniform faction colors for clear realm borders (Hotkey: M).">
+          <button
+            className={`btn ${mapMode === 'political' ? 'btn-active' : ''}`}
+            style={{ padding: '4px 10px', fontSize: 11 }}
+            onClick={() => setMapMode('political')}
+          >
+            ⚑ Political
+          </button>
+        </Tooltip>
+        <Tooltip placement="top" title="Terrain Map Mode" body="Pure biome colors with faction borders to inspect defense & speed modifiers (Hotkey: M).">
+          <button
+            className={`btn ${mapMode === 'terrain' ? 'btn-active' : ''}`}
+            style={{ padding: '4px 10px', fontSize: 11 }}
+            onClick={() => setMapMode('terrain')}
+          >
+            ⛰ Terrain
+          </button>
+        </Tooltip>
+      </div>
 
       <div className="panel event-feed">
         <div className="panel-header" style={{ padding: '6px 10px' }}>

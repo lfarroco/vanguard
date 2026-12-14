@@ -1,5 +1,6 @@
 import { getSquadWorldPosition } from '../game/simulation'
 import type { GameState, Vec2 } from '../game/types'
+import { Tooltip } from './Tooltip'
 
 type ArmyDockProps = {
   state: GameState
@@ -37,15 +38,16 @@ export const ArmyDock = ({
         zIndex: 24,
       }}
     >
-      <button
-        className="btn"
-        style={{ padding: '6px 9px', fontSize: 11, flexShrink: 0 }}
-        disabled={idleIds.length === 0}
-        onClick={() => onSelectMultiple(idleIds)}
-        title="Select all idle squads"
-      >
-        ★ Idle ({idleIds.length})
-      </button>
+      <Tooltip placement="top" title="Select Idle Squads" body="Quickly select all your idle squads to issue coordinated frontline orders.">
+        <button
+          className="btn"
+          style={{ padding: '6px 9px', fontSize: 11, flexShrink: 0 }}
+          disabled={idleIds.length === 0}
+          onClick={() => onSelectMultiple(idleIds)}
+        >
+          ★ Idle ({idleIds.length})
+        </button>
+      </Tooltip>
 
       {playerSquads.map((sq) => {
         const tpl = state.templates[sq.templateId]

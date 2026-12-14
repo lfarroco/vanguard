@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { getSquadWorldPosition } from '../game/simulation'
-import type { Battle, GameState, Province, Squad, UnitTypeId, Vec2 } from '../game/types'
+import type { Battle, GameState, MapMode, Province, Squad, UnitTypeId, Vec2 } from '../game/types'
 import { TERRAIN_MODIFIERS, UNIT_TYPE_LIST } from '../game/units'
 
 export type ScreenMarker = {
@@ -31,6 +31,7 @@ export type SceneController = {
     selectedProvinceId: string | null,
     selectedSquadIds: string[],
     selectedBattleId: string | null,
+    mapMode: MapMode,
   ) => void
   focusPosition: (pos: Vec2) => void
   dispose: () => void
@@ -706,6 +707,7 @@ export const createSceneController = (
   let currentSelectedProv: string | null = null
   let currentSelectedSquads: string[] = []
   let currentSelectedBattle: string | null = null
+  let currentMapMode: MapMode = 'political'
   let hoveredProvId: string | null = null
 
   const cameraTarget = new THREE.Vector3(0, 0, 0)
@@ -828,6 +830,7 @@ export const createSceneController = (
 
   const onPointerUp = (e: PointerEvent) => {
     if (e.button === 0) {
+      if (e.target !== renderer.domElement) return
       const sqId = pickSquad(e.clientX, e.clientY)
       if (sqId) {
         callbacks.onSelectSquad(sqId, e.shiftKey)
@@ -886,14 +889,17 @@ export const createSceneController = (
       if (!vis) continue
       const ownerColor = currentState.factions[prov.ownerId].color
       const terrainColor = TERRAIN_MODIFIERS[prov.terrain].color
-      const base = blendColors(terrainColor, ownerColor, 0.28)
+      const base =
+        currentMapMode === 'political'
+          ? blendColors(ownerColor, '#1e293b', 0.14)
+          : new THREE.Color(terrainColor)
 
       if (prov.id === currentSelectedProv) {
         base.lerp(new THREE.Color('#fef08a'), 0.24)
         vis.borderMaterial.color.set('#facc15')
         vis.borderMaterial.opacity = 1
       } else if (prov.id === hoveredProvId) {
-        base.lerp(new THREE.Color('#ffffff'), 0.16)
+        base.lerp(new THREE.Color('#ffffff'), 0.18)
         if (canOrder) {
           vis.borderMaterial.color.set(
             prov.ownerId === currentState.playerFactionId ? '#4ade80' : '#f87171',
@@ -902,9 +908,12 @@ export const createSceneController = (
           vis.borderMaterial.color.set('#f8fafc')
         }
         vis.borderMaterial.opacity = 1
+      } else if (currentMapMode === 'political') {
+        vis.borderMaterial.color.set('#0f172a')
+        vis.borderMaterial.opacity = 0.72
       } else {
         vis.borderMaterial.color.set(ownerColor)
-        vis.borderMaterial.opacity = 0.85
+        vis.borderMaterial.opacity = 0.92
       }
 
       vis.material.color.copy(base)
@@ -982,13 +991,15 @@ export const createSceneController = (
 
       addRouteSegment(fromProv, toProv, lineColor, isAttack && sq.status === 'moving')
 
-      let cursor = toProv
-      for (const nextId of sq.movement.queuedPath) {
-        const nextProv = currentState.provinces[nextId]
-        if (!nextProv) break
-        const segColor = nextProv.ownerId !== sq.factionId ? '#fb923c' : '#7dd3fc'
-        addRouteSegment(cursor, nextProv, segColor, false)
-        cursor = nextProv
+      if (sq.factionId === currentState.playerFactionId) {
+        let cursor = toProv
+        for (const nextId of sq.movement.queuedPath) {
+          const nextProv = currentState.provinces[nextId]
+          if (!nextProv) break
+          const segColor = nextProv.ownerId !== sq.factionId ? '#fb923c' : '#7dd3fc'
+          addRouteSegment(cursor, nextProv, segColor, false)
+          cursor = nextProv
+        }
       }
     }
   }
@@ -1216,11 +1227,12 @@ export const createSceneController = (
   rafId = requestAnimationFrame(animate)
 
   return {
-    syncState: (state, selectedProvinceId, selectedSquadIds, selectedBattleId) => {
+    syncState: (state, selectedProvinceId, selectedSquadIds, selectedBattleId, mapMode) => {
       currentState = state
       currentSelectedProv = selectedProvinceId
       currentSelectedSquads = selectedSquadIds
       currentSelectedBattle = selectedBattleId
+      currentMapMode = mapMode
       syncVisualEntities()
     },
     focusPosition: (pos) => {

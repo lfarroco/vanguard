@@ -1,5 +1,7 @@
 export type FactionId = 'valoria' | 'ironhold'
 
+export type MapMode = 'political' | 'terrain'
+
 export type TerrainType = 'plains' | 'forest' | 'hills' | 'mountains' | 'marsh' | 'citadel'
 
 export type UnitTypeId = 'footmen' | 'knights' | 'archers' | 'mages' | 'paladins' | 'siege'

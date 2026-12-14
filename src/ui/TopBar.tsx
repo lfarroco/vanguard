@@ -1,4 +1,5 @@
 import type { GameState } from '../game/types'
+import { Tooltip } from './Tooltip'
 
 type TopBarProps = {
   state: GameState
@@ -69,53 +70,67 @@ export const TopBar = ({
           <div className="font-display" style={{ fontSize: 13, fontWeight: 700, color: '#fef08a' }}>
             {player.name}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-            <span style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa' }}>{ownedProvs.length}</span>
-            <div
-              style={{
-                width: 82,
-                height: 6,
-                borderRadius: 999,
-                overflow: 'hidden',
-                display: 'flex',
-                background: enemy.color,
-                border: '1px solid rgba(255,255,255,0.18)',
-              }}
-              title={`War Balance: ${ownedProvs.length} Valoria vs ${enemyProvCount} Ironhold`}
-            >
-              <div style={{ width: `${playerShare}%`, background: player.color, transition: 'width 0.25s' }} />
+          <Tooltip
+            title="War Balance"
+            body={`${player.name} holds ${ownedProvs.length} provinces vs ${enemy.name}'s ${enemyProvCount}. Conquer all ${totalProvs} provinces to win.`}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+              <span style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa' }}>{ownedProvs.length}</span>
+              <div
+                style={{
+                  width: 82,
+                  height: 6,
+                  borderRadius: 999,
+                  overflow: 'hidden',
+                  display: 'flex',
+                  background: enemy.color,
+                  border: '1px solid rgba(255,255,255,0.18)',
+                }}
+              >
+                <div style={{ width: `${playerShare}%`, background: player.color, transition: 'width 0.25s' }} />
+              </div>
+              <span style={{ fontSize: 10, fontWeight: 700, color: '#f87171' }}>{enemyProvCount}</span>
+              <span style={{ fontSize: 10, color: '#94a3b8' }}>
+                · {playerSquads.length} Sq{activeBattles > 0 ? ` · ${activeBattles} ⚔` : ''}
+              </span>
             </div>
-            <span style={{ fontSize: 10, fontWeight: 700, color: '#f87171' }}>{enemyProvCount}</span>
-            <span style={{ fontSize: 10, color: '#94a3b8' }}>
-              · {playerSquads.length} Sq{activeBattles > 0 ? ` · ${activeBattles} ⚔` : ''}
-            </span>
-          </div>
+          </Tooltip>
         </div>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-        <div className="resource-pill" title="Gold & Income per 6 ticks">
-          <span style={{ color: '#facc15' }}>●</span>
-          <strong style={{ color: '#fef08a' }}>{player.gold}</strong>
-          <span style={{ color: '#4ade80', fontSize: 11 }}>+{goldIncome}</span>
-        </div>
-        <div className="resource-pill" title="Arcane Mana & Income per 6 ticks">
-          <span style={{ color: '#c084fc' }}>✦</span>
-          <strong style={{ color: '#e9d5ff' }}>{player.mana}</strong>
-          <span style={{ color: '#c084fc', fontSize: 11 }}>+{manaIncome}</span>
-        </div>
-        <div className="resource-pill" title="Manpower & Income per 6 ticks">
-          <span style={{ color: '#38bdf8' }}>⚔</span>
-          <strong style={{ color: '#e0f2fe' }}>{player.manpower}</strong>
-          <span style={{ color: '#38bdf8', fontSize: 11 }}>+{manpowerIncome}</span>
-        </div>
+        <Tooltip title="Royal Treasury" body={`+${goldIncome} Gold every 6 ticks from your ${ownedProvs.length} provinces. Used to raise squads.`}>
+          <div className="resource-pill">
+            <span style={{ color: '#facc15' }}>●</span>
+            <strong style={{ color: '#fef08a' }}>{player.gold}</strong>
+            <span style={{ color: '#4ade80', fontSize: 11 }}>+{goldIncome}</span>
+          </div>
+        </Tooltip>
+        <Tooltip title="Arcane Mana" body={`+${manaIncome} Mana every 6 ticks. Required to train Arcane Mages, Paladins, and enchanted siege engines.`}>
+          <div className="resource-pill">
+            <span style={{ color: '#c084fc' }}>✦</span>
+            <strong style={{ color: '#e9d5ff' }}>{player.mana}</strong>
+            <span style={{ color: '#c084fc', fontSize: 11 }}>+{manaIncome}</span>
+          </div>
+        </Tooltip>
+        <Tooltip title="Manpower Reserve" body={`+${manpowerIncome} Manpower every 6 ticks. Used to raise new squads and reinforce damaged ones while idle.`}>
+          <div className="resource-pill">
+            <span style={{ color: '#38bdf8' }}>⚔</span>
+            <strong style={{ color: '#e0f2fe' }}>{player.manpower}</strong>
+            <span style={{ color: '#38bdf8', fontSize: 11 }}>+{manpowerIncome}</span>
+          </div>
+        </Tooltip>
 
-        <button className="btn btn-gold" onClick={onOpenTemplates}>
-          ❖ Formations
-        </button>
-        <button className="btn" onClick={onOpenRecruit}>
-          ✚ Recruit ({state.recruitmentQueue.filter((r) => r.factionId === state.playerFactionId).length})
-        </button>
+        <Tooltip title="Formation Designer" body="Design and customize 3×3 squad templates with Footmen, Knights, Archers, Mages, Paladins, and Trebuchets.">
+          <button className="btn btn-gold" onClick={onOpenTemplates}>
+            ❖ Formations
+          </button>
+        </Tooltip>
+        <Tooltip title="Recruitment & Queue" body="Train new squads from your templates and deploy them into any owned province.">
+          <button className="btn" onClick={onOpenRecruit}>
+            ✚ Recruit ({state.recruitmentQueue.filter((r) => r.factionId === state.playerFactionId).length})
+          </button>
+        </Tooltip>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -135,30 +150,34 @@ export const TopBar = ({
           {formatDate(state.tick)}
         </div>
 
-        <button
-          className={`btn ${state.paused ? 'btn-gold' : ''}`}
-          onClick={onTogglePause}
-          title="Spacebar to Pause / Resume"
-        >
-          {state.paused ? '▶ Play' : '❚❚ Pause'}
-        </button>
+        <Tooltip title="Pause / Resume" body="Toggle simulation clock (Hotkey: Space).">
+          <button
+            className={`btn ${state.paused ? 'btn-gold' : ''}`}
+            onClick={onTogglePause}
+          >
+            {state.paused ? '▶ Play' : '❚❚ Pause'}
+          </button>
+        </Tooltip>
 
         <div style={{ display: 'flex', gap: 3 }}>
-          {speeds.map((sp) => (
-            <button
-              key={sp}
-              className={`btn ${state.speed === sp ? 'btn-active' : ''}`}
-              style={{ padding: '5px 8px', minWidth: 30 }}
-              onClick={() => onSetSpeed(sp)}
-            >
-              {sp}x
-            </button>
+          {speeds.map((sp, i) => (
+            <Tooltip key={sp} title={`Speed ${sp}x`} body={`Run simulation at ${sp}× speed (Hotkey: ${i + 1}).`}>
+              <button
+                className={`btn ${state.speed === sp ? 'btn-active' : ''}`}
+                style={{ padding: '5px 8px', minWidth: 30 }}
+                onClick={() => onSetSpeed(sp)}
+              >
+                {sp}x
+              </button>
+            </Tooltip>
           ))}
         </div>
 
-        <button className="btn" onClick={onRestart} title="New Campaign">
-          ↻
-        </button>
+        <Tooltip title="New Campaign" body="Generate a fresh realm and restart the war.">
+          <button className="btn" onClick={onRestart}>
+            ↻
+          </button>
+        </Tooltip>
       </div>
     </div>
   )
