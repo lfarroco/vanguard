@@ -1,4 +1,4 @@
-type SfxKind = 'click' | 'march' | 'clash' | 'conquest' | 'build' | 'retreat'
+type SfxKind = 'click' | 'march' | 'clash' | 'conquest' | 'loss' | 'build' | 'retreat'
 
 let audioCtx: AudioContext | null = null
 let muted = false
@@ -62,6 +62,10 @@ export const playSfx = (kind: SfxKind) => {
     playTone(ctx, 330, 330, 0.18, 'triangle', 0.09, 0)
     playTone(ctx, 440, 440, 0.2, 'triangle', 0.09, 0.12)
     playTone(ctx, 554, 554, 0.32, 'triangle', 0.1, 0.24)
+  } else if (kind === 'loss') {
+    playTone(ctx, 554, 554, 0.18, 'triangle', 0.09, 0)
+    playTone(ctx, 440, 440, 0.2, 'triangle', 0.09, 0.12)
+    playTone(ctx, 330, 294, 0.36, 'triangle', 0.1, 0.24)
   } else if (kind === 'build') {
     playTone(ctx, 420, 620, 0.12, 'triangle', 0.08, 0)
     playTone(ctx, 640, 840, 0.18, 'sine', 0.07, 0.09)

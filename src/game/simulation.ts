@@ -93,6 +93,7 @@ const pushEvent = (
   provinceId?: string,
   loot?: CampReward,
   factionId?: FactionId,
+  previousOwnerId?: FactionId,
 ): GameEvent[] => {
   const next: GameEvent = {
     id: `evt-${tick}-${seqId}`,
@@ -100,6 +101,7 @@ const pushEvent = (
     text,
     kind,
     factionId,
+    previousOwnerId,
     provinceId,
     loot,
   }
@@ -886,6 +888,9 @@ export const advanceTick = (state: GameState): GameState => {
             `${factions[victorFaction].name} breached and captured ${prov.name}!`,
             'conquest',
             prov.id,
+            undefined,
+            victorFaction,
+            prov.ownerId,
           )
           for (const bId of besiegers) {
             const bSq = squads[bId]
@@ -1145,6 +1150,7 @@ export const advanceTick = (state: GameState): GameState => {
             targetProv.id,
             isPlayerClear ? reward : undefined,
             sq.factionId,
+            targetProv.ownerId,
           )
         } else {
           events = pushEvent(
@@ -1154,6 +1160,9 @@ export const advanceTick = (state: GameState): GameState => {
             `${factions[sq.factionId].name} claimed ${targetProv.name}!`,
             'conquest',
             targetProv.id,
+            undefined,
+            sq.factionId,
+            targetProv.ownerId,
           )
         }
       }

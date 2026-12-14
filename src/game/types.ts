@@ -211,6 +211,7 @@ export type GameEvent = {
   text: string
   kind: 'combat' | 'conquest' | 'recruit' | 'retreat' | 'shatter'
   factionId?: FactionId
+  previousOwnerId?: FactionId
   provinceId?: string
   loot?: CampReward
 }

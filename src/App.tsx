@@ -176,8 +176,13 @@ export const App = () => {
     if (!newest || newest.id === lastEventIdRef.current) return
     lastEventIdRef.current = newest.id
     if (newest.kind === 'combat') playSfx('clash')
-    else if (newest.kind === 'conquest') playSfx('conquest')
-    else if (newest.kind === 'retreat' || newest.kind === 'shatter') playSfx('retreat')
+    else if (newest.kind === 'conquest') {
+      if (newest.factionId === gameState.playerFactionId) {
+        playSfx('conquest')
+      } else if (newest.previousOwnerId === gameState.playerFactionId) {
+        playSfx('loss')
+      }
+    } else if (newest.kind === 'retreat' || newest.kind === 'shatter') playSfx('retreat')
 
     if (newest.loot && newest.provinceId && newest.factionId === gameState.playerFactionId) {
       const popup: LootPopupItem = {
