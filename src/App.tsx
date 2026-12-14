@@ -26,15 +26,13 @@ import {
   type SceneController,
   type SelectionBoxRect,
 } from './render/scene'
-import { ArmyDock } from './ui/ArmyDock'
 import { BattlePanel } from './ui/BattlePanel'
+import { BottomConsole } from './ui/BottomConsole'
 import { MapOverlays, type LootPopupItem } from './ui/MapOverlays'
-import { ProvincePanel } from './ui/ProvincePanel'
 import { RecruitModal } from './ui/RecruitModal'
 import { SetupModal } from './ui/SetupModal'
-import { SquadPanel } from './ui/SquadPanel'
+import { SquadPortraitStrip } from './ui/SquadPortraitStrip'
 import { TemplateModal } from './ui/TemplateModal'
-import { Tooltip } from './ui/Tooltip'
 import { TopBar } from './ui/TopBar'
 
 const SPEED_MS: Record<1 | 2 | 3 | 5, number> = {
@@ -101,6 +99,7 @@ export const App = () => {
     setSelectedProvinceId(provinceId)
     if (provinceId) {
       setRecruitProvinceId(provinceId)
+      setSelectedSquadIds([])
     } else {
       setSelectedSquadIds([])
     }
@@ -290,9 +289,8 @@ export const App = () => {
     mountScene(fresh)
   }
 
-  const hoveredProv = hoveredProvinceId ? gameState.provinces[hoveredProvinceId] : null
   const drawerOffset =
-    activeDrawer === 'setup' ? 392 : activeDrawer !== null ? 432 : 12
+    activeDrawer === 'setup' ? 388 : activeDrawer !== null ? 418 : 8
 
   return (
     <div className="game-shell">
@@ -306,8 +304,8 @@ export const App = () => {
             top: Math.min(selectionBox.y1, selectionBox.y2),
             width: Math.abs(selectionBox.x2 - selectionBox.x1),
             height: Math.abs(selectionBox.y2 - selectionBox.y1),
-            border: '1.5px solid #facc15',
-            background: 'rgba(250, 204, 21, 0.14)',
+            border: '1.5px solid #4ade80',
+            background: 'rgba(74, 222, 128, 0.14)',
             pointerEvents: 'none',
             zIndex: 40,
           }}
@@ -342,32 +340,13 @@ export const App = () => {
         onOpenSetup={() => setActiveDrawer((prev) => (prev === 'setup' ? null : 'setup'))}
       />
 
-      {selectedProvinceId && (
-        <ProvincePanel
-          state={gameState}
-          provinceId={selectedProvinceId}
-          leftOffset={drawerOffset}
-          onClose={() => setSelectedProvinceId(null)}
-          onSelectSquad={handleSelectSquad}
-          onOpenRecruitForProvince={(provId) => {
-            setRecruitProvinceId(provId)
-            setActiveDrawer('recruit')
-          }}
-          onBuildUpgrade={handleBuildUpgrade}
-        />
-      )}
-
-      {selectedSquadIds.length > 0 && (
-        <SquadPanel
-          state={gameState}
-          selectedSquadIds={selectedSquadIds}
-          leftOffset={drawerOffset}
-          onSelectSingleSquad={(sqId) => setSelectedSquadIds([sqId])}
-          onCancelMove={(sqId) => setGameState((prev) => cancelMoveOrder(prev, sqId))}
-          onSelectBattle={handleSelectBattle}
-          onClearSelection={() => setSelectedSquadIds([])}
-        />
-      )}
+      <SquadPortraitStrip
+        state={gameState}
+        selectedSquadIds={selectedSquadIds}
+        leftOffset={drawerOffset}
+        onSelectSquad={handleSelectSquad}
+        onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
+      />
 
       {selectedBattleId && (
         <BattlePanel
@@ -377,78 +356,28 @@ export const App = () => {
         />
       )}
 
-      <div className="panel map-mode-bar">
-        <Tooltip placement="top" title="Political Map Mode" body="Uniform faction colors for clear realm borders (Hotkey: M).">
-          <button
-            className={`btn ${mapMode === 'political' ? 'btn-active' : ''}`}
-            style={{ padding: '4px 10px', fontSize: 11 }}
-            onClick={() => setMapMode('political')}
-          >
-            ⚑ Political
-          </button>
-        </Tooltip>
-        <Tooltip placement="top" title="Terrain Map Mode" body="Pure biome colors with faction borders to inspect defense & speed modifiers (Hotkey: M).">
-          <button
-            className={`btn ${mapMode === 'terrain' ? 'btn-active' : ''}`}
-            style={{ padding: '4px 10px', fontSize: 11 }}
-            onClick={() => setMapMode('terrain')}
-          >
-            ⛰ Terrain
-          </button>
-        </Tooltip>
-      </div>
-
-      <div className="panel event-feed">
-        <div className="panel-header" style={{ padding: '6px 10px' }}>
-          <span className="font-display" style={{ fontSize: 12, color: '#fef08a' }}>
-            Chronicle
-          </span>
-          {hoveredProv && (
-            <span style={{ fontSize: 11, color: '#94a3b8' }}>
-              {hoveredProv.name} ({hoveredProv.terrain})
-            </span>
-          )}
-        </div>
-        <div style={{ padding: '6px 10px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {gameState.events.slice(0, 8).map((ev) => (
-            <div
-              key={ev.id}
-              style={{
-                fontSize: 11,
-                color:
-                  ev.kind === 'conquest'
-                    ? '#4ade80'
-                    : ev.kind === 'combat'
-                      ? '#fca5a5'
-                      : ev.kind === 'shatter'
-                        ? '#f87171'
-                        : '#cbd5e1',
-                cursor: ev.provinceId ? 'pointer' : 'default',
-              }}
-              onClick={() => {
-                if (ev.provinceId && gameState.provinces[ev.provinceId]) {
-                  controllerRef.current?.focusPosition(gameState.provinces[ev.provinceId].center)
-                }
-              }}
-            >
-              <span style={{ color: '#64748b', marginRight: 5 }}>[T{ev.tick}]</span>
-              {ev.text}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <ArmyDock
+      <BottomConsole
         state={gameState}
+        mapMode={mapMode}
+        selectedProvinceId={selectedProvinceId}
         selectedSquadIds={selectedSquadIds}
-        leftOffset={drawerOffset}
+        onSetMapMode={setMapMode}
+        onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
         onSelectSquad={handleSelectSquad}
         onSelectMultiple={(ids) => {
           playSfx('click')
           setSelectedProvinceId(null)
           setSelectedSquadIds(ids)
         }}
-        onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
+        onCancelMove={(sqId) => setGameState((prev) => cancelMoveOrder(prev, sqId))}
+        onSelectBattle={handleSelectBattle}
+        onOpenRecruitForProvince={(provId) => {
+          setRecruitProvinceId(provId)
+          setActiveDrawer('recruit')
+        }}
+        onOpenTemplates={() => setActiveDrawer('templates')}
+        onBuildUpgrade={handleBuildUpgrade}
+        onTogglePause={() => setGameState((prev) => ({ ...prev, paused: !prev.paused }))}
       />
 
       {activeDrawer === 'templates' && (
@@ -484,18 +413,17 @@ export const App = () => {
             <div className="font-display" style={{ fontSize: 24, color: '#fef08a', marginBottom: 6 }}>
               {gameState.winnerFactionId === gameState.playerFactionId ? 'Victory!' : 'Defeat'}
             </div>
-            <div style={{ marginBottom: 16, color: '#cbd5e1' }}>
-              {gameState.factions[gameState.winnerFactionId].name} has achieved total supremacy over the realm in {Math.floor((gameState.tick * 4) / 24) + 1} days!
+            <div style={{ marginBottom: 16, color: '#d6cbb8' }}>
+              {gameState.factions[gameState.winnerFactionId].name} has achieved supremacy over the realm in {Math.floor((gameState.tick * 4) / 24) + 1} days!
             </div>
             <div
+              className="wc3-well"
               style={{
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr',
                 gap: 8,
                 marginBottom: 18,
                 padding: 10,
-                borderRadius: 6,
-                background: 'rgba(15,23,42,0.75)',
                 textAlign: 'left',
                 fontSize: 12,
               }}
