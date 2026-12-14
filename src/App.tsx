@@ -27,11 +27,10 @@ import {
   type SelectionBoxRect,
 } from './render/scene'
 import { BattlePanel } from './ui/BattlePanel'
-import { BottomConsole } from './ui/BottomConsole'
+import { LeftSidebar } from './ui/LeftSidebar'
 import { MapOverlays, type LootPopupItem } from './ui/MapOverlays'
 import { RecruitModal } from './ui/RecruitModal'
 import { SetupModal } from './ui/SetupModal'
-import { SquadPortraitStrip } from './ui/SquadPortraitStrip'
 import { TemplateModal } from './ui/TemplateModal'
 import { TopBar } from './ui/TopBar'
 
@@ -289,9 +288,6 @@ export const App = () => {
     mountScene(fresh)
   }
 
-  const drawerOffset =
-    activeDrawer === 'setup' ? 388 : activeDrawer !== null ? 418 : 8
-
   return (
     <div className="game-shell">
       <div ref={canvasHostRef} className="canvas-host" />
@@ -340,23 +336,7 @@ export const App = () => {
         onOpenSetup={() => setActiveDrawer((prev) => (prev === 'setup' ? null : 'setup'))}
       />
 
-      <SquadPortraitStrip
-        state={gameState}
-        selectedSquadIds={selectedSquadIds}
-        leftOffset={drawerOffset}
-        onSelectSquad={handleSelectSquad}
-        onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
-      />
-
-      {selectedBattleId && (
-        <BattlePanel
-          state={gameState}
-          battleId={selectedBattleId}
-          onClose={() => setSelectedBattleId(null)}
-        />
-      )}
-
-      <BottomConsole
+      <LeftSidebar
         state={gameState}
         mapMode={mapMode}
         selectedProvinceId={selectedProvinceId}
@@ -371,14 +351,16 @@ export const App = () => {
         }}
         onCancelMove={(sqId) => setGameState((prev) => cancelMoveOrder(prev, sqId))}
         onSelectBattle={handleSelectBattle}
-        onOpenRecruitForProvince={(provId) => {
-          setRecruitProvinceId(provId)
-          setActiveDrawer('recruit')
-        }}
-        onOpenTemplates={() => setActiveDrawer('templates')}
         onBuildUpgrade={handleBuildUpgrade}
-        onTogglePause={() => setGameState((prev) => ({ ...prev, paused: !prev.paused }))}
       />
+
+      {selectedBattleId && (
+        <BattlePanel
+          state={gameState}
+          battleId={selectedBattleId}
+          onClose={() => setSelectedBattleId(null)}
+        />
+      )}
 
       {activeDrawer === 'templates' && (
         <TemplateModal

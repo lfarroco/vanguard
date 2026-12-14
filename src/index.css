@@ -181,19 +181,19 @@ body,
   box-shadow: 0 0 12px rgba(250, 204, 21, 0.65);
 }
 
-.wc3-console {
+.wc3-sidebar {
   position: absolute;
+  top: 40px;
   left: 0;
-  right: 0;
   bottom: 0;
-  height: 186px;
-  display: grid;
-  grid-template-columns: 224px 1fr 296px;
-  gap: 8px;
-  padding: 8px 10px 8px;
-  background: linear-gradient(180deg, #322d26 0%, #1d1a16 25%, #11100e 100%);
-  border-top: 2.5px solid #9c7a3c;
-  box-shadow: inset 0 2px 0 rgba(255, 232, 168, 0.25), 0 -6px 24px rgba(0, 0, 0, 0.8);
+  width: 268px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  background: linear-gradient(180deg, #2d2822 0%, #1b1815 45%, #11100e 100%);
+  border-right: 2.5px solid #9c7a3c;
+  box-shadow: inset -1px 0 0 rgba(255, 232, 168, 0.22), 6px 0 24px rgba(0, 0, 0, 0.78);
   z-index: 28;
 }
 
@@ -357,10 +357,10 @@ body,
 .left-drawer {
   position: absolute;
   top: 40px;
-  left: 0;
-  bottom: 186px;
-  width: 410px;
-  max-width: 92vw;
+  left: 268px;
+  bottom: 0;
+  width: 400px;
+  max-width: calc(100vw - 268px);
   display: flex;
   flex-direction: column;
   z-index: 35;

@@ -13,8 +13,8 @@ const MIN_X = -25
 const MAX_X = 25
 const MIN_Z = -16.5
 const MAX_Z = 16.5
-const VIEW_W = 180
-const VIEW_H = 152
+const VIEW_W = 248
+const VIEW_H = 144
 
 const toSvgX = (x: number): number => ((x - MIN_X) / (MAX_X - MIN_X)) * VIEW_W
 const toSvgY = (z: number): number => ((z - MIN_Z) / (MAX_Z - MIN_Z)) * VIEW_H
