@@ -53,10 +53,8 @@ export const App = () => {
   const [overlayRegistry, setOverlayRegistry] = useState<OverlayRegistry | null>(null)
   const [selectionBox, setSelectionBox] = useState<SelectionBoxRect | null>(null)
   const [lootPopups, setLootPopups] = useState<LootPopupItem[]>([])
-  const [showTemplates, setShowTemplates] = useState(false)
+  const [activeDrawer, setActiveDrawer] = useState<'templates' | 'recruit' | 'setup' | null>(null)
   const [recruitProvinceId, setRecruitProvinceId] = useState<string | null>(null)
-  const [showRecruit, setShowRecruit] = useState(false)
-  const [showSetup, setShowSetup] = useState(false)
   const [mapMode, setMapMode] = useState<MapMode>('political')
   const [muted, setMuted] = useState<boolean>(() => isSfxMuted())
 
@@ -101,7 +99,9 @@ export const App = () => {
   const handleSelectProvince = useCallback((provinceId: string | null) => {
     if (provinceId) playSfx('click')
     setSelectedProvinceId(provinceId)
-    if (!provinceId) {
+    if (provinceId) {
+      setRecruitProvinceId(provinceId)
+    } else {
       setSelectedSquadIds([])
     }
   }, [])
@@ -237,9 +237,7 @@ export const App = () => {
           controllerRef.current?.focusPosition(getSquadWorldPosition(pick, s.provinces))
         }
       } else if (e.key === 'Escape') {
-        setShowTemplates(false)
-        setShowRecruit(false)
-        setShowSetup(false)
+        setActiveDrawer(null)
         setSelectedBattleId(null)
         setSelectedProvinceId(null)
         setSelectedSquadIds([])
@@ -288,11 +286,13 @@ export const App = () => {
     setSelectedProvinceId(null)
     setSelectedSquadIds([])
     setSelectedBattleId(null)
-    setShowSetup(false)
+    setActiveDrawer(null)
     mountScene(fresh)
   }
 
   const hoveredProv = hoveredProvinceId ? gameState.provinces[hoveredProvinceId] : null
+  const drawerOffset =
+    activeDrawer === 'setup' ? 392 : activeDrawer !== null ? 432 : 12
 
   return (
     <div className="game-shell">
@@ -327,27 +327,31 @@ export const App = () => {
       <TopBar
         state={gameState}
         muted={muted}
+        activeDrawer={activeDrawer}
         onToggleMute={handleToggleMute}
         onTogglePause={() => setGameState((prev) => ({ ...prev, paused: !prev.paused }))}
         onSetSpeed={(speed) => setGameState((prev) => ({ ...prev, speed }))}
         onCycleStance={handleCycleStance}
-        onOpenTemplates={() => setShowTemplates(true)}
+        onOpenTemplates={() =>
+          setActiveDrawer((prev) => (prev === 'templates' ? null : 'templates'))
+        }
         onOpenRecruit={() => {
           setRecruitProvinceId(selectedProvinceId)
-          setShowRecruit(true)
+          setActiveDrawer((prev) => (prev === 'recruit' ? null : 'recruit'))
         }}
-        onOpenSetup={() => setShowSetup(true)}
+        onOpenSetup={() => setActiveDrawer((prev) => (prev === 'setup' ? null : 'setup'))}
       />
 
       {selectedProvinceId && (
         <ProvincePanel
           state={gameState}
           provinceId={selectedProvinceId}
+          leftOffset={drawerOffset}
           onClose={() => setSelectedProvinceId(null)}
           onSelectSquad={handleSelectSquad}
           onOpenRecruitForProvince={(provId) => {
             setRecruitProvinceId(provId)
-            setShowRecruit(true)
+            setActiveDrawer('recruit')
           }}
           onBuildUpgrade={handleBuildUpgrade}
         />
@@ -357,6 +361,7 @@ export const App = () => {
         <SquadPanel
           state={gameState}
           selectedSquadIds={selectedSquadIds}
+          leftOffset={drawerOffset}
           onSelectSingleSquad={(sqId) => setSelectedSquadIds([sqId])}
           onCancelMove={(sqId) => setGameState((prev) => cancelMoveOrder(prev, sqId))}
           onSelectBattle={handleSelectBattle}
@@ -436,6 +441,7 @@ export const App = () => {
       <ArmyDock
         state={gameState}
         selectedSquadIds={selectedSquadIds}
+        leftOffset={drawerOffset}
         onSelectSquad={handleSelectSquad}
         onSelectMultiple={(ids) => {
           playSfx('click')
@@ -445,30 +451,30 @@ export const App = () => {
         onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
       />
 
-      {showTemplates && (
+      {activeDrawer === 'templates' && (
         <TemplateModal
           state={gameState}
           onSaveTemplate={handleSaveTemplate}
           onDeleteTemplate={handleDeleteTemplate}
-          onClose={() => setShowTemplates(false)}
+          onClose={() => setActiveDrawer(null)}
         />
       )}
 
-      {showRecruit && (
+      {activeDrawer === 'recruit' && (
         <RecruitModal
           state={gameState}
           initialProvinceId={recruitProvinceId}
           onQueueRecruitment={handleQueueRecruitment}
-          onClose={() => setShowRecruit(false)}
+          onClose={() => setActiveDrawer(null)}
         />
       )}
 
-      {showSetup && (
+      {activeDrawer === 'setup' && (
         <SetupModal
           currentDifficulty={gameState.difficulty}
           currentSeed={gameState.seed}
           onStartCampaign={handleStartCampaign}
-          onClose={() => setShowSetup(false)}
+          onClose={() => setActiveDrawer(null)}
         />
       )}
 
@@ -501,7 +507,7 @@ export const App = () => {
               <div>Enemy Shattered: <strong>{gameState.stats.squadsShattered.ironhold}</strong></div>
               <div>Your Shattered: <strong>{gameState.stats.squadsShattered.valoria}</strong></div>
             </div>
-            <button className="btn btn-gold" onClick={() => setShowSetup(true)}>
+            <button className="btn btn-gold" onClick={() => setActiveDrawer('setup')}>
               Begin New Campaign
             </button>
           </div>

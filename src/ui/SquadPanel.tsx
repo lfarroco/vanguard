@@ -8,6 +8,7 @@ import { Tooltip } from './Tooltip'
 type SquadPanelProps = {
   state: GameState
   selectedSquadIds: string[]
+  leftOffset?: number
   onSelectSingleSquad: (squadId: string) => void
   onCancelMove: (squadId: string) => void
   onSelectBattle: (battleId: string) => void
@@ -17,6 +18,7 @@ type SquadPanelProps = {
 export const SquadPanel = ({
   state,
   selectedSquadIds,
+  leftOffset = 12,
   onSelectSingleSquad,
   onCancelMove,
   onSelectBattle,
@@ -88,12 +90,13 @@ export const SquadPanel = ({
       style={{
         position: 'absolute',
         bottom: 72,
-        left: 12,
+        left: leftOffset,
         width: 330,
         maxHeight: 'calc(100vh - 170px)',
         display: 'flex',
         flexDirection: 'column',
         zIndex: 25,
+        transition: 'left 0.18s ease-out',
       }}
     >
       <div className="panel-header">

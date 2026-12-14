@@ -6,6 +6,7 @@ import { Tooltip } from './Tooltip'
 type TopBarProps = {
   state: GameState
   muted: boolean
+  activeDrawer: 'templates' | 'recruit' | 'setup' | null
   onToggleMute: () => void
   onTogglePause: () => void
   onSetSpeed: (speed: 1 | 2 | 3 | 5) => void
@@ -29,6 +30,7 @@ const formatDate = (tick: number): string => {
 export const TopBar = ({
   state,
   muted,
+  activeDrawer,
   onToggleMute,
   onTogglePause,
   onSetSpeed,
@@ -140,12 +142,18 @@ export const TopBar = ({
         </Tooltip>
 
         <Tooltip title="Formation Designer" body="Design and customize 3×3 squad templates with Footmen, Knights, Archers, Mages, Paladins, Trebuchets, and flying Gryphon Riders.">
-          <button className="btn btn-gold" onClick={onOpenTemplates}>
+          <button
+            className={`btn ${activeDrawer === 'templates' ? 'btn-active' : 'btn-gold'}`}
+            onClick={onOpenTemplates}
+          >
             ❖ Formations
           </button>
         </Tooltip>
         <Tooltip title="Recruitment & Queue" body="Train new squads from your templates and deploy them into any owned province.">
-          <button className="btn" onClick={onOpenRecruit}>
+          <button
+            className={`btn ${activeDrawer === 'recruit' ? 'btn-active' : ''}`}
+            onClick={onOpenRecruit}
+          >
             ✚ Recruit ({state.recruitmentQueue.filter((r) => r.factionId === state.playerFactionId).length})
           </button>
         </Tooltip>
@@ -224,7 +232,10 @@ export const TopBar = ({
         </Tooltip>
 
         <Tooltip title="New Campaign Setup" body="Choose difficulty, map seed, or restart the war.">
-          <button className="btn" onClick={onOpenSetup}>
+          <button
+            className={`btn ${activeDrawer === 'setup' ? 'btn-active' : ''}`}
+            onClick={onOpenSetup}
+          >
             ↻
           </button>
         </Tooltip>

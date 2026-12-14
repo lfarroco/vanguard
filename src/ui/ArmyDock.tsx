@@ -5,6 +5,7 @@ import { Tooltip } from './Tooltip'
 type ArmyDockProps = {
   state: GameState
   selectedSquadIds: string[]
+  leftOffset?: number
   onSelectSquad: (squadId: string, additive: boolean) => void
   onSelectMultiple: (squadIds: string[]) => void
   onFocusPosition: (pos: Vec2) => void
@@ -13,6 +14,7 @@ type ArmyDockProps = {
 export const ArmyDock = ({
   state,
   selectedSquadIds,
+  leftOffset = 12,
   onSelectSquad,
   onSelectMultiple,
   onFocusPosition,
@@ -28,14 +30,15 @@ export const ArmyDock = ({
       style={{
         position: 'absolute',
         bottom: 12,
-        left: 12,
+        left: leftOffset,
         display: 'flex',
         alignItems: 'center',
         gap: 6,
         padding: '6px 10px',
-        maxWidth: 'calc(100vw - 340px)',
+        maxWidth: `calc(100vw - ${leftOffset + 332}px)`,
         overflowX: 'auto',
         zIndex: 24,
+        transition: 'left 0.18s ease-out',
       }}
     >
       <Tooltip placement="top" title="Select Idle Squads" body="Quickly select all your idle squads to issue coordinated frontline orders.">

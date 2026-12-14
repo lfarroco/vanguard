@@ -7,6 +7,7 @@ import { Tooltip } from './Tooltip'
 type ProvincePanelProps = {
   state: GameState
   provinceId: string
+  leftOffset?: number
   onClose: () => void
   onSelectSquad: (squadId: string, additive: boolean) => void
   onOpenRecruitForProvince: (provinceId: string) => void
@@ -18,6 +19,7 @@ const UPGRADE_LIST: ProvinceUpgradeId[] = ['fort', 'market', 'spire']
 export const ProvincePanel = ({
   state,
   provinceId,
+  leftOffset = 12,
   onClose,
   onSelectSquad,
   onOpenRecruitForProvince,
@@ -44,10 +46,11 @@ export const ProvincePanel = ({
       className="panel"
       style={{
         position: 'absolute',
-        top: 84,
-        left: 12,
+        top: 62,
+        left: leftOffset,
         width: 280,
         zIndex: 25,
+        transition: 'left 0.18s ease-out',
       }}
     >
       <div className="panel-header">
