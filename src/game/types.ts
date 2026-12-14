@@ -201,12 +201,15 @@ export type MatchStats = {
   squadsShattered: Record<FactionId, number>
 }
 
+export type CombatForecast = 'victory' | 'risky' | 'defeat'
+
 export type GameEvent = {
   id: string
   tick: number
   text: string
   kind: 'combat' | 'conquest' | 'recruit' | 'retreat' | 'shatter'
   provinceId?: string
+  loot?: CampReward
 }
 
 export type GameState = {

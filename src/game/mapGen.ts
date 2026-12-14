@@ -18,7 +18,7 @@ import {
   TERRAIN_MODIFIERS,
 } from './units'
 
-export const DEFAULT_TRUCE_TICKS = 120
+export const DEFAULT_TRUCE_TICKS = 360
 
 const createSeededRandom = (seed: number): (() => number) => {
   let state = seed >>> 0

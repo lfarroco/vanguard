@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createInitialGameState } from './mapGen'
+import { estimateCombatOutcome } from './combat'
+import { createInitialGameState, DEFAULT_TRUCE_TICKS } from './mapGen'
 import {
   advanceTick,
   buildProvinceUpgrade,
@@ -373,5 +374,32 @@ describe('halfway combat simulation', () => {
     expect(state.provinces[banditProv.id].ownerId).toBe('valoria')
     expect(state.provinces[banditProv.id].campReward).toBeNull()
     expect(state.factions.valoria.gold).toBeGreaterThan(goldBefore + 80)
+  })
+
+  it('uses 3x truce duration and estimates combat outcomes accurately', () => {
+    const state = createInitialGameState(1042)
+    expect(state.truceEndTick).toBe(DEFAULT_TRUCE_TICKS)
+    expect(DEFAULT_TRUCE_TICKS).toBe(360)
+
+    const supplied = {
+      valoria: computeSuppliedProvinces('valoria', state.provinces),
+      ironhold: computeSuppliedProvinces('ironhold', state.provinces),
+      neutral: new Set<string>(Object.keys(state.provinces)),
+    }
+
+    const lancer = Object.values(state.squads).find(
+      (s) => s.factionId === 'valoria' && s.templateId.includes('lancers'),
+    )!
+    const vanguard = Object.values(state.squads).find(
+      (s) => s.factionId === 'valoria' && s.templateId.includes('vanguard'),
+    )!
+    const banditProv = Object.values(state.provinces).find((p) => p.campReward?.tier === 'bandits')!
+    const dragonProv = Object.values(state.provinces).find((p) => p.campReward?.tier === 'dragon')!
+
+    const easyForecast = estimateCombatOutcome([lancer.id], banditProv.id, state, supplied)
+    expect(easyForecast?.forecast).toBe('victory')
+
+    const bossForecast = estimateCombatOutcome([vanguard.id], dragonProv.id, state, supplied)
+    expect(bossForecast?.forecast).toBe('defeat')
   })
 })

@@ -8,6 +8,7 @@ import {
 import { createSquadFromTemplate } from './mapGen'
 import type {
   Battle,
+  CampReward,
   Faction,
   FactionId,
   FormationTemplate,
@@ -66,6 +67,7 @@ const pushEvent = (
   text: string,
   kind: GameEvent['kind'],
   provinceId?: string,
+  loot?: CampReward,
 ): GameEvent[] => {
   const next: GameEvent = {
     id: `evt-${tick}-${seqId}`,
@@ -73,6 +75,7 @@ const pushEvent = (
     text,
     kind,
     provinceId,
+    loot,
   }
   return [next, ...events].slice(0, 30)
 }
@@ -894,6 +897,7 @@ export const advanceTick = (state: GameState): GameState => {
             `${f.name} cleared ${reward.label} in ${targetProv.name}! (+${reward.gold}g, +${reward.mana}✦, +${reward.manpower}mp)`,
             'conquest',
             targetProv.id,
+            reward,
           )
         } else {
           events = pushEvent(

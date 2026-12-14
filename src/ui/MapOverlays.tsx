@@ -1,14 +1,47 @@
-import { computeSuppliedProvinces } from '../game/simulation'
-import type { FactionId, GameState, Squad, SquadStatus } from '../game/types'
+import { estimateCombatOutcome } from '../game/combat'
+import { computeSuppliedProvinces, isBlockedByTruce, isTruceActive } from '../game/simulation'
+import type { CampReward, CombatForecast, FactionId, GameState, Squad, SquadStatus } from '../game/types'
 import type { OverlayRegistry } from '../render/scene'
 import { FactionFlag } from './FactionFlag'
+
+export type LootPopupItem = {
+  id: string
+  provinceId: string
+  reward: CampReward
+}
 
 type MapOverlaysProps = {
   state: GameState
   overlayRegistry: OverlayRegistry | null
   selectedSquadIds: string[]
+  hoveredProvinceId: string | null
+  lootPopups: LootPopupItem[]
   onSelectSquadGroup: (squadIds: string[], additive: boolean) => void
   onSelectBattle: (battleId: string) => void
+}
+
+const FORECAST_STYLES: Record<
+  CombatForecast,
+  { label: string; bg: string; border: string; color: string }
+> = {
+  victory: {
+    label: '✓ Victory',
+    bg: 'rgba(20, 83, 45, 0.94)',
+    border: '#4ade80',
+    color: '#dcfce7',
+  },
+  risky: {
+    label: '⚠ Risky',
+    bg: 'rgba(120, 53, 15, 0.94)',
+    border: '#facc15',
+    color: '#fef08a',
+  },
+  defeat: {
+    label: '✕ Defeat',
+    bg: 'rgba(127, 29, 29, 0.94)',
+    border: '#f87171',
+    color: '#fee2e2',
+  },
 }
 
 type SquadNameplateGroup = {
@@ -80,6 +113,8 @@ export const MapOverlays = ({
   state,
   overlayRegistry,
   selectedSquadIds,
+  hoveredProvinceId,
+  lootPopups,
   onSelectSquadGroup,
   onSelectBattle,
 }: MapOverlaysProps) => {
@@ -89,6 +124,25 @@ export const MapOverlays = ({
     ironhold: computeSuppliedProvinces('ironhold', state.provinces),
     neutral: new Set<string>(Object.keys(state.provinces)),
   }
+
+  const playerSelectedIds = selectedSquadIds.filter((id) => {
+    const sq = state.squads[id]
+    return (
+      sq &&
+      sq.factionId === state.playerFactionId &&
+      sq.status !== 'fighting' &&
+      sq.status !== 'retreating'
+    )
+  })
+
+  const hoveredProv = hoveredProvinceId ? state.provinces[hoveredProvinceId] : null
+  const truceBlocked =
+    hoveredProv !== null &&
+    isBlockedByTruce(state.playerFactionId, hoveredProv.ownerId, isTruceActive(state))
+  const hoverForecast =
+    hoveredProv && !truceBlocked && playerSelectedIds.length > 0
+      ? estimateCombatOutcome(playerSelectedIds, hoveredProv.id, state, suppliedByFaction)
+      : null
 
   return (
     <div className="overlay-layer">
@@ -218,6 +272,54 @@ export const MapOverlays = ({
           </div>
         )
       })}
+
+      {hoveredProv && hoverForecast && (
+        <div
+          className="overlay-anchor"
+          style={{ zIndex: 22 }}
+          ref={(el) => {
+            overlayRegistry?.setTarget(
+              'hover-forecast',
+              el ? { kind: 'province', id: hoveredProv.id, el } : null,
+            )
+          }}
+        >
+          <div
+            className="forecast-pill"
+            style={{
+              background: FORECAST_STYLES[hoverForecast.forecast].bg,
+              borderColor: FORECAST_STYLES[hoverForecast.forecast].border,
+              color: FORECAST_STYLES[hoverForecast.forecast].color,
+            }}
+          >
+            {FORECAST_STYLES[hoverForecast.forecast].label}
+          </div>
+        </div>
+      )}
+
+      {lootPopups.map((popup) => (
+        <div
+          key={popup.id}
+          className="overlay-anchor"
+          style={{ zIndex: 23 }}
+          ref={(el) => {
+            overlayRegistry?.setTarget(
+              `loot:${popup.id}`,
+              el ? { kind: 'province', id: popup.provinceId, el } : null,
+            )
+          }}
+        >
+          <div className="loot-popup">
+            <span style={{ color: '#facc15' }}>+{popup.reward.gold}g</span>
+            {popup.reward.mana > 0 && (
+              <span style={{ color: '#d8b4fe' }}>+{popup.reward.mana}✦</span>
+            )}
+            {popup.reward.manpower > 0 && (
+              <span style={{ color: '#7dd3fc' }}>+{popup.reward.manpower}mp</span>
+            )}
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

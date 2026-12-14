@@ -1,5 +1,6 @@
+import { estimateCombatOutcome } from '../game/combat'
 import { computeSuppliedProvinces, HALFWAY_THRESHOLD } from '../game/simulation'
-import type { GameState } from '../game/types'
+import type { CombatForecast, FactionId, GameState } from '../game/types'
 import { ALL_UNIT_TYPE_LIST, computeTemplateStats, isTemplateFlying, UNIT_TYPES } from '../game/units'
 import { FactionFlag } from './FactionFlag'
 import { Tooltip } from './Tooltip'
@@ -55,9 +56,31 @@ export const SquadPanel = ({
 
   const anyMoving = squads.some((s) => s.status === 'moving')
   const activeBattleId = squads.find((s) => s.battleId)?.battleId ?? null
-  const supplied = computeSuppliedProvinces(primary.factionId, state.provinces)
+  const suppliedByFaction: Record<FactionId, Set<string>> = {
+    valoria: computeSuppliedProvinces('valoria', state.provinces),
+    ironhold: computeSuppliedProvinces('ironhold', state.provinces),
+    neutral: new Set<string>(Object.keys(state.provinces)),
+  }
+  const supplied = suppliedByFaction[primary.factionId]
   const anyUnsupplied = squads.some((s) => !supplied.has(s.provinceId))
   const isFlying = !isGroup && isTemplateFlying(state.templates[primary.templateId])
+  const movingSquads = squads.filter((s) => s.status === 'moving' && s.movement)
+  const marchTargetId = movingSquads[0]?.movement?.toProvinceId ?? null
+  const marchForecast =
+    marchTargetId && movingSquads.length > 0
+      ? estimateCombatOutcome(
+          movingSquads.map((s) => s.id),
+          marchTargetId,
+          state,
+          suppliedByFaction,
+        )
+      : null
+
+  const forecastBadge: Record<CombatForecast, { label: string; color: string }> = {
+    victory: { label: '✓ Likely Victory', color: '#4ade80' },
+    risky: { label: '⚠ Risky Clash', color: '#facc15' },
+    defeat: { label: '✕ Likely Defeat', color: '#f87171' },
+  }
 
   return (
     <div
@@ -184,6 +207,44 @@ export const SquadPanel = ({
               <span style={{ color: '#facc15' }}>50% Clash Point</span>
               <span>100% Capture</span>
             </div>
+            {marchForecast && (
+              <div
+                style={{
+                  marginTop: 6,
+                  paddingTop: 5,
+                  borderTop: '1px solid rgba(148,163,184,0.18)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: 11,
+                }}
+              >
+                <span style={{ color: '#94a3b8' }}>Expected Clash:</span>
+                <strong style={{ color: forecastBadge[marchForecast.forecast].color }}>
+                  {forecastBadge[marchForecast.forecast].label}
+                </strong>
+              </div>
+            )}
+          </div>
+        )}
+
+        {isGroup && marchForecast && marchTargetId && (
+          <div
+            style={{
+              padding: '6px 10px',
+              borderRadius: 6,
+              background: 'rgba(15,23,42,0.8)',
+              border: '1px solid rgba(250,204,21,0.28)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: 11,
+            }}
+          >
+            <span style={{ color: '#cbd5e1' }}>
+              Marching on {state.provinces[marchTargetId]?.name}:
+            </span>
+            <strong style={{ color: forecastBadge[marchForecast.forecast].color }}>
+              {forecastBadge[marchForecast.forecast].label}
+            </strong>
           </div>
         )}
 

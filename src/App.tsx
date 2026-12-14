@@ -28,7 +28,7 @@ import {
 } from './render/scene'
 import { ArmyDock } from './ui/ArmyDock'
 import { BattlePanel } from './ui/BattlePanel'
-import { MapOverlays } from './ui/MapOverlays'
+import { MapOverlays, type LootPopupItem } from './ui/MapOverlays'
 import { ProvincePanel } from './ui/ProvincePanel'
 import { RecruitModal } from './ui/RecruitModal'
 import { SetupModal } from './ui/SetupModal'
@@ -52,6 +52,7 @@ export const App = () => {
   const [hoveredProvinceId, setHoveredProvinceId] = useState<string | null>(null)
   const [overlayRegistry, setOverlayRegistry] = useState<OverlayRegistry | null>(null)
   const [selectionBox, setSelectionBox] = useState<SelectionBoxRect | null>(null)
+  const [lootPopups, setLootPopups] = useState<LootPopupItem[]>([])
   const [showTemplates, setShowTemplates] = useState(false)
   const [recruitProvinceId, setRecruitProvinceId] = useState<string | null>(null)
   const [showRecruit, setShowRecruit] = useState(false)
@@ -183,6 +184,18 @@ export const App = () => {
     if (newest.kind === 'combat') playSfx('clash')
     else if (newest.kind === 'conquest') playSfx('conquest')
     else if (newest.kind === 'retreat' || newest.kind === 'shatter') playSfx('retreat')
+
+    if (newest.loot && newest.provinceId) {
+      const popup: LootPopupItem = {
+        id: newest.id,
+        provinceId: newest.provinceId,
+        reward: newest.loot,
+      }
+      setLootPopups((prev) => [...prev, popup])
+      window.setTimeout(() => {
+        setLootPopups((prev) => prev.filter((item) => item.id !== popup.id))
+      }, 2800)
+    }
   }, [gameState.events])
 
   useEffect(() => {
@@ -305,6 +318,8 @@ export const App = () => {
         state={gameState}
         overlayRegistry={overlayRegistry}
         selectedSquadIds={selectedSquadIds}
+        hoveredProvinceId={hoveredProvinceId}
+        lootPopups={lootPopups}
         onSelectSquadGroup={handleSelectSquadGroup}
         onSelectBattle={handleSelectBattle}
       />

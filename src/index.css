@@ -297,6 +297,55 @@ body,
   color: #cbd5e1;
 }
 
+.forecast-pill {
+  position: relative;
+  transform: translate(-50%, -180%);
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1.5px solid;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.75);
+  pointer-events: none;
+}
+
+.loot-popup {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid #facc15;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 4px 18px rgba(250, 204, 21, 0.45);
+  pointer-events: none;
+  animation: floatLoot 2.7s ease-out forwards;
+}
+
+@keyframes floatLoot {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -60%) scale(0.85);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, -120%) scale(1.06);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -220%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -290%) scale(0.95);
+  }
+}
+
 .controls-hint {
   position: absolute;
   bottom: 10px;

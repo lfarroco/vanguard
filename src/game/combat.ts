@@ -1,10 +1,12 @@
 import type {
   Battle,
   BattleLogEntry,
+  CombatForecast,
   CombatPhase,
   Faction,
   FactionId,
   FormationTemplate,
+  GameState,
   Province,
   Squad,
   Vec2,
@@ -326,4 +328,71 @@ export const findRetreatProvince = (
 
   scored.sort((a, b) => b.score - a.score)
   return scored[0].id
+}
+
+export const estimateCombatOutcome = (
+  attackerSquadIds: string[],
+  targetProvinceId: string,
+  state: GameState,
+  suppliedByFaction: Record<FactionId, Set<string>>,
+): { forecast: CombatForecast; ratio: number } | null => {
+  const targetProv = state.provinces[targetProvinceId]
+  if (!targetProv) return null
+
+  const attackers = attackerSquadIds
+    .map((id) => state.squads[id])
+    .filter((s) => s && s.hp > 0 && s.org > 0)
+  if (attackers.length === 0) return null
+
+  const atkFactionId = attackers[0].factionId
+  const defenders = Object.values(state.squads).filter(
+    (s) =>
+      s.provinceId === targetProvinceId &&
+      s.factionId !== atkFactionId &&
+      s.status !== 'retreating' &&
+      s.hp > 0 &&
+      s.org > 0,
+  )
+  if (defenders.length === 0) return null
+
+  const defFactionId = defenders[0].factionId
+  const atkPower = computeSidePower(
+    attackers.map((s) => s.id),
+    state.squads,
+    state.templates,
+    suppliedByFaction[atkFactionId],
+    state.factions[atkFactionId].stance,
+  )
+  const defPower = computeSidePower(
+    defenders.map((s) => s.id),
+    state.squads,
+    state.templates,
+    suppliedByFaction[defFactionId],
+    state.factions[defFactionId].stance,
+  )
+
+  const terrainMod = TERRAIN_MODIFIERS[targetProv.terrain]
+  const fortDefBonus = targetProv.hasFort ? 0.2 : 0
+  const fortAtkPenalty = targetProv.hasFort ? 0.12 : 0
+  const totalDefBonus = terrainMod.defenseBonus + fortDefBonus
+  const totalAtkPenalty = terrainMod.attackerPenalty + fortAtkPenalty
+  const isFortified = terrainMod.isFortified || targetProv.hasFort
+  const siegeBreachRatio = isFortified ? Math.min(0.85, atkPower.siege * 0.024) : 0
+  const effectiveDefBonus = Math.max(0, totalDefBonus * (1 - siegeBreachRatio))
+  const effectiveAtkPenalty = Math.max(0, totalAtkPenalty * (1 - siegeBreachRatio))
+
+  const distinctOrigins = new Set(attackers.map((s) => s.provinceId)).size
+  const flankingMult = 1 + Math.min(0.6, Math.max(0, distinctOrigins - 1) * 0.25)
+
+  const atkOff = (atkPower.melee + atkPower.arcane * 1.1) * (1 - effectiveAtkPenalty) * flankingMult
+  const defOff = (defPower.melee + defPower.arcane * 1.1) * (1 + effectiveDefBonus * 0.45)
+
+  const atkScore = (atkOff + atkPower.breakthrough * 0.65) * (0.5 + atkPower.totalOrg / Math.max(1, atkPower.maxOrg) * 0.5)
+  const defScore = (defOff + defPower.defense * (1 + effectiveDefBonus) * 0.65) * (0.5 + defPower.totalOrg / Math.max(1, defPower.maxOrg) * 0.5)
+
+  const ratio = atkScore / Math.max(1, defScore)
+  const forecast: CombatForecast =
+    ratio >= 1.2 ? 'victory' : ratio >= 0.82 ? 'risky' : 'defeat'
+
+  return { forecast, ratio: Number(ratio.toFixed(2)) }
 }
