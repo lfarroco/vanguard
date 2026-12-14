@@ -28,7 +28,11 @@ const simMatchup = (
   const defSq = createSquadFromTemplate('def', 'Def', defTpl, provId)
   let squads = { atk: atkSq, def: defSq }
   const templates = { [atkTpl.id]: atkTpl, [defTpl.id]: defTpl }
-  const supplied = { valoria: new Set([provId]), ironhold: new Set([provId]) }
+  const supplied = {
+    valoria: new Set([provId]),
+    ironhold: new Set([provId]),
+    neutral: new Set([provId]),
+  }
   let battle: Battle = {
     id: 'b1',
     targetProvinceId: provId,

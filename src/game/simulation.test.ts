@@ -71,17 +71,24 @@ describe('halfway combat simulation', () => {
   })
 
   it('retreats defender and lets victorious attacker finish movement to conquer province', () => {
-    let state = createInitialGameState(1042)
+    let state = createInitialGameState(1042, 'standard', 0)
     const valoriaSquad = Object.values(state.squads).find((s) => s.factionId === 'valoria')!
     const originProv = state.provinces[valoriaSquad.provinceId]
     const enemyNeighborId = originProv.neighbors.find(
-      (nId) => state.provinces[nId].ownerId !== 'valoria',
+      (nId) => !TERRAIN_MODIFIERS[state.provinces[nId].terrain].isImpassable,
     )!
-    const enemyFaction = state.provinces[enemyNeighborId].ownerId
-    const enemySquad = Object.values(state.squads).find((s) => s.factionId === enemyFaction)!
+    const enemySquad = Object.values(state.squads).find((s) => s.factionId === 'ironhold')!
+    const ironholdRetreatId = state.provinces[enemyNeighborId].neighbors.find(
+      (nId) => nId !== originProv.id && !TERRAIN_MODIFIERS[state.provinces[nId].terrain].isImpassable,
+    )!
 
     state = {
       ...state,
+      provinces: {
+        ...state.provinces,
+        [enemyNeighborId]: { ...state.provinces[enemyNeighborId], ownerId: 'ironhold', campReward: null },
+        [ironholdRetreatId]: { ...state.provinces[ironholdRetreatId], ownerId: 'ironhold', campReward: null },
+      },
       squads: {
         [valoriaSquad.id]: { ...valoriaSquad, org: 120, maxOrg: 120, hp: 500, maxHp: 500 },
         [enemySquad.id]: {
@@ -194,7 +201,7 @@ describe('halfway combat simulation', () => {
   it('connects cities with sparse roads, blocks ground entry to impassable peaks, and applies off-road penalty', () => {
     const state = createInitialGameState(1042)
     expect(state.roadEdges.length).toBeGreaterThan(0)
-    expect(state.roadEdges.length).toBeLessThan(20)
+    expect(state.roadEdges.length).toBeLessThan(30)
 
     for (const [a, b] of state.roadEdges) {
       expect(TERRAIN_MODIFIERS[state.provinces[a].terrain].isImpassable).toBe(false)
@@ -305,11 +312,12 @@ describe('halfway combat simulation', () => {
 
     const isolatedProv = Object.values(state.provinces).find(
       (p) =>
-        p.ownerId === 'ironhold' &&
+        p.ownerId === 'neutral' &&
         !p.isCapital &&
+        !p.isControlPoint &&
         p.terrain !== 'citadel' &&
         !TERRAIN_MODIFIERS[p.terrain].isImpassable &&
-        p.neighbors.every((nId) => state.provinces[nId].ownerId === 'ironhold'),
+        p.neighbors.every((nId) => state.provinces[nId].ownerId !== 'valoria'),
     )
     if (isolatedProv) {
       const cutProvs = {
@@ -331,5 +339,39 @@ describe('halfway combat simulation', () => {
       expect(Number.isFinite(sq.hp)).toBe(true)
       expect(Number.isFinite(sq.org)).toBe(true)
     }
+  })
+
+  it('enforces truce between major powers while allowing neutral creep camp clearing for loot', () => {
+    let state = createInitialGameState(1042, 'standard', 120)
+
+    const valoriaProvs = Object.values(state.provinces).filter((p) => p.ownerId === 'valoria')
+    const ironholdProvs = Object.values(state.provinces).filter((p) => p.ownerId === 'ironhold')
+    expect(valoriaProvs).toHaveLength(1)
+    expect(ironholdProvs).toHaveLength(1)
+
+    const valoriaSquad = Object.values(state.squads).find((s) => s.factionId === 'valoria')!
+    const ironholdCapital = ironholdProvs[0]
+
+    const blockedState = issueMoveOrder(state, valoriaSquad.id, ironholdCapital.id)
+    expect(blockedState.squads[valoriaSquad.id].status).toBe('idle')
+
+    const banditProv = Object.values(state.provinces).find(
+      (p) =>
+        p.ownerId === 'neutral' &&
+        p.campReward?.tier === 'bandits' &&
+        state.provinces[valoriaSquad.provinceId].neighbors.includes(p.id),
+    )!
+    const goldBefore = state.factions.valoria.gold
+    state = issueMoveOrder(state, valoriaSquad.id, banditProv.id)
+    expect(state.squads[valoriaSquad.id].status).toBe('moving')
+
+    for (let i = 0; i < 90; i++) {
+      state = advanceTick(state)
+      if (state.provinces[banditProv.id].ownerId === 'valoria') break
+    }
+
+    expect(state.provinces[banditProv.id].ownerId).toBe('valoria')
+    expect(state.provinces[banditProv.id].campReward).toBeNull()
+    expect(state.factions.valoria.gold).toBeGreaterThan(goldBefore + 80)
   })
 })

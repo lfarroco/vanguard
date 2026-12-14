@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { getSquadWorldPosition } from '../game/simulation'
 import type { GameState, MapMode, Province, Squad, UnitTypeId, Vec2 } from '../game/types'
-import { TERRAIN_MODIFIERS, UNIT_TYPE_LIST } from '../game/units'
+import { ALL_UNIT_TYPE_LIST, TERRAIN_MODIFIERS } from '../game/units'
 
 export type SelectionBoxRect = {
   x1: number
@@ -86,7 +86,19 @@ const blendColors = (hexA: string, hexB: string, weightB: number): THREE.Color =
 }
 
 const getDominantUnit = (sq: Squad): UnitTypeId => {
-  const priority: UnitTypeId[] = ['gryphons', 'knights', 'mages', 'paladins', 'siege', 'archers', 'footmen']
+  const priority: UnitTypeId[] = [
+    'dragon',
+    'golems',
+    'ogres',
+    'bandits',
+    'gryphons',
+    'knights',
+    'mages',
+    'paladins',
+    'siege',
+    'archers',
+    'footmen',
+  ]
   let best: UnitTypeId = 'footmen'
   let bestCount = -1
   for (const u of priority) {
@@ -97,7 +109,7 @@ const getDominantUnit = (sq: Squad): UnitTypeId => {
     }
   }
   if (bestCount <= 0) {
-    for (const u of UNIT_TYPE_LIST) {
+    for (const u of ALL_UNIT_TYPE_LIST) {
       if ((sq.unitCounts[u] ?? 0) > 0) return u
     }
   }
@@ -453,7 +465,70 @@ const buildMiniSoldier = (
 ): THREE.Group => {
   const fig = new THREE.Group()
 
-  if (dominantUnit === 'gryphons') {
+  if (dominantUnit === 'dragon') {
+    const scaleMat = new THREE.MeshStandardMaterial({ color: '#b91c1c', flatShading: true, roughness: 0.6 })
+    const wingMat = new THREE.MeshStandardMaterial({ color: '#7f1d1d', flatShading: true, roughness: 0.7 })
+    const bellyMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', flatShading: true, roughness: 0.6 })
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.68), scaleMat)
+    body.position.set(0, 0.72, 0)
+    body.castShadow = true
+    fig.add(body)
+
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.44), bellyMat)
+    chest.position.set(0, 0.6, 0.04)
+    fig.add(chest)
+
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.36, 5), scaleMat)
+    head.position.set(0, 0.88, 0.46)
+    head.rotation.x = Math.PI / 2.2
+    fig.add(head)
+
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.05, 0.34), wingMat)
+    wingL.position.set(-0.46, 0.86, 0.02)
+    wingL.rotation.z = 0.25
+    fig.add(wingL)
+
+    const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.05, 0.34), wingMat)
+    wingR.position.set(0.46, 0.86, 0.02)
+    wingR.rotation.z = -0.25
+    fig.add(wingR)
+  } else if (dominantUnit === 'golems') {
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#64748b', flatShading: true, roughness: 0.9 })
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' })
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.22), stoneMat)
+    torso.position.y = 0.32
+    torso.castShadow = true
+    fig.add(torso)
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.16), stoneMat)
+    head.position.y = 0.56
+    fig.add(head)
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.04), glowMat)
+    eye.position.set(0, 0.56, 0.08)
+    fig.add(eye)
+  } else if (dominantUnit === 'ogres') {
+    const skinMat = new THREE.MeshStandardMaterial({ color: '#b45309', flatShading: true, roughness: 0.85 })
+    const torso = new THREE.Mesh(new THREE.DodecahedronGeometry(0.19, 0), skinMat)
+    torso.position.y = 0.3
+    torso.castShadow = true
+    fig.add(torso)
+    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.1, 0), skinMat)
+    head.position.y = 0.52
+    fig.add(head)
+    const club = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.025, 0.45, 5), woodMat)
+    club.position.set(0.18, 0.38, 0.08)
+    club.rotation.z = -0.35
+    fig.add(club)
+  } else if (dominantUnit === 'bandits') {
+    const cloakMat = new THREE.MeshStandardMaterial({ color: '#78350f', flatShading: true, roughness: 0.88 })
+    const body = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.38, 5), cloakMat)
+    body.position.y = 0.26
+    body.castShadow = true
+    fig.add(body)
+    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.085, 0), armorMat)
+    head.position.y = 0.5
+    fig.add(head)
+  } else if (dominantUnit === 'gryphons') {
     const bodyMat = new THREE.MeshStandardMaterial({ color: '#d97706', flatShading: true, roughness: 0.75 })
     const wingMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', flatShading: true, roughness: 0.7 })
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.36), bodyMat)
@@ -607,16 +682,18 @@ const buildSquadMesh = (
     bodyGroup.add(crew)
   } else {
     const formationOffsets =
-      dominantUnit === 'knights' || dominantUnit === 'gryphons'
-        ? [
-            [-0.22, 0.1],
-            [0.22, 0.1],
-          ]
-        : [
-            [-0.22, 0.12],
-            [0.22, 0.12],
-            [0, -0.16],
-          ]
+      dominantUnit === 'dragon'
+        ? [[0, 0]]
+        : dominantUnit === 'knights' || dominantUnit === 'gryphons' || dominantUnit === 'ogres'
+          ? [
+              [-0.22, 0.1],
+              [0.22, 0.1],
+            ]
+          : [
+              [-0.22, 0.12],
+              [0.22, 0.12],
+              [0, -0.16],
+            ]
 
     for (const [ox, oz] of formationOffsets) {
       const soldier = buildMiniSoldier(dominantUnit, armorMat, bannerMat, trimMat, woodMat)
@@ -981,8 +1058,8 @@ export const createSceneController = (
   let currentMapMode: MapMode = 'political'
   let hoveredProvId: string | null = null
 
-  const cameraTarget = new THREE.Vector3(0, 0, 0)
-  let cameraDistance = 26
+  const cameraTarget = new THREE.Vector3(-12, 0, 1)
+  let cameraDistance = 24
   let cameraAzimuth = 0
   const cameraPolar = 0.88
 
@@ -1100,13 +1177,13 @@ export const createSceneController = (
 
         cameraTarget.x = THREE.MathUtils.clamp(
           cameraTarget.x - (rightX * dx - forwardX * dy) * panSpeed,
-          -20,
-          20,
+          -25,
+          25,
         )
         cameraTarget.z = THREE.MathUtils.clamp(
           cameraTarget.z - (rightZ * dx - forwardZ * dy) * panSpeed,
-          -14,
-          14,
+          -16,
+          16,
         )
       }
       return
@@ -1211,12 +1288,19 @@ export const createSceneController = (
       const vis = provinceVisuals[prov.id]
       if (!vis) continue
       const ownerColor = currentState.factions[prov.ownerId].color
-      const glowBorderColor = prov.ownerId === 'valoria' ? '#38bdf8' : '#ef4444'
+      const glowBorderColor =
+        prov.ownerId === 'valoria'
+          ? '#38bdf8'
+          : prov.ownerId === 'ironhold'
+            ? '#ef4444'
+            : '#475569'
       const terrainColor = TERRAIN_MODIFIERS[prov.terrain].color
-      const isFrontline = prov.neighbors.some(
-        (nId) => currentState.provinces[nId]?.ownerId !== prov.ownerId,
-      )
-      const isEastern = prov.center.x > 0
+      const isFrontline =
+        prov.ownerId !== 'neutral' &&
+        prov.neighbors.some(
+          (nId) => currentState.provinces[nId]?.ownerId !== prov.ownerId,
+        )
+      const isEastern = prov.center.x > 4
 
       const terrainRegional = isEastern
         ? blendColors(terrainColor, '#4a3d3f', 0.35)
@@ -1225,7 +1309,9 @@ export const createSceneController = (
       const base = TERRAIN_MODIFIERS[prov.terrain].isImpassable
         ? new THREE.Color('#475569')
         : currentMapMode === 'political'
-          ? blendColors(ownerColor, '#1e293b', 0.2)
+          ? prov.ownerId === 'neutral'
+            ? blendColors('#4e5d52', terrainColor, 0.22)
+            : blendColors(ownerColor, '#1e293b', 0.2)
           : terrainRegional
 
       if (prov.id === currentSelectedProv) {
@@ -1557,8 +1643,8 @@ export const createSceneController = (
     if (pressedKeys.has('q')) cameraAzimuth -= 1.3 * dt
     if (pressedKeys.has('e')) cameraAzimuth += 1.3 * dt
 
-    cameraTarget.x = THREE.MathUtils.clamp(cameraTarget.x, -20, 20)
-    cameraTarget.z = THREE.MathUtils.clamp(cameraTarget.z, -14, 14)
+    cameraTarget.x = THREE.MathUtils.clamp(cameraTarget.x, -25, 25)
+    cameraTarget.z = THREE.MathUtils.clamp(cameraTarget.z, -16, 16)
     updateCameraTransform()
 
     for (const c of clouds) {
@@ -1644,8 +1730,8 @@ export const createSceneController = (
     },
     overlayRegistry,
     focusPosition: (pos) => {
-      cameraTarget.x = THREE.MathUtils.clamp(pos.x, -20, 20)
-      cameraTarget.z = THREE.MathUtils.clamp(pos.z, -14, 14)
+      cameraTarget.x = THREE.MathUtils.clamp(pos.x, -25, 25)
+      cameraTarget.z = THREE.MathUtils.clamp(pos.z, -16, 16)
     },
     dispose: () => {
       cancelAnimationFrame(rafId)

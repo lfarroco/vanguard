@@ -31,6 +31,30 @@ export const FactionFlag = ({ factionId, width = 22, height = 15 }: FactionFlagP
     )
   }
 
+  if (factionId === 'neutral') {
+    return (
+      <svg
+        width={width}
+        height={height}
+        viewBox="0 0 36 24"
+        style={{
+          borderRadius: 2,
+          border: '1px solid rgba(203,213,225,0.45)',
+          boxShadow: '0 1px 3px rgba(0,0,0,0.6)',
+          flexShrink: 0,
+          display: 'block',
+        }}
+      >
+        <rect width="36" height="24" fill="#334155" />
+        <polygon points="0,0 36,24 0,24" fill="#475569" />
+        <circle cx="18" cy="11" r="5" fill="#cbd5e1" />
+        <circle cx="16.2" cy="10.5" r="1.2" fill="#1e293b" />
+        <circle cx="19.8" cy="10.5" r="1.2" fill="#1e293b" />
+        <rect x="15.5" y="15.5" width="5" height="2.4" rx="0.6" fill="#cbd5e1" />
+      </svg>
+    )
+  }
+
   return (
     <svg
       width={width}

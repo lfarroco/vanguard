@@ -1,10 +1,31 @@
-export type FactionId = 'valoria' | 'ironhold'
+export type FactionId = 'valoria' | 'ironhold' | 'neutral'
 
 export type MapMode = 'political' | 'terrain'
 
 export type TerrainType = 'plains' | 'forest' | 'hills' | 'mountains' | 'peaks' | 'marsh' | 'citadel'
 
-export type UnitTypeId = 'footmen' | 'knights' | 'archers' | 'mages' | 'paladins' | 'siege' | 'gryphons'
+export type UnitTypeId =
+  | 'footmen'
+  | 'knights'
+  | 'archers'
+  | 'mages'
+  | 'paladins'
+  | 'siege'
+  | 'gryphons'
+  | 'bandits'
+  | 'ogres'
+  | 'golems'
+  | 'dragon'
+
+export type CampTier = 'bandits' | 'ogres' | 'golems' | 'dragon'
+
+export type CampReward = {
+  tier: CampTier
+  label: string
+  gold: number
+  mana: number
+  manpower: number
+}
 
 export type RealmStance = 'balanced' | 'vanguard' | 'bulwark' | 'arcane'
 
@@ -85,9 +106,11 @@ export type Province = {
   manpowerIncome: number
   elevation: number
   isCapital: boolean
+  isControlPoint: boolean
   hasFort: boolean
   hasMarket: boolean
   hasSpire: boolean
+  campReward: CampReward | null
 }
 
 export type SquadStatus = 'idle' | 'moving' | 'fighting' | 'retreating'
@@ -188,6 +211,7 @@ export type GameEvent = {
 
 export type GameState = {
   tick: number
+  truceEndTick: number
   paused: boolean
   speed: 1 | 2 | 3 | 5
   difficulty: Difficulty

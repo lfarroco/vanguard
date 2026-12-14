@@ -43,9 +43,13 @@ export const TopBar = ({
     (p) => !TERRAIN_MODIFIERS[p.terrain].isImpassable,
   )
   const ownedProvs = passableProvs.filter((p) => p.ownerId === state.playerFactionId)
-  const totalProvs = passableProvs.length
-  const enemyProvCount = totalProvs - ownedProvs.length
-  const playerShare = Math.round((ownedProvs.length / Math.max(1, totalProvs)) * 100)
+  const enemyProvs = passableProvs.filter((p) => p.ownerId === 'ironhold')
+  const enemyProvCount = enemyProvs.length
+  const totalControlled = Math.max(1, ownedProvs.length + enemyProvCount)
+  const playerShare = Math.round((ownedProvs.length / totalControlled) * 100)
+  const truceTicksLeft = Math.max(0, state.truceEndTick - state.tick)
+  const truceDaysLeft = Math.ceil((truceTicksLeft * 4) / 24)
+  const inTruce = truceTicksLeft > 0
   const playerSquads = Object.values(state.squads).filter(
     (s) => s.factionId === state.playerFactionId,
   )
@@ -74,7 +78,7 @@ export const TopBar = ({
           </div>
           <Tooltip
             title="War Balance"
-            body={`${player.name} holds ${ownedProvs.length} provinces vs ${enemy.name}'s ${enemyProvCount}. Conquer all ${totalProvs} provinces to win.`}
+            body={`${player.name} holds ${ownedProvs.length} provinces vs ${enemy.name}'s ${enemyProvCount}. Capture the enemy Capital Castle or control 72% of the realm to win.`}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
               <span style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa' }}>{ownedProvs.length}</span>
@@ -148,6 +152,32 @@ export const TopBar = ({
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Tooltip
+          title={inTruce ? 'Buildup Truce Active' : 'Total War'}
+          body={
+            inTruce
+              ? `Valoria and Ironhold cannot attack each other for ${truceDaysLeft} more days (${truceTicksLeft} ticks). Clear Neutral Creep Camps for loot, seize Control Points, and raise your army!`
+              : 'The truce has ended! Invade Ironhold territory and capture Obsidian Gate to win.'
+          }
+        >
+          <div
+            style={{
+              padding: '5px 9px',
+              borderRadius: 6,
+              fontSize: 11,
+              fontWeight: 700,
+              border: inTruce
+                ? '1px solid rgba(56,189,248,0.55)'
+                : '1px solid rgba(239,68,68,0.7)',
+              background: inTruce ? 'rgba(14,116,144,0.35)' : 'rgba(153,27,27,0.55)',
+              color: inTruce ? '#bae6fd' : '#fecaca',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {inTruce ? `🕊 Truce · ${truceDaysLeft}d` : '⚔ AT WAR'}
+          </div>
+        </Tooltip>
+
         <div
           style={{
             padding: '5px 10px',

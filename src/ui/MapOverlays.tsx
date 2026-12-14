@@ -87,6 +87,7 @@ export const MapOverlays = ({
   const suppliedByFaction: Record<FactionId, Set<string>> = {
     valoria: computeSuppliedProvinces('valoria', state.provinces),
     ironhold: computeSuppliedProvinces('ironhold', state.provinces),
+    neutral: new Set<string>(Object.keys(state.provinces)),
   }
 
   return (

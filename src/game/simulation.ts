@@ -77,16 +77,31 @@ const pushEvent = (
   return [next, ...events].slice(0, 30)
 }
 
+export const isTruceActive = (state: GameState): boolean => state.tick < state.truceEndTick
+
+export const isBlockedByTruce = (
+  moverFactionId: FactionId,
+  targetOwnerId: FactionId,
+  truceActive: boolean,
+): boolean => {
+  if (!truceActive) return false
+  if (moverFactionId === 'neutral' || targetOwnerId === 'neutral') return false
+  return moverFactionId !== targetOwnerId
+}
+
 export const findProvincePath = (
   startId: string,
   goalId: string,
   provinces: Record<string, Province>,
   roadEdges: Array<[string, string]> = [],
   isFlying = false,
+  moverFactionId?: FactionId,
+  truceActive = false,
 ): string[] => {
   if (startId === goalId) return []
   const goalProv = provinces[goalId]
   if (!goalProv || (!isFlying && TERRAIN_MODIFIERS[goalProv.terrain].isImpassable)) return []
+  if (moverFactionId && isBlockedByTruce(moverFactionId, goalProv.ownerId, truceActive)) return []
 
   const dist: Record<string, number> = { [startId]: 0 }
   const prev: Record<string, string | null> = { [startId]: null }
@@ -118,6 +133,10 @@ export const findProvincePath = (
     if (!current) continue
     for (const neighborId of current.neighbors) {
       if (!unvisited.has(neighborId)) continue
+      const nProv = provinces[neighborId]
+      if (moverFactionId && nProv && isBlockedByTruce(moverFactionId, nProv.ownerId, truceActive)) {
+        continue
+      }
       const stepCost = computeEdgeMoveCost(bestId, neighborId, provinces, roadEdges, isFlying)
       if (!Number.isFinite(stepCost)) continue
       const alt = bestDist + stepCost
@@ -137,6 +156,7 @@ export const issueMoveOrder = (
 ): GameState => {
   const sq = state.squads[squadId]
   if (!sq) return state
+  if (sq.factionId === 'neutral') return state
   if (sq.status === 'retreating' || sq.status === 'fighting') return state
   if (sq.provinceId === targetProvinceId) return state
 
@@ -147,6 +167,8 @@ export const issueMoveOrder = (
     state.provinces,
     state.roadEdges,
     isFlying,
+    sq.factionId,
+    isTruceActive(state),
   )
   if (path.length === 0) return state
 
@@ -311,7 +333,7 @@ const handleBrokenDefender = (
   provinces: Record<string, Province>,
   squads: Record<string, Squad>,
 ): { squad: Squad | null; shattered: boolean; retreatToName: string | null } => {
-  if (sq.hp <= 0) {
+  if (sq.hp <= 0 || sq.factionId === 'neutral') {
     return { squad: null, shattered: true, retreatToName: null }
   }
   const retreatTargetId = findRetreatProvince(sq.provinceId, sq.factionId, provinces, squads)
@@ -346,7 +368,7 @@ export const computeSuppliedProvinces = (
   const hubs = Object.values(provinces).filter(
     (p) =>
       p.ownerId === factionId &&
-      (p.isCapital || p.terrain === 'citadel') &&
+      (p.isCapital || p.terrain === 'citadel' || p.isControlPoint) &&
       !TERRAIN_MODIFIERS[p.terrain].isImpassable,
   )
   const supplied = new Set<string>()
@@ -461,14 +483,27 @@ export const advanceTick = (state: GameState): GameState => {
   const suppliedByFaction: Record<FactionId, Set<string>> = {
     valoria: computeSuppliedProvinces('valoria', provinces),
     ironhold: computeSuppliedProvinces('ironhold', provinces),
+    neutral: new Set<string>(Object.keys(provinces)),
+  }
+
+  if (nextTick === state.truceEndTick) {
+    events = pushEvent(
+      events,
+      nextTick,
+      nextEntityId++,
+      'THE TRUCE HAS ENDED! Full war between Valoria and Ironhold begins!',
+      'combat',
+    )
   }
 
   if (nextTick % 6 === 0) {
     const incomeMap: Record<FactionId, { gold: number; mana: number; manpower: number }> = {
       valoria: { gold: 0, mana: 0, manpower: 0 },
       ironhold: { gold: 0, mana: 0, manpower: 0 },
+      neutral: { gold: 0, mana: 0, manpower: 0 },
     }
     for (const prov of Object.values(provinces)) {
+      if (prov.ownerId === 'neutral') continue
       const inc = incomeMap[prov.ownerId]
       inc.gold += prov.goldIncome + (prov.hasMarket ? 6 : 0)
       inc.mana += prov.manaIncome + (prov.hasSpire ? 6 : 0)
@@ -476,7 +511,7 @@ export const advanceTick = (state: GameState): GameState => {
     }
     const aiMult =
       state.difficulty === 'brutal' ? 1.3 : state.difficulty === 'skirmish' ? 0.8 : 1.0
-    for (const fId of Object.keys(factions) as FactionId[]) {
+    for (const fId of ['valoria', 'ironhold'] as FactionId[]) {
       const f = factions[fId]
       const inc = incomeMap[fId]
       const stance = STANCE_DEFINITIONS[f.stance]
@@ -526,7 +561,7 @@ export const advanceTick = (state: GameState): GameState => {
 
   for (const sqId of Object.keys(squads)) {
     const sq = squads[sqId]
-    if (sq.status !== 'idle') continue
+    if (sq.status !== 'idle' || sq.factionId === 'neutral') continue
     const faction = factions[sq.factionId]
     const stance = STANCE_DEFINITIONS[faction.stance]
     const prov = provinces[sq.provinceId]
@@ -727,6 +762,12 @@ export const advanceTick = (state: GameState): GameState => {
 
     if (sq.status !== 'moving') continue
 
+    const truceNow = nextTick < state.truceEndTick
+    if (isBlockedByTruce(sq.factionId, targetProv.ownerId, truceNow)) {
+      squads[sqId] = { ...sq, status: 'idle', movement: null }
+      continue
+    }
+
     const prevProgress = sq.movement.progress
     const nextProgress = prevProgress + baseStep
 
@@ -830,19 +871,40 @@ export const advanceTick = (state: GameState): GameState => {
     if (nextProgress >= 1) {
       const remainingPath = sq.movement.queuedPath
       if (targetProv.ownerId !== sq.factionId) {
+        const reward = targetProv.campReward
         provinces[targetProv.id] = {
           ...targetProv,
           ownerId: sq.factionId,
+          campReward: null,
         }
         stats.provincesConquered[sq.factionId] += 1
-        events = pushEvent(
-          events,
-          nextTick,
-          nextEntityId++,
-          `${factions[sq.factionId].name} conquered ${targetProv.name}!`,
-          'conquest',
-          targetProv.id,
-        )
+
+        if (reward && sq.factionId !== 'neutral') {
+          const f = factions[sq.factionId]
+          factions[sq.factionId] = {
+            ...f,
+            gold: f.gold + reward.gold,
+            mana: f.mana + reward.mana,
+            manpower: f.manpower + reward.manpower,
+          }
+          events = pushEvent(
+            events,
+            nextTick,
+            nextEntityId++,
+            `${f.name} cleared ${reward.label} in ${targetProv.name}! (+${reward.gold}g, +${reward.mana}✦, +${reward.manpower}mp)`,
+            'conquest',
+            targetProv.id,
+          )
+        } else {
+          events = pushEvent(
+            events,
+            nextTick,
+            nextEntityId++,
+            `${factions[sq.factionId].name} claimed ${targetProv.name}!`,
+            'conquest',
+            targetProv.id,
+          )
+        }
       }
       if (remainingPath.length > 0) {
         const [nextHop, ...afterNext] = remainingPath
@@ -919,12 +981,21 @@ export const advanceTick = (state: GameState): GameState => {
   const countsByFaction: Record<FactionId, number> = {
     valoria: 0,
     ironhold: 0,
+    neutral: 0,
   }
   for (const p of passableProvinces) {
     countsByFaction[p.ownerId] += 1
   }
-  for (const fId of Object.keys(countsByFaction) as FactionId[]) {
-    if (countsByFaction[fId] === passableProvinces.length) {
+  const winThreshold = Math.ceil(passableProvinces.length * 0.72)
+  for (const fId of ['valoria', 'ironhold'] as FactionId[]) {
+    const enemyId: FactionId = fId === 'valoria' ? 'ironhold' : 'valoria'
+    const enemyHasCapital = Object.values(nextState.provinces).some(
+      (p) => p.isCapital && p.ownerId === enemyId,
+    )
+    if (
+      countsByFaction[fId] >= winThreshold ||
+      (nextTick >= nextState.truceEndTick && !enemyHasCapital)
+    ) {
       nextState = { ...nextState, winnerFactionId: fId, paused: true }
       break
     }

@@ -1,4 +1,5 @@
 import type {
+  CampTier,
   Difficulty,
   Faction,
   FactionId,
@@ -9,7 +10,15 @@ import type {
   TerrainType,
   Vec2,
 } from './types'
-import { computeTemplateStats, createDefaultTemplates, TERRAIN_MODIFIERS } from './units'
+import {
+  CAMP_REWARDS,
+  computeTemplateStats,
+  createDefaultTemplates,
+  createNeutralTemplates,
+  TERRAIN_MODIFIERS,
+} from './units'
+
+export const DEFAULT_TRUCE_TICKS = 120
 
 const createSeededRandom = (seed: number): (() => number) => {
   let state = seed >>> 0
@@ -64,7 +73,7 @@ const createIslandBounds = (radiusX: number, radiusZ: number, sides: number, rng
   const pts: Vec2[] = []
   for (let i = 0; i < sides; i++) {
     const angle = (i / sides) * Math.PI * 2
-    const wobble = 0.88 + rng() * 0.22
+    const wobble = 0.9 + rng() * 0.18
     pts.push({
       x: Math.cos(angle) * radiusX * wobble,
       z: Math.sin(angle) * radiusZ * wobble,
@@ -90,7 +99,7 @@ const shareEdge = (polyA: Vec2[], polyB: Vec2[]): boolean => {
     for (const b of polyB) {
       const dx = a.x - b.x
       const dz = a.z - b.z
-      if (dx * dx + dz * dz < 0.08) {
+      if (dx * dx + dz * dz < 0.09) {
         sharedVertices += 1
         if (sharedVertices >= 2) return true
         break
@@ -100,67 +109,59 @@ const shareEdge = (polyA: Vec2[], polyB: Vec2[]): boolean => {
   return false
 }
 
-const PROVINCE_NAMES: string[] = [
-  'Valenhold',
-  'Sunspire',
-  'Westmarch',
-  'Oakhaven',
-  'Silverbrook',
-  'Gilded Vale',
-  'Ironcrag',
-  'Frostpeak',
-  'Ashenford',
-  'Redwatch',
-  'Hammerfall',
-  'Dreadmoor',
-  'Thornwood',
-  'Emerald Glade',
-  'Willowfen',
-  'Briarheart',
-  'Starleaf',
-  'Mossridge',
-  'Obsidian Gate',
-  'Shadowmere',
-  'Voidspire',
-  'Nighthollow',
-  'Cinderfell',
-  'Crownreach',
-]
-
 type SiteSeed = {
+  name: string
   x: number
   z: number
   ownerId: FactionId
   terrain: TerrainType
   isCapital: boolean
+  isControlPoint: boolean
+  camp: CampTier | null
 }
 
 const SITE_SEEDS: SiteSeed[] = [
-  { x: -13.5, z: 7.2, ownerId: 'valoria', terrain: 'citadel', isCapital: true },
-  { x: -12.8, z: 1.5, ownerId: 'valoria', terrain: 'plains', isCapital: false },
-  { x: -7.5, z: 8.8, ownerId: 'valoria', terrain: 'hills', isCapital: false },
-  { x: -7.2, z: 3.4, ownerId: 'valoria', terrain: 'plains', isCapital: false },
-  { x: -2.2, z: 7.4, ownerId: 'valoria', terrain: 'forest', isCapital: false },
-  { x: -2.4, z: 1.8, ownerId: 'valoria', terrain: 'hills', isCapital: false },
-  { x: -12.5, z: -7.0, ownerId: 'valoria', terrain: 'citadel', isCapital: false },
-  { x: -7.0, z: -8.5, ownerId: 'valoria', terrain: 'peaks', isCapital: false },
-  { x: -7.4, z: -2.8, ownerId: 'valoria', terrain: 'hills', isCapital: false },
-  { x: -2.0, z: -7.5, ownerId: 'valoria', terrain: 'mountains', isCapital: false },
-  { x: -2.2, z: -2.5, ownerId: 'valoria', terrain: 'plains', isCapital: false },
-  { x: -13.2, z: -2.6, ownerId: 'valoria', terrain: 'marsh', isCapital: false },
+  { name: 'Valenhold', x: -18.2, z: 0.4, ownerId: 'valoria', terrain: 'citadel', isCapital: true, isControlPoint: true, camp: null },
+  { name: 'Sunspire', x: -13.4, z: 0.6, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
+  { name: 'Oakhaven', x: -15.4, z: 6.2, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Dreadmoor', x: -15.6, z: -5.6, ownerId: 'neutral', terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Westmarch', x: -10.5, z: 10.0, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Ironcrag', x: -10.4, z: -9.8, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
 
-  { x: 13.0, z: 7.0, ownerId: 'ironhold', terrain: 'citadel', isCapital: false },
-  { x: 7.5, z: 8.4, ownerId: 'ironhold', terrain: 'forest', isCapital: false },
-  { x: 7.2, z: 3.0, ownerId: 'ironhold', terrain: 'forest', isCapital: false },
-  { x: 2.6, z: 7.6, ownerId: 'ironhold', terrain: 'marsh', isCapital: false },
-  { x: 13.2, z: 1.8, ownerId: 'ironhold', terrain: 'plains', isCapital: false },
-  { x: 2.5, z: 2.2, ownerId: 'ironhold', terrain: 'plains', isCapital: false },
-  { x: 13.0, z: -7.0, ownerId: 'ironhold', terrain: 'citadel', isCapital: true },
-  { x: 7.4, z: -8.2, ownerId: 'ironhold', terrain: 'peaks', isCapital: false },
-  { x: 7.2, z: -2.8, ownerId: 'ironhold', terrain: 'hills', isCapital: false },
-  { x: 13.0, z: -2.4, ownerId: 'ironhold', terrain: 'marsh', isCapital: false },
-  { x: 2.6, z: -7.2, ownerId: 'ironhold', terrain: 'hills', isCapital: false },
-  { x: 2.4, z: -2.2, ownerId: 'ironhold', terrain: 'citadel', isCapital: false },
+  { name: 'Silverbrook', x: -9.4, z: 4.8, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Ashenford', x: -9.6, z: -4.2, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Frostpeak', x: -5.2, z: -10.4, ownerId: 'neutral', terrain: 'peaks', isCapital: false, isControlPoint: false, camp: null },
+  { name: 'Silverkeep', x: -5.4, z: 9.6, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
+  { name: 'Gilded Vale', x: -5.0, z: 3.4, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Hammerfall', x: -5.2, z: -3.2, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'ogres' },
+
+  { name: 'Redwatch', x: -0.4, z: -10.2, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Cinderfell', x: -0.2, z: -4.8, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'golems' },
+  { name: 'Crownreach', x: 0.0, z: 0.0, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'dragon' },
+  { name: 'Briarheart', x: 0.2, z: 5.0, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'golems' },
+  { name: 'Titans Spine', x: 0.4, z: 10.4, ownerId: 'neutral', terrain: 'peaks', isCapital: false, isControlPoint: false, camp: null },
+
+  { name: 'Mossridge', x: 5.0, z: 3.2, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Voidspire', x: 5.2, z: -3.4, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Shadowmere', x: 5.2, z: -10.2, ownerId: 'neutral', terrain: 'peaks', isCapital: false, isControlPoint: false, camp: null },
+  { name: 'Emerald Glade', x: 5.4, z: 9.6, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Willowfen', x: 9.6, z: 4.4, ownerId: 'neutral', terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Nighthollow', x: 9.4, z: -4.6, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
+
+  { name: 'Thornwood', x: 10.4, z: 9.8, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
+  { name: 'Dreadspire', x: 10.6, z: -9.8, ownerId: 'neutral', terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
+  { name: 'Starleaf', x: 15.4, z: 5.8, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Ashwatch', x: 15.6, z: -6.0, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Cinderplains', x: 13.4, z: -0.4, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
+  { name: 'Obsidian Gate', x: 18.2, z: -0.4, ownerId: 'ironhold', terrain: 'citadel', isCapital: true, isControlPoint: true, camp: null },
+
+  { name: 'Greenhollow', x: -18.8, z: 6.4, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
+  { name: 'Mistwood', x: -18.8, z: -6.2, ownerId: 'neutral', terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Stonereach', x: -14.2, z: 10.4, ownerId: 'neutral', terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Wolfcrag', x: -14.2, z: -10.2, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { name: 'Scorchfield', x: 18.8, z: 6.0, ownerId: 'neutral', terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
+  { name: 'Brimstone', x: 18.8, z: -6.2, ownerId: 'neutral', terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { name: 'Redcliff', x: 14.4, z: -10.2, ownerId: 'neutral', terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
 ]
 
 const TERRAIN_ELEVATION: Record<TerrainType, number> = {
@@ -168,22 +169,22 @@ const TERRAIN_ELEVATION: Record<TerrainType, number> = {
   plains: 0.65,
   forest: 0.72,
   hills: 0.96,
-  citadel: 0.88,
+  citadel: 0.92,
   mountains: 1.25,
-  peaks: 1.52,
+  peaks: 1.54,
 }
 
 const TERRAIN_ECONOMY: Record<
   TerrainType,
   { gold: number; mana: number; manpower: number }
 > = {
-  plains: { gold: 5, mana: 1, manpower: 8 },
-  forest: { gold: 4, mana: 3, manpower: 6 },
-  hills: { gold: 6, mana: 2, manpower: 5 },
-  mountains: { gold: 4, mana: 4, manpower: 3 },
+  plains: { gold: 6, mana: 2, manpower: 9 },
+  forest: { gold: 5, mana: 4, manpower: 7 },
+  hills: { gold: 7, mana: 3, manpower: 6 },
+  mountains: { gold: 5, mana: 5, manpower: 4 },
   peaks: { gold: 0, mana: 2, manpower: 0 },
-  marsh: { gold: 3, mana: 5, manpower: 4 },
-  citadel: { gold: 10, mana: 5, manpower: 12 },
+  marsh: { gold: 4, mana: 6, manpower: 5 },
+  citadel: { gold: 14, mana: 8, manpower: 16 },
 }
 
 export const createInitialFactions = (): Record<FactionId, Faction> => ({
@@ -194,9 +195,9 @@ export const createInitialFactions = (): Record<FactionId, Faction> => ({
     color: '#3b82f6',
     secondaryColor: '#facc15',
     emblem: '♛',
-    gold: 320,
-    mana: 110,
-    manpower: 650,
+    gold: 260,
+    mana: 95,
+    manpower: 520,
     stance: 'balanced',
     isPlayer: true,
   },
@@ -207,9 +208,22 @@ export const createInitialFactions = (): Record<FactionId, Faction> => ({
     color: '#dc2626',
     secondaryColor: '#e2e8f0',
     emblem: '⚔',
-    gold: 300,
-    mana: 110,
-    manpower: 620,
+    gold: 260,
+    mana: 95,
+    manpower: 520,
+    stance: 'balanced',
+    isPlayer: false,
+  },
+  neutral: {
+    id: 'neutral',
+    name: 'Untamed Wilds',
+    title: 'Neutral Frontier',
+    color: '#64748b',
+    secondaryColor: '#cbd5e1',
+    emblem: '☠',
+    gold: 0,
+    mana: 0,
+    manpower: 0,
     stance: 'balanced',
     isPlayer: false,
   },
@@ -217,12 +231,12 @@ export const createInitialFactions = (): Record<FactionId, Faction> => ({
 
 export const generateProvinces = (seed = 1042): Record<string, Province> => {
   const rng = createSeededRandom(seed)
-  const bounds = createIslandBounds(18.5, 12.6, 16, rng)
+  const bounds = createIslandBounds(23.5, 14.8, 18, rng)
 
   const jitteredSites = SITE_SEEDS.map((s) => ({
     ...s,
-    x: s.x + (rng() - 0.5) * 1.1,
-    z: s.z + (rng() - 0.5) * 0.9,
+    x: s.x + (rng() - 0.5) * 0.9,
+    z: s.z + (rng() - 0.5) * 0.8,
   }))
 
   const polygons: Vec2[][] = jitteredSites.map((site, i) => {
@@ -247,11 +261,11 @@ export const generateProvinces = (seed = 1042): Record<string, Province> => {
     const polygon = polygons[i]
     const center = polygonCentroid(polygon)
     const econ = TERRAIN_ECONOMY[site.terrain]
-    const capitalMult = site.isCapital ? 1.5 : 1
+    const capitalMult = site.isCapital ? 1.8 : site.isControlPoint ? 1.35 : 1
 
     provinces[id] = {
       id,
-      name: PROVINCE_NAMES[i] ?? `March ${i + 1}`,
+      name: site.name,
       ownerId: site.ownerId,
       terrain: site.terrain,
       center,
@@ -262,9 +276,11 @@ export const generateProvinces = (seed = 1042): Record<string, Province> => {
       manpowerIncome: Math.round(econ.manpower * capitalMult),
       elevation: TERRAIN_ELEVATION[site.terrain] + (site.isCapital ? 0.14 : 0),
       isCapital: site.isCapital,
+      isControlPoint: site.isControlPoint,
       hasFort: false,
       hasMarket: false,
       hasSpire: false,
+      campReward: site.camp ? { ...CAMP_REWARDS[site.camp] } : null,
     }
   }
 
@@ -358,7 +374,7 @@ export const generateCityRoads = (
   provinces: Record<string, Province>,
 ): Array<[string, string]> => {
   const cities = Object.values(provinces)
-    .filter((p) => p.terrain === 'citadel' || p.isCapital)
+    .filter((p) => p.terrain === 'citadel' || p.isCapital || p.isControlPoint)
     .map((p) => p.id)
 
   if (cities.length < 2) return []
@@ -406,6 +422,7 @@ export const generateCityRoads = (
 export const createInitialGameState = (
   seed = 1042,
   difficulty: Difficulty = 'standard',
+  truceEndTick = DEFAULT_TRUCE_TICKS,
 ): GameState => {
   const factions = createInitialFactions()
   const provinces = generateProvinces(seed)
@@ -414,38 +431,42 @@ export const createInitialGameState = (
   const squads: Record<string, Squad> = {}
   let nextEntityId = 1
 
-  const factionIds: FactionId[] = ['valoria', 'ironhold']
-  for (const factionId of factionIds) {
+  for (const tpl of createNeutralTemplates()) {
+    templates[tpl.id] = tpl
+  }
+
+  const playableFactions: FactionId[] = ['valoria', 'ironhold']
+  for (const factionId of playableFactions) {
     const defaults = createDefaultTemplates(factionId)
     for (const tpl of defaults) {
       templates[tpl.id] = tpl
     }
 
-    const ownedProvinces = Object.values(provinces).filter(
-      (p) => p.ownerId === factionId && !TERRAIN_MODIFIERS[p.terrain].isImpassable,
-    )
-    const borderProvinces = ownedProvinces.filter((p) =>
-      p.neighbors.some(
-        (nId) =>
-          provinces[nId].ownerId !== factionId &&
-          !TERRAIN_MODIFIERS[provinces[nId].terrain].isImpassable,
-      ),
-    )
-    const spawnTargets = borderProvinces.length >= 3 ? borderProvinces : ownedProvinces
+    const capital = Object.values(provinces).find(
+      (p) => p.ownerId === factionId && p.isCapital,
+    )!
 
-    const initialTemplates = [defaults[0], defaults[1], defaults[2], defaults[0]]
-    const spawnIndices = [0, 0, 1, 2]
-    initialTemplates.forEach((tpl, idx) => {
-      const prov = spawnTargets[spawnIndices[idx] % spawnTargets.length]
+    const starterTemplates = [defaults[0], defaults[1]]
+    starterTemplates.forEach((tpl, idx) => {
       const squadId = `sq-${nextEntityId++}`
-      const suffix = idx === 0 ? 'st' : idx === 1 ? 'nd' : idx === 2 ? 'rd' : 'th'
+      const suffix = idx === 0 ? 'st' : 'nd'
       const squadName = `${idx + 1}${suffix} ${tpl.name}`
-      squads[squadId] = createSquadFromTemplate(squadId, squadName, tpl, prov.id)
+      squads[squadId] = createSquadFromTemplate(squadId, squadName, tpl, capital.id)
     })
+  }
+
+  for (const prov of Object.values(provinces)) {
+    if (prov.ownerId !== 'neutral' || !prov.campReward) continue
+    const tplId = `neutral-${prov.campReward.tier}`
+    const tpl = templates[tplId]
+    if (!tpl) continue
+    const sqId = `sq-${nextEntityId++}`
+    squads[sqId] = createSquadFromTemplate(sqId, tpl.name, tpl, prov.id)
   }
 
   return {
     tick: 0,
+    truceEndTick,
     paused: true,
     speed: 2,
     difficulty,
@@ -462,15 +483,15 @@ export const createInitialGameState = (
       {
         id: 'evt-0',
         tick: 0,
-        text: 'The banners are raised. Select a squad and right-click any province to march!',
+        text: `Truce active for ${Math.round((truceEndTick * 4) / 24)} days! Expand from Valenhold, clear neutral Bandit camps for loot, and prepare for war.`,
         kind: 'recruit',
       },
     ],
     stats: {
-      battlesWon: { valoria: 0, ironhold: 0 },
-      provincesConquered: { valoria: 0, ironhold: 0 },
-      squadsRaised: { valoria: 0, ironhold: 0 },
-      squadsShattered: { valoria: 0, ironhold: 0 },
+      battlesWon: { valoria: 0, ironhold: 0, neutral: 0 },
+      provincesConquered: { valoria: 0, ironhold: 0, neutral: 0 },
+      squadsRaised: { valoria: 0, ironhold: 0, neutral: 0 },
+      squadsShattered: { valoria: 0, ironhold: 0, neutral: 0 },
     },
     nextEntityId,
     winnerFactionId: null,

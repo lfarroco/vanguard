@@ -1,6 +1,6 @@
 import { computeSuppliedProvinces, HALFWAY_THRESHOLD } from '../game/simulation'
 import type { GameState } from '../game/types'
-import { computeTemplateStats, isTemplateFlying, UNIT_TYPE_LIST, UNIT_TYPES } from '../game/units'
+import { ALL_UNIT_TYPE_LIST, computeTemplateStats, isTemplateFlying, UNIT_TYPES } from '../game/units'
 import { FactionFlag } from './FactionFlag'
 import { Tooltip } from './Tooltip'
 
@@ -229,7 +229,7 @@ export const SquadPanel = ({
                     </div>
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, fontSize: 10, color: '#cbd5e1' }}>
-                    {UNIT_TYPE_LIST.filter((u) => sq.unitCounts[u] > 0).map((u) => (
+                    {ALL_UNIT_TYPE_LIST.filter((u) => sq.unitCounts[u] > 0).map((u) => (
                       <span key={u}>
                         {UNIT_TYPES[u].icon}×{sq.unitCounts[u]}
                       </span>
@@ -241,7 +241,7 @@ export const SquadPanel = ({
           </div>
         ) : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-            {UNIT_TYPE_LIST.filter((u) => primary.unitCounts[u] > 0).map((u) => {
+            {ALL_UNIT_TYPE_LIST.filter((u) => primary.unitCounts[u] > 0).map((u) => {
               const def = UNIT_TYPES[u]
               return (
                 <span

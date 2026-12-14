@@ -9,9 +9,8 @@ export type AiAction =
 
 export const planAiActions = (state: GameState): AiAction[] => {
   const actions: AiAction[] = []
-  const factionIds = Object.keys(state.factions) as FactionId[]
 
-  for (const factionId of factionIds) {
+  for (const factionId of ['valoria', 'ironhold'] as FactionId[]) {
     const faction = state.factions[factionId]
     if (faction.isPlayer) continue
 
@@ -116,12 +115,12 @@ const pickAiMoveTarget = (
 
   const enemyNeighbors = current.neighbors
     .map((id) => state.provinces[id])
-    .filter(
-      (p) =>
-        p &&
-        p.ownerId !== sq.factionId &&
-        (isFlying || !TERRAIN_MODIFIERS[p.terrain].isImpassable),
-    )
+    .filter((p) => {
+      if (!p || p.ownerId === sq.factionId) return false
+      if (!isFlying && TERRAIN_MODIFIERS[p.terrain].isImpassable) return false
+      if (state.tick < state.truceEndTick && p.ownerId !== 'neutral') return false
+      return true
+    })
 
   if (enemyNeighbors.length > 0) {
     const scored = enemyNeighbors.map((prov) => {
@@ -136,16 +135,17 @@ const pickAiMoveTarget = (
       const ongoingAlliedAttack = Object.values(state.battles).some(
         (b) => b.targetProvinceId === prov.id && b.attackerFactionId === sq.factionId,
       )
-      let score = myPower - enemyPower * 0.85
-      if (defenders.length === 0) score += 85
-      if (ongoingAlliedAttack) score += 70
-      if (prov.isCapital) score += 30
-      if (prov.terrain === 'citadel') score += 20
+      let score = myPower - enemyPower * 0.95
+      if (defenders.length === 0) score += 95
+      if (prov.campReward && myPower > enemyPower * 0.85) score += 45
+      if (ongoingAlliedAttack) score += 75
+      if (prov.isCapital) score += 40
+      if (prov.isControlPoint) score += 30
       return { id: prov.id, score }
     })
 
     scored.sort((a, b) => b.score - a.score)
-    if (scored[0].score > -20 && !plannedMoves.has(`${sq.id}->${scored[0].id}`)) {
+    if (scored[0].score > -15 && !plannedMoves.has(`${sq.id}->${scored[0].id}`)) {
       return scored[0].id
     }
     return null

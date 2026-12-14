@@ -1,4 +1,6 @@
 import type {
+  CampReward,
+  CampTier,
   FactionId,
   FormationRow,
   FormationTemplate,
@@ -152,6 +154,86 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     manpowerCost: 45,
     trainTicks: 22,
   },
+  bandits: {
+    id: 'bandits',
+    name: 'Bandit Raiders',
+    role: 'front',
+    icon: '🗡',
+    color: '#a16207',
+    maxHp: 75,
+    maxOrg: 38,
+    meleeAttack: 11,
+    arcaneAttack: 0,
+    defense: 10,
+    breakthrough: 8,
+    speed: 1.0,
+    siegePower: 0,
+    canFly: false,
+    goldCost: 25,
+    manaCost: 0,
+    manpowerCost: 40,
+    trainTicks: 10,
+  },
+  ogres: {
+    id: 'ogres',
+    name: 'Ogre Bruisers',
+    role: 'front',
+    icon: '👹',
+    color: '#c2410c',
+    maxHp: 150,
+    maxOrg: 52,
+    meleeAttack: 22,
+    arcaneAttack: 0,
+    defense: 18,
+    breakthrough: 18,
+    speed: 0.9,
+    siegePower: 2,
+    canFly: false,
+    goldCost: 60,
+    manaCost: 0,
+    manpowerCost: 40,
+    trainTicks: 15,
+  },
+  golems: {
+    id: 'golems',
+    name: 'Stone Golems',
+    role: 'front',
+    icon: '🪨',
+    color: '#64748b',
+    maxHp: 185,
+    maxOrg: 68,
+    meleeAttack: 20,
+    arcaneAttack: 8,
+    defense: 30,
+    breakthrough: 16,
+    speed: 0.75,
+    siegePower: 3,
+    canFly: false,
+    goldCost: 80,
+    manaCost: 20,
+    manpowerCost: 20,
+    trainTicks: 18,
+  },
+  dragon: {
+    id: 'dragon',
+    name: 'Elder Dragon',
+    role: 'flank',
+    icon: '🐉',
+    color: '#ef4444',
+    maxHp: 340,
+    maxOrg: 92,
+    meleeAttack: 42,
+    arcaneAttack: 36,
+    defense: 34,
+    breakthrough: 40,
+    speed: 1.5,
+    siegePower: 8,
+    canFly: true,
+    goldCost: 200,
+    manaCost: 100,
+    manpowerCost: 10,
+    trainTicks: 30,
+  },
 }
 
 export const UNIT_TYPE_LIST: UnitTypeId[] = [
@@ -162,6 +244,68 @@ export const UNIT_TYPE_LIST: UnitTypeId[] = [
   'paladins',
   'siege',
   'gryphons',
+]
+
+export const ALL_UNIT_TYPE_LIST: UnitTypeId[] = [
+  ...UNIT_TYPE_LIST,
+  'bandits',
+  'ogres',
+  'golems',
+  'dragon',
+]
+
+export const CAMP_REWARDS: Record<CampTier, CampReward> = {
+  bandits: { tier: 'bandits', label: 'Bandit Camp', gold: 85, mana: 15, manpower: 65 },
+  ogres: { tier: 'ogres', label: 'Ogre Den', gold: 145, mana: 40, manpower: 100 },
+  golems: { tier: 'golems', label: 'Golem Ruins', gold: 195, mana: 90, manpower: 115 },
+  dragon: { tier: 'dragon', label: 'Dragon Lair', gold: 380, mana: 185, manpower: 210 },
+}
+
+export const createNeutralTemplates = (): FormationTemplate[] => [
+  {
+    id: 'neutral-bandits',
+    factionId: 'neutral',
+    name: 'Bandit Gang',
+    icon: '🗡',
+    slots: makeSlots({
+      'front-0': 'bandits',
+      'front-2': 'bandits',
+      'back-1': 'bandits',
+    }),
+  },
+  {
+    id: 'neutral-ogres',
+    factionId: 'neutral',
+    name: 'Ogre Warband',
+    icon: '👹',
+    slots: makeSlots({
+      'front-0': 'ogres',
+      'front-1': 'ogres',
+      'front-2': 'ogres',
+    }),
+  },
+  {
+    id: 'neutral-golems',
+    factionId: 'neutral',
+    name: 'Runic Golems',
+    icon: '🪨',
+    slots: makeSlots({
+      'front-0': 'golems',
+      'front-1': 'golems',
+      'front-2': 'golems',
+    }),
+  },
+  {
+    id: 'neutral-dragon',
+    factionId: 'neutral',
+    name: 'Elder Dragon',
+    icon: '🐉',
+    slots: makeSlots({
+      'front-1': 'golems',
+      'flank-0': 'dragon',
+      'flank-2': 'dragon',
+    }),
+  },
 ]
 
 export const STANCE_DEFINITIONS: Record<
@@ -377,6 +521,10 @@ export const emptyCounts = (): Record<UnitTypeId, number> => ({
   paladins: 0,
   siege: 0,
   gryphons: 0,
+  bandits: 0,
+  ogres: 0,
+  golems: 0,
+  dragon: 0,
 })
 
 export const makeSlots = (

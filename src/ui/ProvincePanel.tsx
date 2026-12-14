@@ -60,7 +60,10 @@ export const ProvincePanel = ({
             </div>
             <div style={{ fontSize: 11, color: owner.color, fontWeight: 600 }}>
               {owner.name}
-              {!terrain.isImpassable && !isSupplied && (
+              {prov.isControlPoint && !prov.isCapital && (
+                <span style={{ color: '#facc15', marginLeft: 6 }}>★ Control Point</span>
+              )}
+              {prov.ownerId !== 'neutral' && !terrain.isImpassable && !isSupplied && (
                 <span style={{ color: '#f87171', marginLeft: 6 }}>⚠ Cut Off</span>
               )}
             </div>
@@ -107,6 +110,28 @@ export const ProvincePanel = ({
             )}
           </div>
         </div>
+
+        {prov.campReward && (
+          <div
+            style={{
+              padding: '7px 10px',
+              borderRadius: 6,
+              background: 'rgba(120,53,15,0.35)',
+              border: '1px solid rgba(250,204,21,0.45)',
+              fontSize: 11,
+            }}
+          >
+            <div style={{ fontWeight: 700, color: '#fef08a', marginBottom: 3 }}>
+              ☠ {prov.campReward.label} Bounty
+            </div>
+            <div style={{ color: '#e2e8f0' }}>
+              Clear to loot{' '}
+              <strong style={{ color: '#facc15' }}>+{prov.campReward.gold}g</strong> ·{' '}
+              <strong style={{ color: '#c084fc' }}>+{prov.campReward.mana}✦</strong> ·{' '}
+              <strong style={{ color: '#38bdf8' }}>+{prov.campReward.manpower}mp</strong>
+            </div>
+          </div>
+        )}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
           <div className="resource-pill" style={{ justifyContent: 'center' }}>
