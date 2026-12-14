@@ -13,7 +13,7 @@ import { computeTemplateStats, TERRAIN_MODIFIERS } from './units'
 const PHASES: CombatPhase[] = ['skirmish', 'charge', 'arcane', 'melee']
 
 export const phaseForTick = (ticksElapsed: number): CombatPhase =>
-  PHASES[Math.floor(ticksElapsed / 2) % PHASES.length]
+  PHASES[Math.floor(ticksElapsed / 4) % PHASES.length]
 
 const deterministicRoll = (seedStr: string, tick: number, salt: number): number => {
   let hash = (tick * 2654435761 + salt * 40503) >>> 0
@@ -94,8 +94,8 @@ const computeDamageOutput = (
   const blocked = Math.min(effectiveAttack, opposingMitigation)
   const overflow = Math.max(0, effectiveAttack - opposingMitigation)
   const raw = blocked * 0.22 + overflow * 0.65
-  const orgDamage = Math.max(2.2, raw * 0.42)
-  const hpDamage = Math.max(1.5, raw * 0.28)
+  const orgDamage = Math.max(1.0, raw * 0.18)
+  const hpDamage = Math.max(0.65, raw * 0.12)
   return { orgDamage, hpDamage }
 }
 

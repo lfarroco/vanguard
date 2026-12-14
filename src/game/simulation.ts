@@ -21,7 +21,8 @@ import { computeTemplateStats, isTemplateFlying, TERRAIN_MODIFIERS } from './uni
 
 export const HALFWAY_THRESHOLD = 0.5
 export const BASE_MOVE_TICKS = 16
-export const RETREAT_SPEED_MULT = 1.35
+export const RETREAT_SPEED_MULT = 1.85
+export const RETREAT_STRENGTH_PENALTY = 0.2
 export const ROAD_MOVE_COST = 0.85
 export const OFF_ROAD_PENALTY = 1.35
 
@@ -276,12 +277,17 @@ export const getSquadWorldPosition = (
   }
 }
 
+const applyRetreatStrengthLoss = (hp: number): number =>
+  Math.max(1, Number((hp * (1 - RETREAT_STRENGTH_PENALTY)).toFixed(1)))
+
 const handleBrokenAttacker = (sq: Squad): Squad => {
+  const nextHp = applyRetreatStrengthLoss(sq.hp)
   if (!sq.movement) {
-    return { ...sq, status: 'idle', battleId: null }
+    return { ...sq, hp: nextHp, status: 'idle', battleId: null }
   }
   return {
     ...sq,
+    hp: nextHp,
     status: 'retreating',
     battleId: null,
     movement: {
@@ -306,6 +312,7 @@ const handleBrokenDefender = (
   }
   const nextSquad: Squad = {
     ...sq,
+    hp: applyRetreatStrengthLoss(sq.hp),
     status: 'retreating',
     battleId: null,
     movement: {

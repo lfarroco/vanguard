@@ -237,4 +237,50 @@ describe('halfway combat simulation', () => {
     )
     expect(flyingPathToPeaks.length).toBeGreaterThan(0)
   })
+
+  it('applies 20% strength loss upon retreating from combat', () => {
+    let state = createInitialGameState(1042)
+    const valoriaSquad = Object.values(state.squads).find((s) => s.factionId === 'valoria')!
+    const originProv = state.provinces[valoriaSquad.provinceId]
+    const enemyNeighborId = originProv.neighbors.find(
+      (nId) =>
+        state.provinces[nId].ownerId !== 'valoria' &&
+        !TERRAIN_MODIFIERS[state.provinces[nId].terrain].isImpassable,
+    )!
+    const enemySquad = Object.values(state.squads).find((s) => s.factionId !== 'valoria')!
+
+    state = {
+      ...state,
+      squads: {
+        [valoriaSquad.id]: { ...valoriaSquad, org: 1, hp: 400, maxHp: 400 },
+        [enemySquad.id]: {
+          ...enemySquad,
+          provinceId: enemyNeighborId,
+          status: 'idle',
+          movement: null,
+          org: 120,
+          maxOrg: 120,
+          hp: 500,
+          maxHp: 500,
+        },
+      },
+    }
+
+    state = issueMoveOrder(state, valoriaSquad.id, enemyNeighborId)
+
+    let hpBeforeRetreat = 400
+    let hpAfterRetreat = 400
+    for (let i = 0; i < 60; i++) {
+      const prevSq = state.squads[valoriaSquad.id]
+      state = advanceTick(state)
+      const nextSq = state.squads[valoriaSquad.id]
+      if (prevSq && nextSq && prevSq.status === 'fighting' && nextSq.status === 'retreating') {
+        hpBeforeRetreat = prevSq.hp
+        hpAfterRetreat = nextSq.hp
+        break
+      }
+    }
+
+    expect(hpAfterRetreat).toBeLessThanOrEqual(hpBeforeRetreat * 0.8)
+  })
 })
