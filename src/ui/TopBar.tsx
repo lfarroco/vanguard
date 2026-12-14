@@ -6,12 +6,13 @@ import { Tooltip } from './Tooltip'
 type TopBarProps = {
   state: GameState
   muted: boolean
-  activeDrawer: 'templates' | 'setup' | null
+  activeDrawer: 'templates' | 'forces' | 'setup' | null
   onToggleMute: () => void
   onTogglePause: () => void
   onSetSpeed: (speed: 1 | 2 | 3 | 5) => void
   onCycleStance: (next: RealmStance) => void
   onOpenTemplates: () => void
+  onOpenForces: () => void
   onOpenSetup: () => void
 }
 
@@ -26,6 +27,7 @@ export const TopBar = ({
   onSetSpeed,
   onCycleStance,
   onOpenTemplates,
+  onOpenForces,
   onOpenSetup,
 }: TopBarProps) => {
   const player = state.factions[state.playerFactionId]
@@ -57,6 +59,9 @@ export const TopBar = ({
     (s, p) => s + p.manpowerIncome + (p.hasMarket ? 6 : 0),
     0,
   )
+  const playerSquadCount = Object.values(state.squads).filter(
+    (s) => s.factionId === state.playerFactionId,
+  ).length
 
   const speeds: Array<1 | 2 | 3 | 5> = [1, 2, 3, 5]
 
@@ -81,6 +86,16 @@ export const TopBar = ({
               onClick={onOpenTemplates}
             >
               <GameIcon id="formations" size={22} /> Formations
+            </button>
+          </Tooltip>
+
+          <Tooltip title="Active Forces" body="Open a list of all your squads to inspect, select, or jump to them.">
+            <button
+              className={`btn ${activeDrawer === 'forces' ? 'btn-active' : ''}`}
+              style={{ padding: '3px 9px' }}
+              onClick={onOpenForces}
+            >
+              <GameIcon id="manpower" size={22} /> Forces ({playerSquadCount})
             </button>
           </Tooltip>
 

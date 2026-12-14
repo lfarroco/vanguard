@@ -1,5 +1,5 @@
 import { estimateCombatOutcome } from '../game/combat'
-import { computeSuppliedProvinces, getSquadWorldPosition, HALFWAY_THRESHOLD } from '../game/simulation'
+import { computeSuppliedProvinces, HALFWAY_THRESHOLD } from '../game/simulation'
 import type {
   CombatForecast,
   FactionId,
@@ -29,7 +29,6 @@ type LeftSidebarProps = {
   onSetMapMode: (mode: MapMode) => void
   onFocusPosition: (pos: Vec2) => void
   onSelectSquad: (squadId: string, additive: boolean) => void
-  onSelectMultiple: (squadIds: string[]) => void
   onCancelMove: (squadId: string) => void
   onSelectBattle: (battleId: string) => void
   onBuildUpgrade: (provinceId: string, upgradeId: ProvinceUpgradeId) => void
@@ -50,19 +49,14 @@ export const LeftSidebar = ({
   onSetMapMode,
   onFocusPosition,
   onSelectSquad,
-  onSelectMultiple,
   onCancelMove,
   onSelectBattle,
   onBuildUpgrade,
   onQueueRecruitment,
 }: LeftSidebarProps) => {
   const player = state.factions[state.playerFactionId]
-  const playerSquads = Object.values(state.squads).filter(
-    (s) => s.factionId === state.playerFactionId,
-  )
   const squads = selectedSquadIds.map((id) => state.squads[id]).filter(Boolean)
   const selectedProv = selectedProvinceId ? state.provinces[selectedProvinceId] : null
-  const playerIdleIds = playerSquads.filter((s) => s.status === 'idle').map((s) => s.id)
   const capitalProv = Object.values(state.provinces).find(
     (p) => p.ownerId === state.playerFactionId && p.isCapital,
   )
@@ -139,10 +133,9 @@ export const LeftSidebar = ({
           display: 'flex',
           flexDirection: 'column',
           gap: 7,
+          flex: 1,
           minHeight: 200,
-          maxHeight: 350,
           overflowY: 'auto',
-          flexShrink: 0,
         }}
       >
         {primarySq ? (
@@ -527,112 +520,19 @@ export const LeftSidebar = ({
         )}
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, flex: 1, minHeight: 0 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span className="font-display" style={{ fontSize: 11, color: '#fef08a' }}>
-            Forces ({playerSquads.length})
-          </span>
-          <button
-            className="btn"
-            style={{ padding: '2px 7px', fontSize: 10 }}
-            disabled={playerIdleIds.length === 0}
-            onClick={() => onSelectMultiple(playerIdleIds)}
-          >
-            ★ Idle ({playerIdleIds.length})
-          </button>
-        </div>
-        <div
-          className="wc3-well"
-          style={{
-            padding: 5,
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
-            gap: 5,
-            overflowY: 'auto',
-            alignContent: 'start',
-            flex: 1,
-          }}
-        >
-          {playerSquads.map((sq) => {
-            const tpl = state.templates[sq.templateId]
-            const selected = selectedSquadIds.includes(sq.id)
-            const hpPct = Math.round((sq.hp / Math.max(1, sq.maxHp)) * 100)
-            const morPct = Math.round((sq.org / Math.max(1, sq.maxOrg)) * 100)
-            const statusColor =
-              sq.status === 'fighting'
-                ? '#ef4444'
-                : sq.status === 'moving'
-                  ? '#38bdf8'
-                  : sq.status === 'retreating'
-                    ? '#94a3b8'
-                    : '#4ade80'
-            return (
-              <Tooltip
-                key={sq.id}
-                title={sq.name}
-                body={`${state.provinces[sq.provinceId]?.name} · HP ${Math.round(sq.hp)}/${sq.maxHp} · Morale ${Math.round(sq.org)}/${sq.maxOrg}`}
-              >
-                <button
-                  className={`wc3-hero-card ${selected ? 'selected' : ''}`}
-                  style={{ width: '100%' }}
-                  onClick={(e) => {
-                    onSelectSquad(sq.id, e.shiftKey)
-                    onFocusPosition(getSquadWorldPosition(sq, state.provinces))
-                  }}
-                >
-                    <div
-                      style={{
-                        position: 'relative',
-                        width: '100%',
-                        height: 50,
-                        borderRadius: 2,
-                        background: '#080a0c',
-                        border: '1px solid #5c4b2c',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <GameIcon id={squadIconId(sq, tpl)} size={44} rounded={3} />
-                      <span
-                        style={{
-                          position: 'absolute',
-                          top: 2,
-                          right: 2,
-                          width: 7,
-                          height: 7,
-                          borderRadius: 999,
-                          background: statusColor,
-                          border: '1px solid #090d12',
-                        }}
-                      />
-                    </div>
-                  <div className="bar-track" style={{ height: 3 }}>
-                    <div className="bar-fill" style={{ width: `${hpPct}%`, background: '#22c55e' }} />
-                  </div>
-                  <div className="bar-track" style={{ height: 3 }}>
-                    <div className="bar-fill" style={{ width: `${morPct}%`, background: '#38bdf8' }} />
-                  </div>
-                </button>
-              </Tooltip>
-            )
-          })}
-        </div>
-      </div>
-
       <div
         className="wc3-well"
         style={{
-          height: 82,
-          padding: '4px 7px',
+          height: 120,
+          padding: '5px 7px',
           overflowY: 'auto',
           display: 'flex',
           flexDirection: 'column',
-          gap: 2,
+          gap: 3,
           flexShrink: 0,
         }}
       >
-        {state.events.slice(0, 6).map((ev) => (
+        {state.events.slice(0, 10).map((ev) => (
           <div
             key={ev.id}
             style={{

@@ -27,6 +27,7 @@ import {
   type SelectionBoxRect,
 } from './render/scene'
 import { BattlePanel } from './ui/BattlePanel'
+import { ForcesDrawer } from './ui/ForcesDrawer'
 import { LeftSidebar } from './ui/LeftSidebar'
 import { MapOverlays, type LootPopupItem } from './ui/MapOverlays'
 import { SetupModal } from './ui/SetupModal'
@@ -49,7 +50,7 @@ export const App = () => {
   const [overlayRegistry, setOverlayRegistry] = useState<OverlayRegistry | null>(null)
   const [selectionBox, setSelectionBox] = useState<SelectionBoxRect | null>(null)
   const [lootPopups, setLootPopups] = useState<LootPopupItem[]>([])
-  const [activeDrawer, setActiveDrawer] = useState<'templates' | 'setup' | null>(null)
+  const [activeDrawer, setActiveDrawer] = useState<'templates' | 'forces' | 'setup' | null>(null)
   const [mapMode, setMapMode] = useState<MapMode>('political')
   const [muted, setMuted] = useState<boolean>(() => isSfxMuted())
 
@@ -322,6 +323,9 @@ export const App = () => {
         onOpenTemplates={() =>
           setActiveDrawer((prev) => (prev === 'templates' ? null : 'templates'))
         }
+        onOpenForces={() =>
+          setActiveDrawer((prev) => (prev === 'forces' ? null : 'forces'))
+        }
         onOpenSetup={() => setActiveDrawer((prev) => (prev === 'setup' ? null : 'setup'))}
       />
 
@@ -333,11 +337,6 @@ export const App = () => {
         onSetMapMode={setMapMode}
         onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
         onSelectSquad={handleSelectSquad}
-        onSelectMultiple={(ids) => {
-          playSfx('click')
-          setSelectedProvinceId(null)
-          setSelectedSquadIds(ids)
-        }}
         onCancelMove={(sqId) => setGameState((prev) => cancelMoveOrder(prev, sqId))}
         onSelectBattle={handleSelectBattle}
         onBuildUpgrade={handleBuildUpgrade}
@@ -357,6 +356,21 @@ export const App = () => {
           state={gameState}
           onSaveTemplate={handleSaveTemplate}
           onDeleteTemplate={handleDeleteTemplate}
+          onClose={() => setActiveDrawer(null)}
+        />
+      )}
+
+      {activeDrawer === 'forces' && (
+        <ForcesDrawer
+          state={gameState}
+          selectedSquadIds={selectedSquadIds}
+          onSelectSquad={handleSelectSquad}
+          onSelectMultiple={(ids) => {
+            playSfx('click')
+            setSelectedProvinceId(null)
+            setSelectedSquadIds(ids)
+          }}
+          onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
           onClose={() => setActiveDrawer(null)}
         />
       )}
