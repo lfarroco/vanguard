@@ -210,6 +210,7 @@ export type GameEvent = {
   tick: number
   text: string
   kind: 'combat' | 'conquest' | 'recruit' | 'retreat' | 'shatter'
+  factionId?: FactionId
   provinceId?: string
   loot?: CampReward
 }

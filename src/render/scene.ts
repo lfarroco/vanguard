@@ -61,6 +61,8 @@ type SquadVisual = {
   bodyGroup: THREE.Group
   pennant: THREE.Mesh
   dominantUnit: UnitTypeId
+  targetPosition: THREE.Vector3
+  hasInitializedPos: boolean
 }
 
 type BattleVisual = {
@@ -714,7 +716,16 @@ const buildSquadMesh = (
   finial.position.set(0, 1.34, -0.22)
   bodyGroup.add(finial)
 
-  return { group, ring, ringMaterial, bodyGroup, pennant, dominantUnit }
+  return {
+    group,
+    ring,
+    ringMaterial,
+    bodyGroup,
+    pennant,
+    dominantUnit,
+    targetPosition: new THREE.Vector3(),
+    hasInitializedPos: false,
+  }
 }
 
 const buildBattleMesh = (): BattleVisual => {
@@ -1495,7 +1506,13 @@ export const createSceneController = (
       const elev =
         (fromProv?.elevation ?? 0.65) * (1 - t) + (toProv?.elevation ?? 0.65) * t + 0.08
 
-      vis.group.position.set(pos.x + offset.x, elev, pos.z + offset.z)
+      const targetX = pos.x + offset.x
+      const targetZ = pos.z + offset.z
+      vis.targetPosition.set(targetX, elev, targetZ)
+      if (!vis.hasInitializedPos) {
+        vis.group.position.set(targetX, elev, targetZ)
+        vis.hasInitializedPos = true
+      }
 
       if (sq.movement && fromProv && toProv) {
         const dx = toProv.center.x - fromProv.center.x
@@ -1660,9 +1677,11 @@ export const createSceneController = (
     }
     posAttr.needsUpdate = true
 
+    const lerpAlpha = 1 - Math.exp(-10 * dt)
     for (const [id, vis] of Object.entries(squadVisuals)) {
       const sq = currentState.squads[id]
       if (!sq) continue
+      vis.group.position.lerp(vis.targetPosition, lerpAlpha)
       vis.pennant.rotation.y = Math.sin(elapsed * 4.5 + id.length) * 0.24
       if (sq.status === 'moving' || sq.status === 'retreating') {
         vis.bodyGroup.position.y = Math.abs(Math.sin(elapsed * 8 + id.length)) * 0.13

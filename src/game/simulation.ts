@@ -92,12 +92,14 @@ const pushEvent = (
   kind: GameEvent['kind'],
   provinceId?: string,
   loot?: CampReward,
+  factionId?: FactionId,
 ): GameEvent[] => {
   const next: GameEvent = {
     id: `evt-${tick}-${seqId}`,
     tick,
     text,
     kind,
+    factionId,
     provinceId,
     loot,
   }
@@ -1097,16 +1099,22 @@ export const advanceTick = (state: GameState): GameState => {
             manpower: f.manpower + reward.manpower,
             hasDragonbane: f.hasDragonbane || wonDragon,
           }
+          const isPlayerClear = sq.factionId === state.playerFactionId
           events = pushEvent(
             events,
             nextTick,
             nextEntityId++,
             wonDragon
-              ? `DRAGONBANE! ${f.name} slayed the Elder Dragon in ${targetProv.name}! (+15% Attack & Breakthrough, +${reward.gold}g)`
-              : `${f.name} cleared ${reward.label} in ${targetProv.name}! (+${reward.gold}g, +${reward.mana}✦, +${reward.manpower}mp)`,
+              ? isPlayerClear
+                ? `DRAGONBANE! ${f.name} slayed the Elder Dragon in ${targetProv.name}! (+15% Attack & Breakthrough, +${reward.gold}g)`
+                : `DRAGONBANE! ${f.name} slayed the Elder Dragon in ${targetProv.name}!`
+              : isPlayerClear
+                ? `${f.name} cleared ${reward.label} in ${targetProv.name}! (+${reward.gold}g, +${reward.mana}✦, +${reward.manpower}mp)`
+                : `${f.name} cleared ${reward.label} in ${targetProv.name}!`,
             'conquest',
             targetProv.id,
-            reward,
+            isPlayerClear ? reward : undefined,
+            sq.factionId,
           )
         } else {
           events = pushEvent(
