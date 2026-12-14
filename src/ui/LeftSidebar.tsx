@@ -2,8 +2,10 @@ import { useMemo } from 'react'
 import { estimateCombatOutcome } from '../game/combat'
 import {
   canRecruitInProvince,
+  computeAttritionRate,
   computeSuppliedProvinces,
   computeVisibleProvinces,
+  getProvinceSupplyLimit,
   HALFWAY_THRESHOLD,
 } from '../game/simulation'
 import type {
@@ -376,6 +378,26 @@ export const LeftSidebar = ({
                     ? 'Ground Blocked (Flying Only)'
                     : `Def +${Math.round((TERRAIN_MODIFIERS[selectedProv.terrain].defenseBonus + (selectedProv.hasFort ? 0.2 : 0)) * 100)}%`}
                 </div>
+                {(() => {
+                  const supplyLimit = getProvinceSupplyLimit(selectedProv)
+                  const stationedCount = Object.values(state.squads).filter(
+                    (s) => s.provinceId === selectedProv.id && s.factionId !== 'neutral',
+                  ).length
+                  const attrRate = computeAttritionRate(stationedCount, supplyLimit)
+                  return (
+                    <div
+                      style={{
+                        fontSize: 10,
+                        color: attrRate > 0 ? '#f87171' : '#94a3b8',
+                        fontWeight: attrRate > 0 ? 700 : 500,
+                        marginTop: 1,
+                      }}
+                    >
+                      Supply Limit: {stationedCount}/{supplyLimit}
+                      {attrRate > 0 ? ` · Attrition -${Math.round(attrRate * 100)}%/d` : ''}
+                    </div>
+                  )
+                })()}
               </div>
             </div>
 
@@ -426,7 +448,11 @@ export const LeftSidebar = ({
 
                 {isPlayerProv && (
                   <>
-                    <div className="wc3-command-grid">
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <div style={{ fontSize: 10.5, color: '#fef08a', fontWeight: 700 }}>
+                        Improvements
+                      </div>
+                      <div className="wc3-command-grid">
                       {(['fort', 'market', 'spire'] as ProvinceUpgradeId[]).map((uId) => {
                         const def = UPGRADE_DEFINITIONS[uId]
                         const built =
@@ -449,12 +475,13 @@ export const LeftSidebar = ({
                           </Tooltip>
                         )
                       })}
+                      </div>
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                       <div style={{ fontSize: 10.5, color: '#fef08a', fontWeight: 700 }}>
                         {canRecruitInProvince(selectedProv)
-                          ? 'Raise Squad Here'
+                          ? 'Recruit Squad'
                           : 'Recruitment requires a Citadel or Control Point'}
                       </div>
                       {canRecruitInProvince(selectedProv) && (
@@ -527,21 +554,32 @@ export const LeftSidebar = ({
                   </>
                 )}
 
-                {Object.values(state.squads)
-                  .filter((s) => s.provinceId === selectedProv.id)
-                  .map((sq) => (
-                    <button
-                      key={sq.id}
-                      className="btn"
-                      style={{ justifyContent: 'space-between', padding: '4px 7px', fontSize: 10.5 }}
-                      onClick={(e) => onSelectSquad(sq.id, e.shiftKey)}
-                    >
-                      <span>
-                        {state.templates[sq.templateId]?.icon ?? '⚔'} {sq.name}
-                      </span>
-                      <span style={{ color: '#38bdf8' }}>{Math.round(sq.org)}/{sq.maxOrg}</span>
-                    </button>
-                  ))}
+                {(() => {
+                  const provSquads = Object.values(state.squads).filter(
+                    (s) => s.provinceId === selectedProv.id,
+                  )
+                  if (provSquads.length === 0) return null
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <div style={{ fontSize: 10.5, color: '#fef08a', fontWeight: 700 }}>
+                        Squads
+                      </div>
+                      {provSquads.map((sq) => (
+                        <button
+                          key={sq.id}
+                          className="btn"
+                          style={{ justifyContent: 'space-between', padding: '4px 7px', fontSize: 10.5 }}
+                          onClick={(e) => onSelectSquad(sq.id, e.shiftKey)}
+                        >
+                          <span>
+                            {state.templates[sq.templateId]?.icon ?? '⚔'} {sq.name}
+                          </span>
+                          <span style={{ color: '#38bdf8' }}>{Math.round(sq.org)}/{sq.maxOrg}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )
+                })()}
               </>
             )}
           </>

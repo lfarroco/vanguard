@@ -1,8 +1,10 @@
 import { useMemo } from 'react'
 import { estimateCombatOutcome } from '../game/combat'
 import {
+  computeAttritionRate,
   computeSuppliedProvinces,
   computeVisibleProvinces,
+  getProvinceSupplyLimit,
   isBlockedByTruce,
   isTruceActive,
 } from '../game/simulation'
@@ -196,6 +198,15 @@ export const MapOverlays = ({
         const hasUnsupplied = group.squads.some(
           (sq) => !suppliedByFaction[sq.factionId].has(sq.provinceId),
         )
+        const groupProv = state.provinces[group.squads[0].provinceId]
+        const groupSupplyLimit = groupProv ? getProvinceSupplyLimit(groupProv) : 5
+        const stackTotalInProv =
+          group.factionId === 'neutral'
+            ? 0
+            : Object.values(state.squads).filter(
+                (s) => s.factionId === group.factionId && s.provinceId === group.squads[0].provinceId,
+              ).length
+        const attritionRate = computeAttritionRate(stackTotalInProv, groupSupplyLimit)
 
         return (
           <div
@@ -245,6 +256,14 @@ export const MapOverlays = ({
                 {hasUnsupplied && (
                   <span style={{ fontSize: 10, color: '#facc15' }} title="Out of Supply (-25% combat)">
                     ⚠
+                  </span>
+                )}
+                {attritionRate > 0 && (
+                  <span
+                    style={{ fontSize: 10, color: '#f87171' }}
+                    title={`Overcrowded (${stackTotalInProv}/${groupSupplyLimit}): -${Math.round(attritionRate * 100)}% HP/day`}
+                  >
+                    ☠
                   </span>
                 )}
               </div>

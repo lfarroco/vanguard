@@ -15,6 +15,17 @@ export const canRecruitInProvince = (prov: Province): boolean =>
 export const isProvinceFortifiedForSiege = (prov: Province): boolean =>
   prov.ownerId !== 'neutral' && (prov.terrain === 'citadel' || prov.hasFort)
 
+export const getProvinceSupplyLimit = (prov: Province): number =>
+  TERRAIN_MODIFIERS[prov.terrain].supplyLimit +
+  (prov.isCapital ? 1 : 0) +
+  (prov.hasMarket ? 1 : 0)
+
+export const computeAttritionRate = (squadCount: number, supplyLimit: number): number => {
+  if (squadCount <= supplyLimit) return 0
+  const excess = squadCount - supplyLimit
+  return Math.min(0.18, Number((0.03 + (excess - 1) * 0.025).toFixed(4)))
+}
+
 export const computeFactionUpkeep = (
   factionId: FactionId,
   state: GameState,

@@ -418,6 +418,7 @@ export const TERRAIN_MODIFIERS: Record<
     attackerPenalty: number
     moveCost: number
     roadBuildCost: number
+    supplyLimit: number
     color: string
     accentColor: string
     isFortified: boolean
@@ -430,6 +431,7 @@ export const TERRAIN_MODIFIERS: Record<
     attackerPenalty: 0,
     moveCost: 1.0,
     roadBuildCost: 1.0,
+    supplyLimit: 5,
     color: '#7da852',
     accentColor: '#91bc65',
     isFortified: false,
@@ -441,6 +443,7 @@ export const TERRAIN_MODIFIERS: Record<
     attackerPenalty: 0.12,
     moveCost: 1.35,
     roadBuildCost: 2.2,
+    supplyLimit: 4,
     color: '#4f7d42',
     accentColor: '#3a6131',
     isFortified: false,
@@ -452,6 +455,7 @@ export const TERRAIN_MODIFIERS: Record<
     attackerPenalty: 0.15,
     moveCost: 1.35,
     roadBuildCost: 1.8,
+    supplyLimit: 4,
     color: '#9c8f62',
     accentColor: '#b3a576',
     isFortified: false,
@@ -463,6 +467,7 @@ export const TERRAIN_MODIFIERS: Record<
     attackerPenalty: 0.25,
     moveCost: 1.75,
     roadBuildCost: 4.5,
+    supplyLimit: 3,
     color: '#797d85',
     accentColor: '#cbd5e1',
     isFortified: false,
@@ -474,6 +479,7 @@ export const TERRAIN_MODIFIERS: Record<
     attackerPenalty: 0.35,
     moveCost: 99,
     roadBuildCost: 999,
+    supplyLimit: 2,
     color: '#5c636e',
     accentColor: '#f1f5f9',
     isFortified: false,
@@ -485,6 +491,7 @@ export const TERRAIN_MODIFIERS: Record<
     attackerPenalty: 0.15,
     moveCost: 1.55,
     roadBuildCost: 3.4,
+    supplyLimit: 3,
     color: '#526b5c',
     accentColor: '#3d5447',
     isFortified: false,
@@ -496,6 +503,7 @@ export const TERRAIN_MODIFIERS: Record<
     attackerPenalty: 0.2,
     moveCost: 1.0,
     roadBuildCost: 1.0,
+    supplyLimit: 6,
     color: '#8f9868',
     accentColor: '#cbd5e1',
     isFortified: true,

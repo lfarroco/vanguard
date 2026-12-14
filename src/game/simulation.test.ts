@@ -5,10 +5,12 @@ import {
   advanceTick,
   buildProvinceUpgrade,
   canRecruitInProvince,
+  computeAttritionRate,
   computeEdgeMoveCost,
   computeSuppliedProvinces,
   computeVisibleProvinces,
   findProvincePath,
+  getProvinceSupplyLimit,
   HALFWAY_THRESHOLD,
   issueMoveOrder,
   queueRecruitment,
@@ -609,5 +611,42 @@ describe('halfway combat simulation', () => {
     expect(ironProvs.length).toBeGreaterThanOrEqual(4)
     expect(ironCapital.hasMarket).toBe(true)
     expect(ironSquads.length + truceSim.recruitmentQueue.filter((r) => r.factionId === 'ironhold').length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('applies overcrowding attrition when squads exceed a province supply limit', () => {
+    let state = createInitialGameState(1042, 'standard', 0)
+    const plainsProv = Object.values(state.provinces).find((p) => p.terrain === 'plains')!
+    const mountainProv = Object.values(state.provinces).find((p) => p.terrain === 'mountains')!
+    expect(getProvinceSupplyLimit(plainsProv)).toBe(5)
+    expect(getProvinceSupplyLimit(mountainProv)).toBe(3)
+    expect(computeAttritionRate(5, 5)).toBe(0)
+    expect(computeAttritionRate(6, 5)).toBeGreaterThan(0)
+
+    const baseSq = Object.values(state.squads).find((s) => s.factionId === 'valoria')!
+    const overcrowdedSquads: Record<string, typeof baseSq> = {}
+    for (let i = 0; i < 6; i++) {
+      overcrowdedSquads[`stack-${i}`] = {
+        ...baseSq,
+        id: `stack-${i}`,
+        provinceId: plainsProv.id,
+        hp: baseSq.maxHp,
+        org: baseSq.maxOrg,
+        status: 'idle',
+        movement: null,
+      }
+    }
+    state = {
+      ...state,
+      provinces: {
+        ...state.provinces,
+        [plainsProv.id]: { ...plainsProv, ownerId: 'valoria', campReward: null },
+      },
+      squads: overcrowdedSquads,
+    }
+
+    for (let t = 0; t < 6; t++) {
+      state = advanceTick(state)
+    }
+    expect(state.squads['stack-0'].hp).toBeLessThan(baseSq.maxHp)
   })
 })

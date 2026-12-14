@@ -23,11 +23,13 @@ import type {
 import {
   BASE_MOVE_TICKS,
   canRecruitInProvince,
+  computeAttritionRate,
   computeEdgeMoveCost,
   computeFactionUpkeep,
   computeSuppliedProvinces,
   computeVisibleProvinces,
   findProvincePath,
+  getProvinceSupplyLimit,
   getSquadWorldPosition,
   HALFWAY_THRESHOLD,
   hasRoadBetween,
@@ -52,11 +54,13 @@ import {
 export {
   BASE_MOVE_TICKS,
   canRecruitInProvince,
+  computeAttritionRate,
   computeEdgeMoveCost,
   computeFactionUpkeep,
   computeSuppliedProvinces,
   computeVisibleProvinces,
   findProvincePath,
+  getProvinceSupplyLimit,
   getSquadWorldPosition,
   HALFWAY_THRESHOLD,
   hasRoadBetween,
@@ -521,12 +525,33 @@ export const advanceTick = (state: GameState): GameState => {
     }
   }
 
+  const provFactionCounts = new Map<string, number>()
+  for (const sq of Object.values(squads)) {
+    if (sq.factionId === 'neutral') continue
+    const key = `${sq.factionId}:${sq.provinceId}`
+    provFactionCounts.set(key, (provFactionCounts.get(key) ?? 0) + 1)
+  }
+
   for (const sqId of Object.keys(squads)) {
     const sq = squads[sqId]
-    if (sq.status !== 'idle' || sq.factionId === 'neutral') continue
+    if (sq.factionId === 'neutral') continue
+    const prov = provinces[sq.provinceId]
+    const stackCount = provFactionCounts.get(`${sq.factionId}:${sq.provinceId}`) ?? 0
+    const supplyLimit = prov ? getProvinceSupplyLimit(prov) : 5
+    const attritionRate = computeAttritionRate(stackCount, supplyLimit)
+
+    if (nextTick % 6 === 0 && attritionRate > 0) {
+      const loss = sq.maxHp * attritionRate
+      const nextHp = Math.max(1, Number((sq.hp - loss).toFixed(1)))
+      if (nextHp !== sq.hp) {
+        squads[sqId] = { ...sq, hp: nextHp }
+      }
+      continue
+    }
+
+    if (sq.status !== 'idle') continue
     const faction = factions[sq.factionId]
     const stance = STANCE_DEFINITIONS[faction.stance]
-    const prov = provinces[sq.provinceId]
     const isSupplied = suppliedByFaction[sq.factionId].has(sq.provinceId)
     const spireBonus = prov?.hasSpire ? 1.5 : 1.0
     const supplyOrgMult = isSupplied ? 1.0 : 0.25
@@ -537,7 +562,7 @@ export const advanceTick = (state: GameState): GameState => {
       const orgGain = 2.4 * stance.orgRecoveryMult * spireBonus * supplyOrgMult
       nextOrg = Math.min(sq.maxOrg, Number((nextOrg + orgGain).toFixed(1)))
     }
-    if (isSupplied && nextHp < sq.maxHp && faction && faction.manpower >= 3) {
+    if (isSupplied && attritionRate === 0 && nextHp < sq.maxHp && faction && faction.manpower >= 3) {
       const heal = Math.min(sq.maxHp - nextHp, 4.5)
       nextHp = Number((nextHp + heal).toFixed(1))
       factions[sq.factionId] = { ...faction, manpower: Math.max(0, faction.manpower - 3) }
