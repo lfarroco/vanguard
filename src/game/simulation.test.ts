@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest'
+import { createInitialGameState } from './mapGen'
+import { advanceTick, HALFWAY_THRESHOLD, issueMoveOrder } from './simulation'
+
+describe('halfway combat simulation', () => {
+  it('does not start combat before 50% movement, then triggers multi-tick combat at 50%', () => {
+    let state = createInitialGameState(1042)
+    state = { ...state, paused: false }
+
+    const valoriaSquad = Object.values(state.squads).find((s) => s.factionId === 'valoria')!
+    const originProv = state.provinces[valoriaSquad.provinceId]
+    const enemyNeighborId = originProv.neighbors.find(
+      (nId) => state.provinces[nId].ownerId !== 'valoria',
+    )!
+
+    const enemySquad = Object.values(state.squads).find((s) => s.factionId !== 'valoria')!
+    state = {
+      ...state,
+      squads: {
+        ...state.squads,
+        [enemySquad.id]: {
+          ...enemySquad,
+          provinceId: enemyNeighborId,
+          status: 'idle',
+          movement: null,
+        },
+      },
+    }
+
+    state = issueMoveOrder(state, valoriaSquad.id, enemyNeighborId)
+    expect(Object.keys(state.battles)).toHaveLength(0)
+
+    state = advanceTick(state)
+    const sqAfterOneTick = state.squads[valoriaSquad.id]
+    expect(sqAfterOneTick.status).toBe('moving')
+    expect(sqAfterOneTick.movement!.progress).toBeGreaterThan(0)
+    expect(sqAfterOneTick.movement!.progress).toBeLessThan(HALFWAY_THRESHOLD)
+    expect(Object.keys(state.battles)).toHaveLength(0)
+
+    let battleStarted = false
+    for (let i = 0; i < 30; i++) {
+      state = advanceTick(state)
+      if (Object.keys(state.battles).length > 0) {
+        battleStarted = true
+        break
+      }
+    }
+
+    expect(battleStarted).toBe(true)
+    const activeBattle = Object.values(state.battles)[0]
+    expect(activeBattle.targetProvinceId).toBe(enemyNeighborId)
+    expect(state.squads[valoriaSquad.id].status).toBe('fighting')
+    expect(state.squads[valoriaSquad.id].movement!.progress).toBe(HALFWAY_THRESHOLD)
+    expect(state.squads[enemySquad.id].status).toBe('fighting')
+
+    state = advanceTick(state)
+    const afterOneCombatTick = Object.values(state.battles)[0]
+    expect(afterOneCombatTick).toBeDefined()
+    expect(afterOneCombatTick.ticksElapsed).toBe(1)
+  })
+
+  it('retreats defender and lets victorious attacker finish movement to conquer province', () => {
+    let state = createInitialGameState(1042)
+    const valoriaSquad = Object.values(state.squads).find((s) => s.factionId === 'valoria')!
+    const originProv = state.provinces[valoriaSquad.provinceId]
+    const enemyNeighborId = originProv.neighbors.find(
+      (nId) => state.provinces[nId].ownerId !== 'valoria',
+    )!
+    const enemyFaction = state.provinces[enemyNeighborId].ownerId
+    const enemySquad = Object.values(state.squads).find((s) => s.factionId === enemyFaction)!
+
+    state = {
+      ...state,
+      squads: {
+        [valoriaSquad.id]: { ...valoriaSquad, org: 120, maxOrg: 120, hp: 500, maxHp: 500 },
+        [enemySquad.id]: {
+          ...enemySquad,
+          provinceId: enemyNeighborId,
+          status: 'idle',
+          movement: null,
+          org: 10,
+          hp: 150,
+        },
+      },
+    }
+
+    state = issueMoveOrder(state, valoriaSquad.id, enemyNeighborId)
+
+    let battleOccurred = false
+    let defenderRetreated = false
+    for (let i = 0; i < 60; i++) {
+      state = advanceTick(state)
+      if (Object.keys(state.battles).length > 0) battleOccurred = true
+      const def = state.squads[enemySquad.id]
+      if (def && def.status === 'retreating') defenderRetreated = true
+      if (state.provinces[enemyNeighborId].ownerId === 'valoria') break
+    }
+
+    expect(battleOccurred).toBe(true)
+    expect(defenderRetreated).toBe(true)
+    expect(state.provinces[enemyNeighborId].ownerId).toBe('valoria')
+    expect(state.squads[valoriaSquad.id].provinceId).toBe(enemyNeighborId)
+  })
+
+  it('retreats attacker back to origin province when attacker loses combat', () => {
+    let state = createInitialGameState(1042)
+    const valoriaSquad = Object.values(state.squads).find((s) => s.factionId === 'valoria')!
+    const originProvId = valoriaSquad.provinceId
+    const originProv = state.provinces[originProvId]
+    const enemyNeighborId = originProv.neighbors.find(
+      (nId) => state.provinces[nId].ownerId !== 'valoria',
+    )!
+    const enemyFaction = state.provinces[enemyNeighborId].ownerId
+    const enemySquad = Object.values(state.squads).find((s) => s.factionId === enemyFaction)!
+
+    state = {
+      ...state,
+      squads: {
+        [valoriaSquad.id]: { ...valoriaSquad, org: 8, hp: 200 },
+        [enemySquad.id]: {
+          ...enemySquad,
+          provinceId: enemyNeighborId,
+          status: 'idle',
+          movement: null,
+          org: 120,
+          maxOrg: 120,
+          hp: 500,
+          maxHp: 500,
+        },
+      },
+    }
+
+    state = issueMoveOrder(state, valoriaSquad.id, enemyNeighborId)
+
+    let sawAttackerRetreat = false
+    for (let i = 0; i < 60; i++) {
+      state = advanceTick(state)
+      const atk = state.squads[valoriaSquad.id]
+      if (atk && atk.status === 'retreating' && atk.movement?.isReversing) {
+        sawAttackerRetreat = true
+      }
+      if (sawAttackerRetreat && atk && atk.status === 'idle') break
+    }
+
+    expect(sawAttackerRetreat).toBe(true)
+    expect(state.squads[valoriaSquad.id].provinceId).toBe(originProvId)
+    expect(state.provinces[enemyNeighborId].ownerId).toBe(enemyFaction)
+  })
+})

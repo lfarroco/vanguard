@@ -1,0 +1,299 @@
+import type {
+  Battle,
+  BattleLogEntry,
+  CombatPhase,
+  FactionId,
+  FormationTemplate,
+  Province,
+  Squad,
+  Vec2,
+} from './types'
+import { computeTemplateStats, TERRAIN_MODIFIERS } from './units'
+
+const PHASES: CombatPhase[] = ['skirmish', 'charge', 'arcane', 'melee']
+
+export const phaseForTick = (ticksElapsed: number): CombatPhase =>
+  PHASES[Math.floor(ticksElapsed / 2) % PHASES.length]
+
+const deterministicRoll = (seedStr: string, tick: number, salt: number): number => {
+  let hash = (tick * 2654435761 + salt * 40503) >>> 0
+  for (let i = 0; i < seedStr.length; i++) {
+    hash = ((hash << 5) - hash + seedStr.charCodeAt(i)) >>> 0
+  }
+  return (hash % 6) + 1
+}
+
+type SidePower = {
+  melee: number
+  arcane: number
+  defense: number
+  breakthrough: number
+  siege: number
+  totalOrg: number
+  maxOrg: number
+  totalHp: number
+  maxHp: number
+}
+
+const computeSidePower = (
+  squadIds: string[],
+  squads: Record<string, Squad>,
+  templates: Record<string, FormationTemplate>,
+): SidePower => {
+  let melee = 0
+  let arcane = 0
+  let defense = 0
+  let breakthrough = 0
+  let siege = 0
+  let totalOrg = 0
+  let maxOrg = 0
+  let totalHp = 0
+  let maxHp = 0
+
+  for (const id of squadIds) {
+    const sq = squads[id]
+    if (!sq || sq.org <= 0 || sq.hp <= 0) continue
+    const tpl = templates[sq.templateId]
+    if (!tpl) continue
+    const stats = computeTemplateStats(tpl)
+    const hpRatio = Math.max(0.2, sq.hp / Math.max(1, sq.maxHp))
+    melee += stats.meleeAttack * hpRatio
+    arcane += stats.arcaneAttack * hpRatio
+    defense += stats.defense * hpRatio
+    breakthrough += stats.breakthrough * hpRatio
+    siege += stats.siegePower * hpRatio
+    totalOrg += sq.org
+    maxOrg += sq.maxOrg
+    totalHp += sq.hp
+    maxHp += sq.maxHp
+  }
+
+  return { melee, arcane, defense, breakthrough, siege, totalOrg, maxOrg, totalHp, maxHp }
+}
+
+const phaseAttackMultiplier = (phase: CombatPhase, melee: number, arcane: number): number => {
+  switch (phase) {
+    case 'skirmish':
+      return melee * 0.75 + arcane * 1.15
+    case 'charge':
+      return melee * 1.2 + arcane * 0.75
+    case 'arcane':
+      return melee * 0.65 + arcane * 1.45
+    case 'melee':
+      return melee * 1.15 + arcane * 0.9
+  }
+}
+
+const computeDamageOutput = (
+  attack: number,
+  opposingMitigation: number,
+  roll: number,
+): { orgDamage: number; hpDamage: number } => {
+  const rollFactor = 0.72 + roll * 0.1
+  const effectiveAttack = attack * rollFactor
+  const blocked = Math.min(effectiveAttack, opposingMitigation)
+  const overflow = Math.max(0, effectiveAttack - opposingMitigation)
+  const raw = blocked * 0.22 + overflow * 0.65
+  const orgDamage = Math.max(2.2, raw * 0.42)
+  const hpDamage = Math.max(1.5, raw * 0.28)
+  return { orgDamage, hpDamage }
+}
+
+export const computeBattleProgress = (
+  attackerIds: string[],
+  defenderIds: string[],
+  squads: Record<string, Squad>,
+): number => {
+  const sumStrength = (ids: string[]) =>
+    ids.reduce((acc, id) => {
+      const sq = squads[id]
+      if (!sq || sq.org <= 0 || sq.hp <= 0) return acc
+      return acc + sq.org * 1.6 + sq.hp * 0.35
+    }, 0)
+
+  const atk = sumStrength(attackerIds)
+  const def = sumStrength(defenderIds)
+  if (atk + def <= 0) return 50
+  return Math.round((atk / (atk + def)) * 100)
+}
+
+export const computeBattleMidpoint = (
+  targetProvince: Province,
+  originIds: string[],
+  provinces: Record<string, Province>,
+): Vec2 => {
+  if (originIds.length === 0) return targetProvince.center
+  let ox = 0
+  let oz = 0
+  let count = 0
+  for (const id of originIds) {
+    const p = provinces[id]
+    if (!p) continue
+    ox += p.center.x
+    oz += p.center.z
+    count += 1
+  }
+  if (count === 0) return targetProvince.center
+  return {
+    x: (targetProvince.center.x + ox / count) * 0.5,
+    z: (targetProvince.center.z + oz / count) * 0.5,
+  }
+}
+
+export type BattleTickResult = {
+  battle: Battle
+  updatedSquads: Record<string, Squad>
+  brokenAttackerIds: string[]
+  brokenDefenderIds: string[]
+  winner: 'attacker' | 'defender' | null
+}
+
+export const resolveBattleTick = (
+  battle: Battle,
+  tick: number,
+  squads: Record<string, Squad>,
+  provinces: Record<string, Province>,
+  templates: Record<string, FormationTemplate>,
+): BattleTickResult => {
+  const phase = phaseForTick(battle.ticksElapsed)
+  const attackerRoll = deterministicRoll(battle.id, tick, 1)
+  const defenderRoll = deterministicRoll(battle.id, tick, 2)
+
+  const targetProv = provinces[battle.targetProvinceId]
+  const terrainMod = TERRAIN_MODIFIERS[targetProv.terrain]
+
+  const atkPower = computeSidePower(battle.attackerSquadIds, squads, templates)
+  const defPower = computeSidePower(battle.defenderSquadIds, squads, templates)
+
+  const siegeReduction = terrainMod.isFortified
+    ? Math.min(terrainMod.defenseBonus * 0.75, atkPower.siege * 0.025)
+    : 0
+  const effectiveTerrainBonus = Math.max(0, terrainMod.defenseBonus - siegeReduction)
+
+  const atkRaw = phaseAttackMultiplier(phase, atkPower.melee, atkPower.arcane)
+  const defRaw = phaseAttackMultiplier(phase, defPower.melee, defPower.arcane) * (1 + effectiveTerrainBonus * 0.4)
+
+  const defenderMitigation = defPower.defense * (1 + effectiveTerrainBonus)
+  const attackerMitigation = atkPower.breakthrough
+
+  const dmgToDefenders = computeDamageOutput(atkRaw, defenderMitigation, attackerRoll)
+  const dmgToAttackers = computeDamageOutput(defRaw, attackerMitigation, defenderRoll)
+
+  const updatedSquads: Record<string, Squad> = { ...squads }
+
+  const activeDefenders = battle.defenderSquadIds.filter(
+    (id) => updatedSquads[id] && updatedSquads[id].org > 0 && updatedSquads[id].hp > 0,
+  )
+  const activeAttackers = battle.attackerSquadIds.filter(
+    (id) => updatedSquads[id] && updatedSquads[id].org > 0 && updatedSquads[id].hp > 0,
+  )
+
+  const defShareOrg = activeDefenders.length > 0 ? dmgToDefenders.orgDamage / activeDefenders.length : 0
+  const defShareHp = activeDefenders.length > 0 ? dmgToDefenders.hpDamage / activeDefenders.length : 0
+  const atkShareOrg = activeAttackers.length > 0 ? dmgToAttackers.orgDamage / activeAttackers.length : 0
+  const atkShareHp = activeAttackers.length > 0 ? dmgToAttackers.hpDamage / activeAttackers.length : 0
+
+  const brokenDefenderIds: string[] = []
+  const brokenAttackerIds: string[] = []
+
+  for (const id of activeDefenders) {
+    const sq = updatedSquads[id]
+    const nextOrg = Math.max(0, Number((sq.org - defShareOrg).toFixed(1)))
+    const nextHp = Math.max(0, Number((sq.hp - defShareHp).toFixed(1)))
+    updatedSquads[id] = { ...sq, org: nextOrg, hp: nextHp }
+    if (nextOrg <= 0 || nextHp <= 0) {
+      brokenDefenderIds.push(id)
+    }
+  }
+
+  for (const id of activeAttackers) {
+    const sq = updatedSquads[id]
+    const nextOrg = Math.max(0, Number((sq.org - atkShareOrg).toFixed(1)))
+    const nextHp = Math.max(0, Number((sq.hp - atkShareHp).toFixed(1)))
+    updatedSquads[id] = { ...sq, org: nextOrg, hp: nextHp }
+    if (nextOrg <= 0 || nextHp <= 0) {
+      brokenAttackerIds.push(id)
+    }
+  }
+
+  const remainingAttackers = activeAttackers.filter((id) => !brokenAttackerIds.includes(id))
+  const remainingDefenders = activeDefenders.filter((id) => !brokenDefenderIds.includes(id))
+
+  let winner: 'attacker' | 'defender' | null = null
+  if (remainingDefenders.length === 0 && remainingAttackers.length > 0) {
+    winner = 'attacker'
+  } else if (remainingAttackers.length === 0) {
+    winner = 'defender'
+  }
+
+  const entry: BattleLogEntry = {
+    tick,
+    phase,
+    attackerRoll,
+    defenderRoll,
+    attackerOrgLoss: Number(dmgToAttackers.orgDamage.toFixed(1)),
+    defenderOrgLoss: Number(dmgToDefenders.orgDamage.toFixed(1)),
+    attackerHpLoss: Number(dmgToAttackers.hpDamage.toFixed(1)),
+    defenderHpLoss: Number(dmgToDefenders.hpDamage.toFixed(1)),
+  }
+
+  const nextLog = [...battle.log.slice(-11), entry]
+  const nextProgress =
+    winner === 'attacker'
+      ? 100
+      : winner === 'defender'
+        ? 0
+        : computeBattleProgress(remainingAttackers, remainingDefenders, updatedSquads)
+
+  const nextBattle: Battle = {
+    ...battle,
+    ticksElapsed: battle.ticksElapsed + 1,
+    phase,
+    attackerRoll,
+    defenderRoll,
+    progress: nextProgress,
+    log: nextLog,
+  }
+
+  return {
+    battle: nextBattle,
+    updatedSquads,
+    brokenAttackerIds,
+    brokenDefenderIds,
+    winner,
+  }
+}
+
+export const findRetreatProvince = (
+  fromProvinceId: string,
+  factionId: FactionId,
+  provinces: Record<string, Province>,
+  squads: Record<string, Squad>,
+): string | null => {
+  const origin = provinces[fromProvinceId]
+  if (!origin) return null
+
+  const candidates = origin.neighbors
+    .map((id) => provinces[id])
+    .filter((p) => {
+      if (!p || p.ownerId !== factionId) return false
+      const hasHostile = Object.values(squads).some(
+        (sq) => sq.provinceId === p.id && sq.factionId !== factionId && sq.hp > 0,
+      )
+      return !hasHostile
+    })
+
+  if (candidates.length === 0) return null
+
+  const scored = candidates.map((p) => {
+    const friendlyCount = Object.values(squads).filter(
+      (sq) => sq.provinceId === p.id && sq.factionId === factionId,
+    ).length
+    const terrainDef = TERRAIN_MODIFIERS[p.terrain].defenseBonus
+    const score = friendlyCount * 3 + (p.isCapital ? 2 : 0) + terrainDef * 4
+    return { id: p.id, score }
+  })
+
+  scored.sort((a, b) => b.score - a.score)
+  return scored[0].id
+}

@@ -1,0 +1,181 @@
+export type FactionId = 'valoria' | 'ironhold' | 'sylvan' | 'obsidian'
+
+export type TerrainType = 'plains' | 'forest' | 'hills' | 'mountains' | 'marsh' | 'citadel'
+
+export type UnitTypeId = 'footmen' | 'knights' | 'archers' | 'mages' | 'paladins' | 'siege'
+
+export type FormationRow = 'front' | 'flank' | 'back'
+
+export type UnitDefinition = {
+  id: UnitTypeId
+  name: string
+  role: FormationRow
+  icon: string
+  color: string
+  maxHp: number
+  maxOrg: number
+  meleeAttack: number
+  arcaneAttack: number
+  defense: number
+  breakthrough: number
+  speed: number
+  siegePower: number
+  goldCost: number
+  manaCost: number
+  manpowerCost: number
+  trainTicks: number
+}
+
+export type TemplateSlot = {
+  row: FormationRow
+  col: number
+  unitType: UnitTypeId | null
+}
+
+export type FormationTemplate = {
+  id: string
+  factionId: FactionId
+  name: string
+  icon: string
+  slots: TemplateSlot[]
+}
+
+export type TemplateStats = {
+  unitCount: number
+  maxHp: number
+  maxOrg: number
+  meleeAttack: number
+  arcaneAttack: number
+  defense: number
+  breakthrough: number
+  speed: number
+  siegePower: number
+  goldCost: number
+  manaCost: number
+  manpowerCost: number
+  trainTicks: number
+  counts: Record<UnitTypeId, number>
+}
+
+export type Vec2 = {
+  x: number
+  z: number
+}
+
+export type Province = {
+  id: string
+  name: string
+  ownerId: FactionId
+  terrain: TerrainType
+  center: Vec2
+  polygon: Vec2[]
+  neighbors: string[]
+  goldIncome: number
+  manaIncome: number
+  manpowerIncome: number
+  elevation: number
+  isCapital: boolean
+}
+
+export type SquadStatus = 'idle' | 'moving' | 'fighting' | 'retreating'
+
+export type SquadMovement = {
+  fromProvinceId: string
+  toProvinceId: string
+  progress: number
+  isRetreat: boolean
+  isReversing: boolean
+}
+
+export type Squad = {
+  id: string
+  name: string
+  factionId: FactionId
+  templateId: string
+  provinceId: string
+  hp: number
+  maxHp: number
+  org: number
+  maxOrg: number
+  status: SquadStatus
+  movement: SquadMovement | null
+  battleId: string | null
+  unitCounts: Record<UnitTypeId, number>
+}
+
+export type CombatPhase = 'skirmish' | 'charge' | 'arcane' | 'melee'
+
+export type BattleLogEntry = {
+  tick: number
+  phase: CombatPhase
+  attackerRoll: number
+  defenderRoll: number
+  attackerOrgLoss: number
+  defenderOrgLoss: number
+  attackerHpLoss: number
+  defenderHpLoss: number
+}
+
+export type Battle = {
+  id: string
+  targetProvinceId: string
+  originProvinceIds: string[]
+  attackerFactionId: FactionId
+  defenderFactionId: FactionId
+  attackerSquadIds: string[]
+  defenderSquadIds: string[]
+  startedTick: number
+  ticksElapsed: number
+  phase: CombatPhase
+  attackerRoll: number
+  defenderRoll: number
+  progress: number
+  position: Vec2
+  log: BattleLogEntry[]
+}
+
+export type RecruitmentOrder = {
+  id: string
+  factionId: FactionId
+  templateId: string
+  provinceId: string
+  ticksRemaining: number
+  totalTicks: number
+}
+
+export type Faction = {
+  id: FactionId
+  name: string
+  title: string
+  color: string
+  secondaryColor: string
+  emblem: string
+  gold: number
+  mana: number
+  manpower: number
+  isPlayer: boolean
+}
+
+export type GameEvent = {
+  id: string
+  tick: number
+  text: string
+  kind: 'combat' | 'conquest' | 'recruit' | 'retreat' | 'shatter'
+  provinceId?: string
+}
+
+export type GameState = {
+  tick: number
+  paused: boolean
+  speed: 1 | 2 | 3 | 5
+  playerFactionId: FactionId
+  factions: Record<FactionId, Faction>
+  provinces: Record<string, Province>
+  templates: Record<string, FormationTemplate>
+  squads: Record<string, Squad>
+  battles: Record<string, Battle>
+  recruitmentQueue: RecruitmentOrder[]
+  events: GameEvent[]
+  nextEntityId: number
+  winnerFactionId: FactionId | null
+}

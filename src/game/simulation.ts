@@ -1,0 +1,640 @@
+import { planAiActions } from './ai'
+import {
+  computeBattleMidpoint,
+  computeBattleProgress,
+  findRetreatProvince,
+  resolveBattleTick,
+} from './combat'
+import { createSquadFromTemplate } from './mapGen'
+import type {
+  Battle,
+  Faction,
+  FactionId,
+  FormationTemplate,
+  GameEvent,
+  GameState,
+  Province,
+  RecruitmentOrder,
+  Squad,
+} from './types'
+import { computeTemplateStats, TERRAIN_MODIFIERS } from './units'
+
+export const HALFWAY_THRESHOLD = 0.5
+export const BASE_MOVE_TICKS = 16
+export const RETREAT_SPEED_MULT = 1.35
+
+const pushEvent = (
+  events: GameEvent[],
+  tick: number,
+  text: string,
+  kind: GameEvent['kind'],
+  provinceId?: string,
+): GameEvent[] => {
+  const next: GameEvent = {
+    id: `evt-${tick}-${events.length}-${Math.floor(Math.random() * 10000)}`,
+    tick,
+    text,
+    kind,
+    provinceId,
+  }
+  return [next, ...events].slice(0, 30)
+}
+
+export const issueMoveOrder = (
+  state: GameState,
+  squadId: string,
+  targetProvinceId: string,
+): GameState => {
+  const sq = state.squads[squadId]
+  if (!sq) return state
+  if (sq.status === 'retreating' || sq.status === 'fighting') return state
+  if (sq.provinceId === targetProvinceId) return state
+
+  const currentProv = state.provinces[sq.provinceId]
+  if (!currentProv || !currentProv.neighbors.includes(targetProvinceId)) return state
+
+  const nextSquad: Squad = {
+    ...sq,
+    status: 'moving',
+    movement: {
+      fromProvinceId: sq.provinceId,
+      toProvinceId: targetProvinceId,
+      progress: 0,
+      isRetreat: false,
+      isReversing: false,
+    },
+  }
+
+  return {
+    ...state,
+    squads: { ...state.squads, [squadId]: nextSquad },
+  }
+}
+
+export const cancelMoveOrder = (state: GameState, squadId: string): GameState => {
+  const sq = state.squads[squadId]
+  if (!sq || sq.status !== 'moving' || !sq.movement) return state
+
+  const nextSquad: Squad = {
+    ...sq,
+    status: 'idle',
+    movement: null,
+  }
+
+  return {
+    ...state,
+    squads: { ...state.squads, [squadId]: nextSquad },
+  }
+}
+
+export const saveTemplate = (state: GameState, template: FormationTemplate): GameState => {
+  const stats = computeTemplateStats(template)
+  if (stats.unitCount === 0) return state
+  return {
+    ...state,
+    templates: {
+      ...state.templates,
+      [template.id]: template,
+    },
+  }
+}
+
+export const deleteTemplate = (state: GameState, templateId: string): GameState => {
+  const tpl = state.templates[templateId]
+  if (!tpl) return state
+  const sameFactionTemplates = Object.values(state.templates).filter(
+    (t) => t.factionId === tpl.factionId,
+  )
+  if (sameFactionTemplates.length <= 1) return state
+
+  const nextTemplates = { ...state.templates }
+  delete nextTemplates[templateId]
+  return {
+    ...state,
+    templates: nextTemplates,
+  }
+}
+
+export const queueRecruitment = (
+  state: GameState,
+  factionId: FactionId,
+  templateId: string,
+  provinceId: string,
+): GameState => {
+  const faction = state.factions[factionId]
+  const template = state.templates[templateId]
+  const province = state.provinces[provinceId]
+  if (!faction || !template || !province) return state
+  if (province.ownerId !== factionId) return state
+  if (template.factionId !== factionId) return state
+
+  const stats = computeTemplateStats(template)
+  if (stats.unitCount === 0) return state
+  if (
+    faction.gold < stats.goldCost ||
+    faction.mana < stats.manaCost ||
+    faction.manpower < stats.manpowerCost
+  ) {
+    return state
+  }
+
+  const nextFaction: Faction = {
+    ...faction,
+    gold: faction.gold - stats.goldCost,
+    mana: faction.mana - stats.manaCost,
+    manpower: faction.manpower - stats.manpowerCost,
+  }
+
+  const order: RecruitmentOrder = {
+    id: `rec-${state.nextEntityId}`,
+    factionId,
+    templateId,
+    provinceId,
+    ticksRemaining: stats.trainTicks,
+    totalTicks: stats.trainTicks,
+  }
+
+  return {
+    ...state,
+    nextEntityId: state.nextEntityId + 1,
+    factions: { ...state.factions, [factionId]: nextFaction },
+    recruitmentQueue: [...state.recruitmentQueue, order],
+  }
+}
+
+export const getSquadWorldPosition = (
+  sq: Squad,
+  provinces: Record<string, Province>,
+): { x: number; z: number } => {
+  const from = provinces[sq.movement?.fromProvinceId ?? sq.provinceId]
+  if (!from) return { x: 0, z: 0 }
+  if (!sq.movement) return from.center
+  const to = provinces[sq.movement.toProvinceId]
+  if (!to) return from.center
+  const t = Math.max(0, Math.min(1, sq.movement.progress))
+  return {
+    x: from.center.x + (to.center.x - from.center.x) * t,
+    z: from.center.z + (to.center.z - from.center.z) * t,
+  }
+}
+
+const handleBrokenAttacker = (sq: Squad): Squad => {
+  if (!sq.movement) {
+    return { ...sq, status: 'idle', battleId: null }
+  }
+  return {
+    ...sq,
+    status: 'retreating',
+    battleId: null,
+    movement: {
+      ...sq.movement,
+      isRetreat: true,
+      isReversing: true,
+    },
+  }
+}
+
+const handleBrokenDefender = (
+  sq: Squad,
+  provinces: Record<string, Province>,
+  squads: Record<string, Squad>,
+): { squad: Squad | null; shattered: boolean; retreatToName: string | null } => {
+  if (sq.hp <= 0) {
+    return { squad: null, shattered: true, retreatToName: null }
+  }
+  const retreatTargetId = findRetreatProvince(sq.provinceId, sq.factionId, provinces, squads)
+  if (!retreatTargetId) {
+    return { squad: null, shattered: true, retreatToName: null }
+  }
+  const nextSquad: Squad = {
+    ...sq,
+    status: 'retreating',
+    battleId: null,
+    movement: {
+      fromProvinceId: sq.provinceId,
+      toProvinceId: retreatTargetId,
+      progress: 0,
+      isRetreat: true,
+      isReversing: false,
+    },
+  }
+  return {
+    squad: nextSquad,
+    shattered: false,
+    retreatToName: provinces[retreatTargetId]?.name ?? null,
+  }
+}
+
+export const advanceTick = (state: GameState): GameState => {
+  if (state.winnerFactionId) return state
+
+  const nextTick = state.tick + 1
+  let nextEntityId = state.nextEntityId
+  let factions: Record<FactionId, Faction> = { ...state.factions }
+  let provinces: Record<string, Province> = { ...state.provinces }
+  let squads: Record<string, Squad> = { ...state.squads }
+  let battles: Record<string, Battle> = { ...state.battles }
+  let events: GameEvent[] = state.events
+
+  if (nextTick % 6 === 0) {
+    const incomeMap: Record<FactionId, { gold: number; mana: number; manpower: number }> = {
+      valoria: { gold: 0, mana: 0, manpower: 0 },
+      ironhold: { gold: 0, mana: 0, manpower: 0 },
+      sylvan: { gold: 0, mana: 0, manpower: 0 },
+      obsidian: { gold: 0, mana: 0, manpower: 0 },
+    }
+    for (const prov of Object.values(provinces)) {
+      const inc = incomeMap[prov.ownerId]
+      inc.gold += prov.goldIncome
+      inc.mana += prov.manaIncome
+      inc.manpower += prov.manpowerIncome
+    }
+    for (const fId of Object.keys(factions) as FactionId[]) {
+      const f = factions[fId]
+      const inc = incomeMap[fId]
+      factions[fId] = {
+        ...f,
+        gold: f.gold + inc.gold,
+        mana: f.mana + inc.mana,
+        manpower: f.manpower + inc.manpower,
+      }
+    }
+  }
+
+  const nextQueue: RecruitmentOrder[] = []
+  for (const order of state.recruitmentQueue) {
+    const remaining = order.ticksRemaining - 1
+    if (remaining > 0) {
+      nextQueue.push({ ...order, ticksRemaining: remaining })
+      continue
+    }
+    const tpl = state.templates[order.templateId]
+    if (!tpl) continue
+    let deployProv = provinces[order.provinceId]
+    if (!deployProv || deployProv.ownerId !== order.factionId) {
+      const fallback = Object.values(provinces).find((p) => p.ownerId === order.factionId)
+      if (!fallback) continue
+      deployProv = fallback
+    }
+    const sqId = `sq-${nextEntityId++}`
+    const existingCount = Object.values(squads).filter(
+      (s) => s.factionId === order.factionId,
+    ).length
+    const sqName = `${existingCount + 1}th ${tpl.name}`
+    squads[sqId] = createSquadFromTemplate(sqId, sqName, tpl, deployProv.id)
+    if (order.factionId === state.playerFactionId) {
+      events = pushEvent(
+        events,
+        nextTick,
+        `${sqName} deployed in ${deployProv.name}.`,
+        'recruit',
+        deployProv.id,
+      )
+    }
+  }
+
+  for (const sqId of Object.keys(squads)) {
+    const sq = squads[sqId]
+    if (sq.status !== 'idle') continue
+    let nextOrg = sq.org
+    let nextHp = sq.hp
+    if (nextOrg < sq.maxOrg) {
+      nextOrg = Math.min(sq.maxOrg, Number((nextOrg + 2.4).toFixed(1)))
+    }
+    const faction = factions[sq.factionId]
+    if (nextHp < sq.maxHp && faction && faction.manpower >= 2) {
+      const heal = Math.min(sq.maxHp - nextHp, 4.5)
+      nextHp = Number((nextHp + heal).toFixed(1))
+      factions[sq.factionId] = { ...faction, manpower: Math.max(0, faction.manpower - 1) }
+    }
+    if (nextOrg !== sq.org || nextHp !== sq.hp) {
+      squads[sqId] = { ...sq, org: nextOrg, hp: nextHp }
+    }
+  }
+
+  const nextBattles: Record<string, Battle> = {}
+  for (const battle of Object.values(battles)) {
+    const result = resolveBattleTick(battle, nextTick, squads, provinces, state.templates)
+    squads = result.updatedSquads
+
+    const stillActiveAttackers = result.battle.attackerSquadIds.filter(
+      (id) => !result.brokenAttackerIds.includes(id) && squads[id] && squads[id].hp > 0,
+    )
+    const stillActiveDefenders = result.battle.defenderSquadIds.filter(
+      (id) => !result.brokenDefenderIds.includes(id) && squads[id] && squads[id].hp > 0,
+    )
+
+    for (const brokenAtkId of result.brokenAttackerIds) {
+      const sq = squads[brokenAtkId]
+      if (!sq) continue
+      if (sq.hp <= 0) {
+        delete squads[brokenAtkId]
+        events = pushEvent(
+          events,
+          nextTick,
+          `${sq.name} was destroyed at ${provinces[battle.targetProvinceId]?.name}!`,
+          'shatter',
+          battle.targetProvinceId,
+        )
+      } else {
+        squads[brokenAtkId] = handleBrokenAttacker(sq)
+      }
+    }
+
+    for (const brokenDefId of result.brokenDefenderIds) {
+      const sq = squads[brokenDefId]
+      if (!sq) continue
+      const defOutcome = handleBrokenDefender(sq, provinces, squads)
+      if (defOutcome.shattered || !defOutcome.squad) {
+        delete squads[brokenDefId]
+        events = pushEvent(
+          events,
+          nextTick,
+          `${sq.name} was encircled and shattered in ${provinces[battle.targetProvinceId]?.name}!`,
+          'shatter',
+          battle.targetProvinceId,
+        )
+      } else {
+        squads[brokenDefId] = defOutcome.squad
+        events = pushEvent(
+          events,
+          nextTick,
+          `${sq.name} retreated to ${defOutcome.retreatToName}.`,
+          'retreat',
+          battle.targetProvinceId,
+        )
+      }
+    }
+
+    if (result.winner === 'attacker') {
+      for (const atkId of stillActiveAttackers) {
+        const sq = squads[atkId]
+        if (!sq) continue
+        squads[atkId] = { ...sq, status: 'moving', battleId: null }
+      }
+      for (const defId of stillActiveDefenders) {
+        const sq = squads[defId]
+        if (!sq) continue
+        const defOutcome = handleBrokenDefender(sq, provinces, squads)
+        if (defOutcome.shattered || !defOutcome.squad) {
+          delete squads[defId]
+        } else {
+          squads[defId] = defOutcome.squad
+        }
+      }
+      events = pushEvent(
+        events,
+        nextTick,
+        `${factions[battle.attackerFactionId].name} won the clash for ${provinces[battle.targetProvinceId]?.name}!`,
+        'combat',
+        battle.targetProvinceId,
+      )
+    } else if (result.winner === 'defender') {
+      for (const defId of stillActiveDefenders) {
+        const sq = squads[defId]
+        if (!sq) continue
+        squads[defId] = { ...sq, status: 'idle', battleId: null }
+      }
+      for (const atkId of stillActiveAttackers) {
+        const sq = squads[atkId]
+        if (!sq) continue
+        squads[atkId] = handleBrokenAttacker(sq)
+      }
+      events = pushEvent(
+        events,
+        nextTick,
+        `${factions[battle.defenderFactionId].name} repelled the assault on ${provinces[battle.targetProvinceId]?.name}!`,
+        'retreat',
+        battle.targetProvinceId,
+      )
+    } else {
+      nextBattles[battle.id] = {
+        ...result.battle,
+        attackerSquadIds: stillActiveAttackers,
+        defenderSquadIds: stillActiveDefenders,
+      }
+    }
+  }
+  battles = nextBattles
+
+  for (const sqId of Object.keys(squads)) {
+    const sq = squads[sqId]
+    if (!sq || !sq.movement) continue
+
+    const targetProv = provinces[sq.movement.toProvinceId]
+    if (!targetProv) {
+      squads[sqId] = { ...sq, status: 'idle', movement: null }
+      continue
+    }
+
+    const tpl = state.templates[sq.templateId]
+    const speed = tpl ? computeTemplateStats(tpl).speed : 1.0
+    const terrainCost = TERRAIN_MODIFIERS[targetProv.terrain].moveCost
+    const baseStep = speed / (BASE_MOVE_TICKS * terrainCost)
+
+    if (sq.status === 'retreating') {
+      if (sq.movement.isReversing) {
+        const nextProgress = sq.movement.progress - baseStep * RETREAT_SPEED_MULT
+        if (nextProgress <= 0) {
+          squads[sqId] = { ...sq, status: 'idle', movement: null }
+        } else {
+          squads[sqId] = {
+            ...sq,
+            movement: { ...sq.movement, progress: nextProgress },
+          }
+        }
+      } else {
+        const nextProgress = sq.movement.progress + baseStep * RETREAT_SPEED_MULT
+        if (nextProgress >= 1) {
+          squads[sqId] = {
+            ...sq,
+            provinceId: sq.movement.toProvinceId,
+            status: 'idle',
+            movement: null,
+          }
+        } else {
+          squads[sqId] = {
+            ...sq,
+            movement: { ...sq.movement, progress: nextProgress },
+          }
+        }
+      }
+      continue
+    }
+
+    if (sq.status !== 'moving') continue
+
+    const prevProgress = sq.movement.progress
+    const nextProgress = prevProgress + baseStep
+
+    const crossedHalfway = prevProgress < HALFWAY_THRESHOLD && nextProgress >= HALFWAY_THRESHOLD
+    const pastHalfway = prevProgress >= HALFWAY_THRESHOLD
+
+    if (crossedHalfway || pastHalfway) {
+      const hostileDefenders = Object.values(squads).filter(
+        (other) =>
+          other.id !== sq.id &&
+          other.factionId !== sq.factionId &&
+          other.provinceId === sq.movement!.toProvinceId &&
+          other.status !== 'retreating' &&
+          other.hp > 0 &&
+          other.org > 0,
+      )
+
+      const existingBattle = Object.values(battles).find(
+        (b) =>
+          b.targetProvinceId === sq.movement!.toProvinceId &&
+          b.attackerFactionId === sq.factionId,
+      )
+
+      if (hostileDefenders.length > 0 || existingBattle) {
+        const clampedProgress = crossedHalfway ? HALFWAY_THRESHOLD : prevProgress
+
+        if (existingBattle) {
+          const nextOrigins = existingBattle.originProvinceIds.includes(sq.movement.fromProvinceId)
+            ? existingBattle.originProvinceIds
+            : [...existingBattle.originProvinceIds, sq.movement.fromProvinceId]
+          const nextAtkIds = existingBattle.attackerSquadIds.includes(sq.id)
+            ? existingBattle.attackerSquadIds
+            : [...existingBattle.attackerSquadIds, sq.id]
+
+          battles[existingBattle.id] = {
+            ...existingBattle,
+            originProvinceIds: nextOrigins,
+            attackerSquadIds: nextAtkIds,
+            position: computeBattleMidpoint(targetProv, nextOrigins, provinces),
+            progress: computeBattleProgress(nextAtkIds, existingBattle.defenderSquadIds, squads),
+          }
+          squads[sqId] = {
+            ...sq,
+            status: 'fighting',
+            battleId: existingBattle.id,
+            movement: { ...sq.movement, progress: clampedProgress },
+          }
+        } else {
+          const battleId = `bat-${nextEntityId++}`
+          const defenderIds = hostileDefenders.map((d) => d.id)
+          const defenderFactionId = hostileDefenders[0].factionId
+          const originIds = [sq.movement.fromProvinceId]
+
+          squads[sqId] = {
+            ...sq,
+            status: 'fighting',
+            battleId,
+            movement: { ...sq.movement, progress: clampedProgress },
+          }
+
+          for (const def of hostileDefenders) {
+            squads[def.id] = {
+              ...squads[def.id],
+              status: 'fighting',
+              battleId,
+              movement: null,
+            }
+          }
+
+          battles[battleId] = {
+            id: battleId,
+            targetProvinceId: targetProv.id,
+            originProvinceIds: originIds,
+            attackerFactionId: sq.factionId,
+            defenderFactionId,
+            attackerSquadIds: [sqId],
+            defenderSquadIds: defenderIds,
+            startedTick: nextTick,
+            ticksElapsed: 0,
+            phase: 'skirmish',
+            attackerRoll: 3,
+            defenderRoll: 3,
+            progress: computeBattleProgress([sqId], defenderIds, squads),
+            position: computeBattleMidpoint(targetProv, originIds, provinces),
+            log: [],
+          }
+
+          events = pushEvent(
+            events,
+            nextTick,
+            `Halfway clash erupted on the march to ${targetProv.name}!`,
+            'combat',
+            targetProv.id,
+          )
+        }
+        continue
+      }
+    }
+
+    if (nextProgress >= 1) {
+      squads[sqId] = {
+        ...sq,
+        provinceId: targetProv.id,
+        status: 'idle',
+        movement: null,
+      }
+      if (targetProv.ownerId !== sq.factionId) {
+        provinces[targetProv.id] = {
+          ...targetProv,
+          ownerId: sq.factionId,
+        }
+        events = pushEvent(
+          events,
+          nextTick,
+          `${factions[sq.factionId].name} conquered ${targetProv.name}!`,
+          'conquest',
+          targetProv.id,
+        )
+      }
+    } else {
+      squads[sqId] = {
+        ...sq,
+        movement: { ...sq.movement, progress: nextProgress },
+      }
+    }
+  }
+
+  let nextState: GameState = {
+    ...state,
+    tick: nextTick,
+    nextEntityId,
+    factions,
+    provinces,
+    squads,
+    battles,
+    recruitmentQueue: nextQueue,
+    events,
+  }
+
+  if (nextTick % 10 === 0) {
+    const aiActions = planAiActions(nextState)
+    for (const action of aiActions) {
+      if (action.type === 'move') {
+        nextState = issueMoveOrder(nextState, action.squadId, action.targetProvinceId)
+      } else if (action.type === 'recruit') {
+        nextState = queueRecruitment(
+          nextState,
+          action.factionId,
+          action.templateId,
+          action.provinceId,
+        )
+      }
+    }
+  }
+
+  const totalProvinces = Object.keys(nextState.provinces).length
+  const countsByFaction: Record<FactionId, number> = {
+    valoria: 0,
+    ironhold: 0,
+    sylvan: 0,
+    obsidian: 0,
+  }
+  for (const p of Object.values(nextState.provinces)) {
+    countsByFaction[p.ownerId] += 1
+  }
+  for (const fId of Object.keys(countsByFaction) as FactionId[]) {
+    if (countsByFaction[fId] >= Math.ceil(totalProvinces * 0.75)) {
+      nextState = { ...nextState, winnerFactionId: fId, paused: true }
+      break
+    }
+  }
+
+  return nextState
+}
