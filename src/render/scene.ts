@@ -7,17 +7,16 @@ import {
   buildArcaneSpire,
   buildBattleMesh,
   buildCitadel,
-  buildCloud,
   buildCottage,
   buildGuildhall,
   buildHill,
-  buildHorizonBackdrop,
   buildLavaFissure,
   buildMarshPool,
   buildMountain,
   buildProvinceRoads,
   buildSquadMesh,
   buildTree,
+  buildWarTableBackdrop,
   buildWatchtower,
   createBorderRibbon,
   createProvinceExtrusion,
@@ -75,8 +74,8 @@ export const createSceneController = (
   callbacks: SceneCallbacks,
 ): SceneController => {
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color('#1a2c3e')
-  scene.fog = new THREE.FogExp2('#1a2c3e', 0.0135)
+  scene.background = new THREE.Color('#100b08')
+  scene.fog = new THREE.FogExp2('#100b08', 0.0115)
 
   const camera = new THREE.PerspectiveCamera(
     44,
@@ -91,18 +90,18 @@ export const createSceneController = (
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.14
+  renderer.toneMappingExposure = 1.28
   container.appendChild(renderer.domElement)
 
-  const hemiLight = new THREE.HemisphereLight('#e0f2fe', '#293548', 0.92)
+  const hemiLight = new THREE.HemisphereLight('#fff7e8', '#5c4636', 1.22)
   scene.add(hemiLight)
 
-  const sunLight = new THREE.DirectionalLight('#fff1d0', 1.55)
+  const sunLight = new THREE.DirectionalLight('#fff2db', 1.95)
   sunLight.position.set(19, 29, 17)
   sunLight.castShadow = true
   sunLight.shadow.mapSize.set(2048, 2048)
-  sunLight.shadow.camera.left = -26
-  sunLight.shadow.camera.right = 26
+  sunLight.shadow.camera.left = -28
+  sunLight.shadow.camera.right = 28
   sunLight.shadow.camera.top = 22
   sunLight.shadow.camera.bottom = -22
   sunLight.shadow.camera.near = 5
@@ -110,42 +109,11 @@ export const createSceneController = (
   sunLight.shadow.bias = -0.0005
   scene.add(sunLight)
 
-  const rimLight = new THREE.DirectionalLight('#93c5fd', 0.48)
-  rimLight.position.set(-18, 12, -16)
+  const rimLight = new THREE.DirectionalLight('#fde4be', 0.62)
+  rimLight.position.set(-18, 14, -16)
   scene.add(rimLight)
 
-  const waterGeo = new THREE.PlaneGeometry(130, 95, 38, 28)
-  waterGeo.rotateX(-Math.PI / 2)
-  const waterBaseY = Float32Array.from(
-    { length: waterGeo.attributes.position.count },
-    (_, i) => waterGeo.attributes.position.getY(i),
-  )
-  const waterMat = new THREE.MeshStandardMaterial({
-    color: '#1b4d6e',
-    flatShading: true,
-    roughness: 0.4,
-    metalness: 0.16,
-  })
-  const waterMesh = new THREE.Mesh(waterGeo, waterMat)
-  waterMesh.position.y = 0.06
-  waterMesh.receiveShadow = true
-  scene.add(waterMesh)
-
-  buildHorizonBackdrop(scene)
-
-  const cloudRng = createSeededRng(777)
-  const clouds: Array<{ group: THREE.Group; speed: number }> = []
-  for (let i = 0; i < 9; i++) {
-    const isEastSmoke = i >= 6
-    const c = buildCloud(cloudRng, isEastSmoke)
-    c.position.set(
-      isEastSmoke ? 8 + cloudRng() * 18 : (cloudRng() - 0.5) * 44,
-      5.8 + cloudRng() * 2.4,
-      isEastSmoke ? -12 + cloudRng() * 12 : (cloudRng() - 0.5) * 26,
-    )
-    scene.add(c)
-    clouds.push({ group: c, speed: 0.22 + cloudRng() * 0.2 })
-  }
+  const warTable = buildWarTableBackdrop(scene)
 
   const provinceVisuals: Record<string, ProvinceVisual> = {}
   const provinceMeshes: THREE.Mesh[] = []
@@ -580,15 +548,15 @@ export const createSceneController = (
         : new THREE.Color(terrainColor)
 
       const base = TERRAIN_MODIFIERS[prov.terrain].isImpassable
-        ? new THREE.Color('#475569')
+        ? new THREE.Color('#64748b')
         : currentMapMode === 'political'
           ? prov.ownerId === 'neutral' || !isVisible
-            ? blendColors('#4e5d52', terrainColor, 0.22)
-            : blendColors(ownerColor, '#1e293b', 0.2)
+            ? blendColors('#6b7f6e', terrainColor, 0.34)
+            : blendColors(ownerColor, '#1e293b', 0.08)
           : terrainRegional
 
       if (!isVisible) {
-        base.lerp(new THREE.Color('#0b1320'), 0.68)
+        base.lerp(new THREE.Color('#18202c'), 0.5)
       }
 
       if (prov.id === currentSelectedProv) {
@@ -973,7 +941,6 @@ export const createSceneController = (
   let rafId = 0
   let lastTime = performance.now()
   let elapsed = 0
-  let frameCount = 0
 
   const animate = (now: number) => {
     rafId = requestAnimationFrame(animate)
@@ -1010,12 +977,6 @@ export const createSceneController = (
     cameraTarget.z = THREE.MathUtils.clamp(cameraTarget.z, -20, 20)
     updateCameraTransform()
 
-    for (const c of clouds) {
-      c.group.position.x += c.speed * dt
-      if (c.group.position.x > 30) c.group.position.x = -30
-    }
-
-    frameCount += 1
     if (hoverDirty && !isDragging && !isBoxSelecting) {
       hoverDirty = false
       const provId = pickProvince(pendingHoverX, pendingHoverY)
@@ -1024,16 +985,6 @@ export const createSceneController = (
         callbacks.onHoverProvince(provId)
         updateProvinceHighlights()
       }
-    }
-
-    if (frameCount % 3 === 0) {
-      const posAttr = waterGeo.attributes.position
-      for (let i = 0; i < posAttr.count; i++) {
-        const x = posAttr.getX(i)
-        const z = posAttr.getZ(i)
-        posAttr.setY(i, waterBaseY[i] + Math.sin(x * 0.25 + elapsed * 1.4) * 0.08 + Math.cos(z * 0.3 + elapsed * 1.1) * 0.07)
-      }
-      posAttr.needsUpdate = true
     }
 
     const lerpAlpha = 1 - Math.exp(-10 * dt)
@@ -1126,6 +1077,7 @@ export const createSceneController = (
       renderer.domElement.removeEventListener('pointerdown', onPointerDown)
       renderer.domElement.removeEventListener('contextmenu', onContextMenu)
       renderer.domElement.removeEventListener('wheel', onWheel)
+      warTable.dispose()
       sharedArrowConeGeo.dispose()
       sharedClashGeo.dispose()
       for (const mat of arrowMaterials.values()) {

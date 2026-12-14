@@ -276,63 +276,183 @@ export const buildCloud = (rng: () => number, darkSmoke = false): THREE.Group =>
   return cloud
 }
 
-export const buildHorizonBackdrop = (scene: THREE.Scene) => {
-  const rng = createSeededRng(9090)
-  const backdropGroup = new THREE.Group()
+export const buildWarTableBackdrop = (
+  scene: THREE.Scene,
+): { dispose: () => void } => {
+  const width = 1024
+  const height = 768
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')!
+  const rng = createSeededRng(4042)
 
-  const northWestLandMat = new THREE.MeshStandardMaterial({
-    color: '#4f6d4a',
-    flatShading: true,
-    roughness: 0.92,
+  ctx.fillStyle = '#4e3320'
+  ctx.fillRect(0, 0, width, height)
+
+  const plankCount = 9
+  const plankH = height / plankCount
+  const plankTones = ['#5c3c24', '#51341f', '#664329', '#4b2f1c', '#573822']
+
+  for (let p = 0; p < plankCount; p++) {
+    const y0 = p * plankH
+    ctx.fillStyle = plankTones[p % plankTones.length]
+    ctx.fillRect(0, y0, width, plankH)
+
+    for (let g = 0; g < 65; g++) {
+      const gy = y0 + rng() * plankH
+      const waveAmp = 1.5 + rng() * 3.5
+      const freq = 0.004 + rng() * 0.008
+      const phase = rng() * Math.PI * 2
+      ctx.strokeStyle = rng() > 0.45 ? 'rgba(22, 12, 6, 0.24)' : 'rgba(130, 88, 52, 0.16)'
+      ctx.lineWidth = 0.8 + rng() * 2.2
+      ctx.beginPath()
+      for (let x = 0; x <= width; x += 24) {
+        const yy = Math.min(y0 + plankH - 1, Math.max(y0 + 1, gy + Math.sin(x * freq + phase) * waveAmp))
+        if (x === 0) ctx.moveTo(x, yy)
+        else ctx.lineTo(x, yy)
+      }
+      ctx.stroke()
+    }
+
+    for (let k = 0; k < 2; k++) {
+      const kx = 80 + rng() * (width - 160)
+      const ky = y0 + 16 + rng() * (plankH - 32)
+      const krx = 12 + rng() * 18
+      const kry = 4 + rng() * 6
+      ctx.strokeStyle = 'rgba(20, 10, 5, 0.35)'
+      ctx.lineWidth = 1.5
+      for (let ring = 1; ring <= 3; ring++) {
+        ctx.beginPath()
+        ctx.ellipse(kx, ky, krx * (ring * 0.4), kry * (ring * 0.4), 0, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+    }
+
+    ctx.fillStyle = 'rgba(12, 6, 3, 0.65)'
+    ctx.fillRect(0, y0, width, 2.5)
+    ctx.fillStyle = 'rgba(155, 108, 66, 0.12)'
+    ctx.fillRect(0, y0 + 2.5, width, 1.5)
+  }
+
+  ctx.strokeStyle = 'rgba(212, 168, 96, 0.11)'
+  ctx.lineWidth = 1.5
+  const padX = 118
+  const padY = 88
+  ctx.strokeRect(padX, padY, width - padX * 2, height - padY * 2)
+  ctx.strokeRect(padX + 8, padY + 8, width - (padX + 8) * 2, height - (padY + 8) * 2)
+
+  const cx = padX + 52
+  const cy = height - padY - 50
+  ctx.strokeStyle = 'rgba(212, 168, 96, 0.18)'
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.arc(cx, cy, 26, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(cx, cy, 18, 0, Math.PI * 2)
+  ctx.stroke()
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2
+    const r = i % 2 === 0 ? 32 : 20
+    ctx.beginPath()
+    ctx.moveTo(cx, cy)
+    ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r)
+    ctx.stroke()
+  }
+
+  const vignette = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.5,
+    height * 0.22,
+    width * 0.5,
+    height * 0.5,
+    width * 0.62,
+  )
+  vignette.addColorStop(0, 'rgba(0, 0, 0, 0)')
+  vignette.addColorStop(0.58, 'rgba(12, 7, 4, 0.28)')
+  vignette.addColorStop(0.84, 'rgba(10, 6, 4, 0.72)')
+  vignette.addColorStop(1, 'rgba(8, 5, 3, 0.96)')
+  ctx.fillStyle = vignette
+  ctx.fillRect(0, 0, width, height)
+
+  const woodTex = new THREE.CanvasTexture(canvas)
+  woodTex.colorSpace = THREE.SRGBColorSpace
+  woodTex.anisotropy = 4
+  woodTex.needsUpdate = true
+
+  const tableGroup = new THREE.Group()
+  const tableGeo = new THREE.PlaneGeometry(132, 96)
+  tableGeo.rotateX(-Math.PI / 2)
+  const tableMat = new THREE.MeshStandardMaterial({
+    map: woodTex,
+    roughness: 0.86,
+    metalness: 0.04,
   })
-  const nwShelf = new THREE.Mesh(new THREE.CylinderGeometry(20, 24, 0.8, 9), northWestLandMat)
-  nwShelf.position.set(-24, -0.1, -20)
-  nwShelf.scale.set(1.3, 1, 0.8)
-  backdropGroup.add(nwShelf)
+  const tableMesh = new THREE.Mesh(tableGeo, tableMat)
+  tableMesh.position.y = 0.04
+  tableMesh.receiveShadow = true
+  tableGroup.add(tableMesh)
 
-  const northEastLandMat = new THREE.MeshStandardMaterial({
-    color: '#3a3438',
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: '#25170e',
     flatShading: true,
-    roughness: 0.95,
+    roughness: 0.88,
   })
-  const neShelf = new THREE.Mesh(new THREE.CylinderGeometry(20, 24, 0.9, 9), northEastLandMat)
-  neShelf.position.set(24, -0.05, -20)
-  neShelf.scale.set(1.3, 1, 0.85)
-  backdropGroup.add(neShelf)
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: '#b48a3e',
+    flatShading: true,
+    metalness: 0.55,
+    roughness: 0.38,
+  })
 
-  for (let i = 0; i < 16; i++) {
-    const x = -34 + i * 2.4 + (rng() - 0.5) * 1.4
-    const z = -15.5 - rng() * 11
-    const peak = buildMountain(1.6 + rng() * 1.8, false)
-    peak.position.set(x, 0.25, z)
-    backdropGroup.add(peak)
+  const frameW = 70
+  const frameH = 48
+  const railThick = 1.15
+  const railHeight = 0.34
+  const northRail = new THREE.Mesh(new THREE.BoxGeometry(frameW + railThick * 2, railHeight, railThick), trimMat)
+  northRail.position.set(0, railHeight * 0.5, -frameH * 0.5)
+  northRail.receiveShadow = true
+  tableGroup.add(northRail)
+
+  const southRail = new THREE.Mesh(new THREE.BoxGeometry(frameW + railThick * 2, railHeight, railThick), trimMat)
+  southRail.position.set(0, railHeight * 0.5, frameH * 0.5)
+  southRail.receiveShadow = true
+  tableGroup.add(southRail)
+
+  const westRail = new THREE.Mesh(new THREE.BoxGeometry(railThick, railHeight, frameH), trimMat)
+  westRail.position.set(-frameW * 0.5, railHeight * 0.5, 0)
+  westRail.receiveShadow = true
+  tableGroup.add(westRail)
+
+  const eastRail = new THREE.Mesh(new THREE.BoxGeometry(railThick, railHeight, frameH), trimMat)
+  eastRail.position.set(frameW * 0.5, railHeight * 0.5, 0)
+  eastRail.receiveShadow = true
+  tableGroup.add(eastRail)
+
+  const corners: Array<[number, number]> = [
+    [-frameW * 0.5, -frameH * 0.5],
+    [frameW * 0.5, -frameH * 0.5],
+    [-frameW * 0.5, frameH * 0.5],
+    [frameW * 0.5, frameH * 0.5],
+  ]
+  for (const [bx, bz] of corners) {
+    const cornerPlate = new THREE.Mesh(new THREE.BoxGeometry(2.4, railHeight + 0.08, 2.4), brassMat)
+    cornerPlate.position.set(bx, (railHeight + 0.08) * 0.5, bz)
+    tableGroup.add(cornerPlate)
   }
 
-  for (let i = 0; i < 24; i++) {
-    const x = -32 + rng() * 30
-    const z = -14.2 - rng() * 7
-    const tree = buildTree(0.9 + rng() * 0.7, rng, false)
-    tree.position.set(x, 0.28, z)
-    backdropGroup.add(tree)
-  }
+  scene.add(tableGroup)
 
-  for (let i = 0; i < 14; i++) {
-    const x = 4 + i * 2.4 + (rng() - 0.5) * 1.5
-    const z = -15.0 - rng() * 11
-    const isVolcano = i % 3 === 0
-    const peak = buildMountain(1.5 + rng() * 2.0, isVolcano)
-    peak.position.set(x, 0.3, z)
-    backdropGroup.add(peak)
+  return {
+    dispose: () => {
+      woodTex.dispose()
+      tableGeo.dispose()
+      tableMat.dispose()
+      trimMat.dispose()
+      brassMat.dispose()
+    },
   }
-
-  for (let i = 0; i < 6; i++) {
-    const lava = buildLavaFissure(3.0 + rng() * 2.5)
-    lava.position.set(12 + rng() * 20, 0.42, -16 - rng() * 7)
-    lava.rotation.y = rng() * Math.PI
-    backdropGroup.add(lava)
-  }
-
-  scene.add(backdropGroup)
 }
 
 export const buildProvinceRoads = (
