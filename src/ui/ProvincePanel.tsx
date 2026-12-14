@@ -36,7 +36,8 @@ export const ProvincePanel = ({
   const effGold = prov.goldIncome + (prov.hasMarket ? 6 : 0)
   const effMana = prov.manaIncome + (prov.hasSpire ? 6 : 0)
   const effManpower = prov.manpowerIncome + (prov.hasMarket ? 6 : 0)
-  const totalDefBonus = Math.round((terrain.defenseBonus + (prov.hasFort ? 0.25 : 0)) * 100)
+  const totalDefBonus = Math.round((terrain.defenseBonus + (prov.hasFort ? 0.2 : 0)) * 100)
+  const totalAtkPenalty = Math.round((terrain.attackerPenalty + (prov.hasFort ? 0.12 : 0)) * 100)
 
   return (
     <div
@@ -96,7 +97,9 @@ export const ProvincePanel = ({
               <div style={{ color: '#f87171', fontWeight: 700 }}>Ground Blocked</div>
             ) : (
               <>
-                <div style={{ color: '#4ade80' }}>Def +{totalDefBonus}%</div>
+                <div style={{ color: '#4ade80' }}>
+                  Def +{totalDefBonus}%{totalAtkPenalty > 0 ? ` · Atk -${totalAtkPenalty}%` : ''}
+                </div>
                 <div style={{ color: '#cbd5e1' }}>
                   Off-Road ×{(terrain.moveCost * 1.35).toFixed(2)}
                 </div>
@@ -187,7 +190,7 @@ export const ProvincePanel = ({
                       {sq.name}
                     </span>
                     <span style={{ fontSize: 11, color: '#94a3b8' }}>
-                      {Math.round(sq.org)}/{sq.maxOrg} Org
+                      {Math.round(sq.org)}/{sq.maxOrg} Morale
                     </span>
                   </button>
                 )

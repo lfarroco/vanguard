@@ -43,10 +43,10 @@ export const BattlePanel = ({ state, battleId, onClose }: BattlePanelProps) => {
             ⚔ Clash at {targetProv.name}
           </div>
           <div style={{ fontSize: 11, color: '#cbd5e1' }}>
-            {terrain.label} (Def +{Math.round(terrain.defenseBonus * 100)}%) · Tick {battle.ticksElapsed}
+            {terrain.label} (Def +{Math.round((terrain.defenseBonus + (targetProv.hasFort ? 0.2 : 0)) * 100)}%) · Tick {battle.ticksElapsed}
             {battle.originProvinceIds.length > 1 && (
               <span style={{ color: '#facc15', fontWeight: 700, marginLeft: 6 }}>
-                ⚡ Flanking +{Math.min(60, (battle.originProvinceIds.length - 1) * 20)}%
+                ⚡ Flanking +{Math.min(60, (battle.originProvinceIds.length - 1) * 25)}%
               </span>
             )}
           </div>
@@ -195,7 +195,7 @@ export const BattlePanel = ({ state, battleId, onClose }: BattlePanelProps) => {
                   T{entry.tick} [{entry.phase}] 🎲{entry.attackerRoll}v{entry.defenderRoll}
                 </span>
                 <span>
-                  Atk -{entry.attackerOrgLoss}o · Def -{entry.defenderOrgLoss}o
+                  Atk -{entry.attackerOrgLoss}m · Def -{entry.defenderOrgLoss}m
                 </span>
               </div>
             ))}

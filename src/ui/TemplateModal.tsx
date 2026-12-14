@@ -287,7 +287,7 @@ export const TemplateModal = ({
               </div>
               <StatRow label="Regiments" value={`${stats.unitCount} / 9`} />
               <StatRow label="Total Strength (HP)" value={String(stats.maxHp)} />
-              <StatRow label="Max Organization" value={String(stats.maxOrg)} color="#4ade80" />
+              <StatRow label="Max Morale" value={String(stats.maxOrg)} color="#4ade80" />
               <StatRow label="Melee Attack" value={String(stats.meleeAttack)} />
               <StatRow label="Arcane Attack" value={String(stats.arcaneAttack)} color="#c084fc" />
               <StatRow label="Defense" value={String(stats.defense)} />

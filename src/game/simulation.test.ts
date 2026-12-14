@@ -99,7 +99,7 @@ describe('halfway combat simulation', () => {
 
     let battleOccurred = false
     let defenderRetreated = false
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 90; i++) {
       state = advanceTick(state)
       if (Object.keys(state.battles).length > 0) battleOccurred = true
       const def = state.squads[enemySquad.id]

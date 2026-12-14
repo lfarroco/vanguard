@@ -107,7 +107,7 @@ export const RecruitModal = ({
                     {tpl.icon} {tpl.name}
                   </div>
                   <div style={{ fontSize: 11, color: '#cbd5e1' }}>
-                    HP {stats.maxHp} · Org {stats.maxOrg} · ⚔{stats.meleeAttack} · ✦{stats.arcaneAttack}
+                    HP {stats.maxHp} · Morale {stats.maxOrg} · ⚔{stats.meleeAttack} · ✦{stats.arcaneAttack}
                   </div>
                   <div style={{ fontSize: 11, color: '#94a3b8' }}>
                     Cost: <span style={{ color: '#facc15' }}>{stats.goldCost}g</span> ·{' '}

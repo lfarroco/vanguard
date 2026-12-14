@@ -99,9 +99,9 @@ const computeDamageOutput = (
   const effectiveAttack = attack * rollFactor
   const blocked = Math.min(effectiveAttack, opposingMitigation)
   const overflow = Math.max(0, effectiveAttack - opposingMitigation)
-  const raw = blocked * 0.22 + overflow * 0.65
-  const orgDamage = Math.max(1.0, raw * 0.18)
-  const hpDamage = Math.max(0.65, raw * 0.12)
+  const raw = blocked * 0.18 + overflow * 0.52
+  const orgDamage = Math.max(0.85, raw * 0.13)
+  const hpDamage = Math.max(0.55, raw * 0.09)
   return { orgDamage, hpDamage }
 }
 
@@ -185,20 +185,26 @@ export const resolveBattleTick = (
     factions[battle.defenderFactionId].stance,
   )
 
-  const fortBonus = targetProv.hasFort ? 0.25 : 0
-  const totalDefBonus = terrainMod.defenseBonus + fortBonus
+  const fortDefBonus = targetProv.hasFort ? 0.2 : 0
+  const fortAtkPenalty = targetProv.hasFort ? 0.12 : 0
+  const totalDefBonus = terrainMod.defenseBonus + fortDefBonus
+  const totalAtkPenalty = terrainMod.attackerPenalty + fortAtkPenalty
   const isFortified = terrainMod.isFortified || targetProv.hasFort
-  const siegeReduction = isFortified
-    ? Math.min(totalDefBonus * 0.75, atkPower.siege * 0.025)
-    : 0
-  const effectiveTerrainBonus = Math.max(0, totalDefBonus - siegeReduction)
-  const flankingMultiplier = 1 + Math.min(0.6, Math.max(0, battle.originProvinceIds.length - 1) * 0.2)
+  const siegeBreachRatio = isFortified ? Math.min(0.85, atkPower.siege * 0.024) : 0
+  const effectiveTerrainBonus = Math.max(0, totalDefBonus * (1 - siegeBreachRatio))
+  const effectiveAtkPenalty = Math.max(0, totalAtkPenalty * (1 - siegeBreachRatio))
+  const flankingMultiplier = 1 + Math.min(0.6, Math.max(0, battle.originProvinceIds.length - 1) * 0.25)
 
-  const atkRaw = phaseAttackMultiplier(phase, atkPower.melee, atkPower.arcane) * flankingMultiplier
-  const defRaw = phaseAttackMultiplier(phase, defPower.melee, defPower.arcane) * (1 + effectiveTerrainBonus * 0.4)
+  const atkRaw =
+    phaseAttackMultiplier(phase, atkPower.melee, atkPower.arcane) *
+    (1 - effectiveAtkPenalty) *
+    flankingMultiplier
+  const defRaw =
+    phaseAttackMultiplier(phase, defPower.melee, defPower.arcane) *
+    (1 + effectiveTerrainBonus * 0.45)
 
   const defenderMitigation = defPower.defense * (1 + effectiveTerrainBonus)
-  const attackerMitigation = atkPower.breakthrough
+  const attackerMitigation = atkPower.breakthrough * (1 - effectiveAtkPenalty * 0.5)
 
   const dmgToDefenders = computeDamageOutput(atkRaw, defenderMitigation, attackerRoll)
   const dmgToAttackers = computeDamageOutput(defRaw, attackerMitigation, defenderRoll)

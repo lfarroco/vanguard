@@ -96,7 +96,7 @@ export const SquadPanel = ({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
-              <span style={{ color: '#86efac' }}>{isGroup ? 'Avg Org' : 'Organization'}</span>
+              <span style={{ color: '#86efac' }}>{isGroup ? 'Avg Morale' : 'Morale'}</span>
               <span>
                 {isGroup ? `${avgOrgPct}%` : `${Math.round(primary.org)} / ${primary.maxOrg}`}
               </span>
