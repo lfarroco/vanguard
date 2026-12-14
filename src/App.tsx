@@ -14,6 +14,7 @@ import {
   type ProjectedOverlayData,
   type SceneController,
 } from './render/scene'
+import { ArmyDock } from './ui/ArmyDock'
 import { BattlePanel } from './ui/BattlePanel'
 import { MapOverlays } from './ui/MapOverlays'
 import { ProvincePanel } from './ui/ProvincePanel'
@@ -288,9 +289,16 @@ export const App = () => {
         </div>
       </div>
 
-      <div className="panel controls-hint">
-        L-Click: Select · Shift+Click: Multi-select · R-Click Adjacent: March / Attack (Combat starts at 50%) · WASD / R-Drag: Pan · Scroll: Zoom · Space: Pause
-      </div>
+      <ArmyDock
+        state={gameState}
+        selectedSquadIds={selectedSquadIds}
+        onSelectSquad={handleSelectSquad}
+        onSelectMultiple={(ids) => {
+          setSelectedProvinceId(null)
+          setSelectedSquadIds(ids)
+        }}
+        onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
+      />
 
       {showTemplates && (
         <TemplateModal

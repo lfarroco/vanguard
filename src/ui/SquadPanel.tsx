@@ -33,9 +33,9 @@ export const SquadPanel = ({
       className="panel"
       style={{
         position: 'absolute',
-        bottom: 46,
+        bottom: 72,
         left: 12,
-        width: 340,
+        width: 318,
         zIndex: 25,
       }}
     >
@@ -210,7 +210,7 @@ export const SquadPanel = ({
 
         {isPlayer && (
           <div style={{ fontSize: 11, color: '#94a3b8' }}>
-            Right-click a highlighted adjacent province to march or attack. Combat triggers at 50% march progress.
+            Right-click any province to plot a march or attack. Combat triggers at 50% progress; attack from 2+ borders for a Flanking bonus!
           </div>
         )}
       </div>

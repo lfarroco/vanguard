@@ -44,6 +44,11 @@ export const BattlePanel = ({ state, battleId, onClose }: BattlePanelProps) => {
           </div>
           <div style={{ fontSize: 11, color: '#cbd5e1' }}>
             {terrain.label} (Def +{Math.round(terrain.defenseBonus * 100)}%) · Tick {battle.ticksElapsed}
+            {battle.originProvinceIds.length > 1 && (
+              <span style={{ color: '#facc15', fontWeight: 700, marginLeft: 6 }}>
+                ⚡ Flanking +{Math.min(60, (battle.originProvinceIds.length - 1) * 20)}%
+              </span>
+            )}
           </div>
         </div>
         <button className="btn" style={{ padding: '3px 8px' }} onClick={onClose}>

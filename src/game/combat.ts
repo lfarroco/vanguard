@@ -169,8 +169,9 @@ export const resolveBattleTick = (
     ? Math.min(terrainMod.defenseBonus * 0.75, atkPower.siege * 0.025)
     : 0
   const effectiveTerrainBonus = Math.max(0, terrainMod.defenseBonus - siegeReduction)
+  const flankingMultiplier = 1 + Math.min(0.6, Math.max(0, battle.originProvinceIds.length - 1) * 0.2)
 
-  const atkRaw = phaseAttackMultiplier(phase, atkPower.melee, atkPower.arcane)
+  const atkRaw = phaseAttackMultiplier(phase, atkPower.melee, atkPower.arcane) * flankingMultiplier
   const defRaw = phaseAttackMultiplier(phase, defPower.melee, defPower.arcane) * (1 + effectiveTerrainBonus * 0.4)
 
   const defenderMitigation = defPower.defense * (1 + effectiveTerrainBonus)

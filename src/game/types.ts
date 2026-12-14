@@ -1,4 +1,4 @@
-export type FactionId = 'valoria' | 'ironhold' | 'sylvan' | 'obsidian'
+export type FactionId = 'valoria' | 'ironhold'
 
 export type TerrainType = 'plains' | 'forest' | 'hills' | 'mountains' | 'marsh' | 'citadel'
 
@@ -82,6 +82,7 @@ export type SquadStatus = 'idle' | 'moving' | 'fighting' | 'retreating'
 export type SquadMovement = {
   fromProvinceId: string
   toProvinceId: string
+  queuedPath: string[]
   progress: number
   isRetreat: boolean
   isReversing: boolean

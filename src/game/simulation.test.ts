@@ -146,4 +146,20 @@ describe('halfway combat simulation', () => {
     expect(state.squads[valoriaSquad.id].provinceId).toBe(originProvId)
     expect(state.provinces[enemyNeighborId].ownerId).toBe(enemyFaction)
   })
+
+  it('queues multi-province paths when ordering a squad to a distant province', () => {
+    let state = createInitialGameState(1042)
+    const valoriaSquad = Object.values(state.squads).find((s) => s.factionId === 'valoria')!
+    const originProv = state.provinces[valoriaSquad.provinceId]
+    const distantProv = Object.values(state.provinces).find(
+      (p) => p.id !== originProv.id && !originProv.neighbors.includes(p.id),
+    )!
+
+    state = issueMoveOrder(state, valoriaSquad.id, distantProv.id)
+    const sq = state.squads[valoriaSquad.id]
+    expect(sq.status).toBe('moving')
+    expect(sq.movement).not.toBeNull()
+    expect(sq.movement!.queuedPath.length).toBeGreaterThanOrEqual(1)
+    expect(sq.movement!.queuedPath[sq.movement!.queuedPath.length - 1]).toBe(distantProv.id)
+  })
 })

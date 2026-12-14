@@ -27,10 +27,13 @@ export const TopBar = ({
   onRestart,
 }: TopBarProps) => {
   const player = state.factions[state.playerFactionId]
+  const enemy = state.factions.ironhold
   const ownedProvs = Object.values(state.provinces).filter(
     (p) => p.ownerId === state.playerFactionId,
   )
   const totalProvs = Object.keys(state.provinces).length
+  const enemyProvCount = totalProvs - ownedProvs.length
+  const playerShare = Math.round((ownedProvs.length / Math.max(1, totalProvs)) * 100)
   const playerSquads = Object.values(state.squads).filter(
     (s) => s.factionId === state.playerFactionId,
   )
@@ -44,18 +47,18 @@ export const TopBar = ({
 
   return (
     <div className="panel top-bar">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div
           style={{
-            width: 34,
-            height: 34,
+            width: 32,
+            height: 32,
             borderRadius: 8,
             background: player.color,
             border: `2px solid ${player.secondaryColor}`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: 18,
+            fontSize: 16,
             color: '#fff',
             boxShadow: '0 0 12px rgba(59,130,246,0.45)',
           }}
@@ -63,12 +66,29 @@ export const TopBar = ({
           {player.emblem}
         </div>
         <div>
-          <div className="font-display" style={{ fontSize: 14, fontWeight: 700, color: '#fef08a' }}>
+          <div className="font-display" style={{ fontSize: 13, fontWeight: 700, color: '#fef08a' }}>
             {player.name}
           </div>
-          <div style={{ fontSize: 11, color: '#94a3b8' }}>
-            {ownedProvs.length}/{totalProvs} Provinces · {playerSquads.length} Squads
-            {activeBattles > 0 ? ` · ${activeBattles} Active Clash${activeBattles > 1 ? 'es' : ''}` : ''}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+            <span style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa' }}>{ownedProvs.length}</span>
+            <div
+              style={{
+                width: 82,
+                height: 6,
+                borderRadius: 999,
+                overflow: 'hidden',
+                display: 'flex',
+                background: enemy.color,
+                border: '1px solid rgba(255,255,255,0.18)',
+              }}
+              title={`War Balance: ${ownedProvs.length} Valoria vs ${enemyProvCount} Ironhold`}
+            >
+              <div style={{ width: `${playerShare}%`, background: player.color, transition: 'width 0.25s' }} />
+            </div>
+            <span style={{ fontSize: 10, fontWeight: 700, color: '#f87171' }}>{enemyProvCount}</span>
+            <span style={{ fontSize: 10, color: '#94a3b8' }}>
+              · {playerSquads.length} Sq{activeBattles > 0 ? ` · ${activeBattles} ⚔` : ''}
+            </span>
           </div>
         </div>
       </div>

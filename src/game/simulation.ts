@@ -40,6 +40,33 @@ const pushEvent = (
   return [next, ...events].slice(0, 30)
 }
 
+export const findProvincePath = (
+  startId: string,
+  goalId: string,
+  provinces: Record<string, Province>,
+): string[] => {
+  if (startId === goalId) return []
+  const queue: string[][] = [[startId]]
+  const visited = new Set<string>([startId])
+
+  while (queue.length > 0) {
+    const path = queue.shift()!
+    const current = path[path.length - 1]
+    const prov = provinces[current]
+    if (!prov) continue
+    for (const neighborId of prov.neighbors) {
+      if (neighborId === goalId) {
+        return [...path.slice(1), neighborId]
+      }
+      if (!visited.has(neighborId)) {
+        visited.add(neighborId)
+        queue.push([...path, neighborId])
+      }
+    }
+  }
+  return []
+}
+
 export const issueMoveOrder = (
   state: GameState,
   squadId: string,
@@ -50,16 +77,26 @@ export const issueMoveOrder = (
   if (sq.status === 'retreating' || sq.status === 'fighting') return state
   if (sq.provinceId === targetProvinceId) return state
 
-  const currentProv = state.provinces[sq.provinceId]
-  if (!currentProv || !currentProv.neighbors.includes(targetProvinceId)) return state
+  const path = findProvincePath(sq.provinceId, targetProvinceId, state.provinces)
+  if (path.length === 0) return state
+
+  const [firstHop, ...restPath] = path
+  const keepProgress =
+    sq.status === 'moving' &&
+    sq.movement &&
+    sq.movement.toProvinceId === firstHop &&
+    !sq.movement.isRetreat
+      ? sq.movement.progress
+      : 0
 
   const nextSquad: Squad = {
     ...sq,
     status: 'moving',
     movement: {
       fromProvinceId: sq.provinceId,
-      toProvinceId: targetProvinceId,
-      progress: 0,
+      toProvinceId: firstHop,
+      queuedPath: restPath,
+      progress: keepProgress,
       isRetreat: false,
       isReversing: false,
     },
@@ -213,6 +250,7 @@ const handleBrokenDefender = (
     movement: {
       fromProvinceId: sq.provinceId,
       toProvinceId: retreatTargetId,
+      queuedPath: [],
       progress: 0,
       isRetreat: true,
       isReversing: false,
@@ -240,8 +278,6 @@ export const advanceTick = (state: GameState): GameState => {
     const incomeMap: Record<FactionId, { gold: number; mana: number; manpower: number }> = {
       valoria: { gold: 0, mana: 0, manpower: 0 },
       ironhold: { gold: 0, mana: 0, manpower: 0 },
-      sylvan: { gold: 0, mana: 0, manpower: 0 },
-      obsidian: { gold: 0, mana: 0, manpower: 0 },
     }
     for (const prov of Object.values(provinces)) {
       const inc = incomeMap[prov.ownerId]
@@ -564,12 +600,7 @@ export const advanceTick = (state: GameState): GameState => {
     }
 
     if (nextProgress >= 1) {
-      squads[sqId] = {
-        ...sq,
-        provinceId: targetProv.id,
-        status: 'idle',
-        movement: null,
-      }
+      const remainingPath = sq.movement.queuedPath
       if (targetProv.ownerId !== sq.factionId) {
         provinces[targetProv.id] = {
           ...targetProv,
@@ -582,6 +613,29 @@ export const advanceTick = (state: GameState): GameState => {
           'conquest',
           targetProv.id,
         )
+      }
+      if (remainingPath.length > 0) {
+        const [nextHop, ...afterNext] = remainingPath
+        squads[sqId] = {
+          ...sq,
+          provinceId: targetProv.id,
+          status: 'moving',
+          movement: {
+            fromProvinceId: targetProv.id,
+            toProvinceId: nextHop,
+            queuedPath: afterNext,
+            progress: 0,
+            isRetreat: false,
+            isReversing: false,
+          },
+        }
+      } else {
+        squads[sqId] = {
+          ...sq,
+          provinceId: targetProv.id,
+          status: 'idle',
+          movement: null,
+        }
       }
     } else {
       squads[sqId] = {
@@ -623,14 +677,12 @@ export const advanceTick = (state: GameState): GameState => {
   const countsByFaction: Record<FactionId, number> = {
     valoria: 0,
     ironhold: 0,
-    sylvan: 0,
-    obsidian: 0,
   }
   for (const p of Object.values(nextState.provinces)) {
     countsByFaction[p.ownerId] += 1
   }
   for (const fId of Object.keys(countsByFaction) as FactionId[]) {
-    if (countsByFaction[fId] >= Math.ceil(totalProvinces * 0.75)) {
+    if (countsByFaction[fId] === totalProvinces) {
       nextState = { ...nextState, winnerFactionId: fId, paused: true }
       break
     }

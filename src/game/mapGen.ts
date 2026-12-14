@@ -141,27 +141,25 @@ const SITE_SEEDS: SiteSeed[] = [
   { x: -7.2, z: 3.4, ownerId: 'valoria', terrain: 'plains', isCapital: false },
   { x: -2.2, z: 7.4, ownerId: 'valoria', terrain: 'forest', isCapital: false },
   { x: -2.4, z: 1.8, ownerId: 'valoria', terrain: 'hills', isCapital: false },
+  { x: -12.5, z: -7.0, ownerId: 'valoria', terrain: 'citadel', isCapital: false },
+  { x: -7.0, z: -8.5, ownerId: 'valoria', terrain: 'mountains', isCapital: false },
+  { x: -7.4, z: -2.8, ownerId: 'valoria', terrain: 'hills', isCapital: false },
+  { x: -2.0, z: -7.5, ownerId: 'valoria', terrain: 'mountains', isCapital: false },
+  { x: -2.2, z: -2.5, ownerId: 'valoria', terrain: 'plains', isCapital: false },
+  { x: -13.2, z: -2.6, ownerId: 'valoria', terrain: 'marsh', isCapital: false },
 
-  { x: -12.5, z: -7.0, ownerId: 'ironhold', terrain: 'citadel', isCapital: true },
-  { x: -7.0, z: -8.5, ownerId: 'ironhold', terrain: 'mountains', isCapital: false },
-  { x: -7.4, z: -2.8, ownerId: 'ironhold', terrain: 'hills', isCapital: false },
-  { x: -2.0, z: -7.5, ownerId: 'ironhold', terrain: 'mountains', isCapital: false },
-  { x: -2.2, z: -2.5, ownerId: 'ironhold', terrain: 'plains', isCapital: false },
-  { x: -13.2, z: -2.6, ownerId: 'ironhold', terrain: 'marsh', isCapital: false },
-
-  { x: 13.0, z: 7.0, ownerId: 'sylvan', terrain: 'citadel', isCapital: true },
-  { x: 7.5, z: 8.4, ownerId: 'sylvan', terrain: 'forest', isCapital: false },
-  { x: 7.2, z: 3.0, ownerId: 'sylvan', terrain: 'forest', isCapital: false },
-  { x: 2.6, z: 7.6, ownerId: 'sylvan', terrain: 'marsh', isCapital: false },
-  { x: 13.2, z: 1.8, ownerId: 'sylvan', terrain: 'plains', isCapital: false },
-  { x: 2.5, z: 2.2, ownerId: 'sylvan', terrain: 'plains', isCapital: false },
-
-  { x: 13.0, z: -7.0, ownerId: 'obsidian', terrain: 'citadel', isCapital: true },
-  { x: 7.4, z: -8.2, ownerId: 'obsidian', terrain: 'mountains', isCapital: false },
-  { x: 7.2, z: -2.8, ownerId: 'obsidian', terrain: 'hills', isCapital: false },
-  { x: 13.0, z: -2.4, ownerId: 'obsidian', terrain: 'marsh', isCapital: false },
-  { x: 2.6, z: -7.2, ownerId: 'obsidian', terrain: 'hills', isCapital: false },
-  { x: 2.4, z: -2.2, ownerId: 'obsidian', terrain: 'citadel', isCapital: false },
+  { x: 13.0, z: 7.0, ownerId: 'ironhold', terrain: 'citadel', isCapital: false },
+  { x: 7.5, z: 8.4, ownerId: 'ironhold', terrain: 'forest', isCapital: false },
+  { x: 7.2, z: 3.0, ownerId: 'ironhold', terrain: 'forest', isCapital: false },
+  { x: 2.6, z: 7.6, ownerId: 'ironhold', terrain: 'marsh', isCapital: false },
+  { x: 13.2, z: 1.8, ownerId: 'ironhold', terrain: 'plains', isCapital: false },
+  { x: 2.5, z: 2.2, ownerId: 'ironhold', terrain: 'plains', isCapital: false },
+  { x: 13.0, z: -7.0, ownerId: 'ironhold', terrain: 'citadel', isCapital: true },
+  { x: 7.4, z: -8.2, ownerId: 'ironhold', terrain: 'mountains', isCapital: false },
+  { x: 7.2, z: -2.8, ownerId: 'ironhold', terrain: 'hills', isCapital: false },
+  { x: 13.0, z: -2.4, ownerId: 'ironhold', terrain: 'marsh', isCapital: false },
+  { x: 2.6, z: -7.2, ownerId: 'ironhold', terrain: 'hills', isCapital: false },
+  { x: 2.4, z: -2.2, ownerId: 'ironhold', terrain: 'citadel', isCapital: false },
 ]
 
 const TERRAIN_ELEVATION: Record<TerrainType, number> = {
@@ -201,37 +199,13 @@ export const createInitialFactions = (): Record<FactionId, Faction> => ({
   ironhold: {
     id: 'ironhold',
     name: 'Ironhold Dominion',
-    title: 'Northern Legions',
+    title: 'Eastern Legions',
     color: '#dc2626',
     secondaryColor: '#e2e8f0',
     emblem: '⚔',
     gold: 300,
-    mana: 90,
+    mana: 110,
     manpower: 620,
-    isPlayer: false,
-  },
-  sylvan: {
-    id: 'sylvan',
-    name: 'Sylvan Covenant',
-    title: 'Wardens of the Glade',
-    color: '#10b981',
-    secondaryColor: '#fde047',
-    emblem: '❖',
-    gold: 300,
-    mana: 130,
-    manpower: 580,
-    isPlayer: false,
-  },
-  obsidian: {
-    id: 'obsidian',
-    name: 'Obsidian Spire',
-    title: 'Arcane Conclave',
-    color: '#9333ea',
-    secondaryColor: '#67e8f9',
-    emblem: '✧',
-    gold: 300,
-    mana: 160,
-    manpower: 540,
     isPlayer: false,
   },
 })
@@ -332,7 +306,7 @@ export const createInitialGameState = (seed = 1042): GameState => {
   const squads: Record<string, Squad> = {}
   let nextEntityId = 1
 
-  const factionIds: FactionId[] = ['valoria', 'ironhold', 'sylvan', 'obsidian']
+  const factionIds: FactionId[] = ['valoria', 'ironhold']
   for (const factionId of factionIds) {
     const defaults = createDefaultTemplates(factionId)
     for (const tpl of defaults) {
@@ -343,13 +317,14 @@ export const createInitialGameState = (seed = 1042): GameState => {
     const borderProvinces = ownedProvinces.filter((p) =>
       p.neighbors.some((nId) => provinces[nId].ownerId !== factionId),
     )
-    const spawnTargets = borderProvinces.length >= 3 ? borderProvinces : ownedProvinces
+    const spawnTargets = borderProvinces.length >= 4 ? borderProvinces : ownedProvinces
 
-    const initialTemplates = [defaults[0], defaults[1], defaults[2]]
+    const initialTemplates = [defaults[0], defaults[1], defaults[2], defaults[0]]
     initialTemplates.forEach((tpl, idx) => {
       const prov = spawnTargets[idx % spawnTargets.length]
       const squadId = `sq-${nextEntityId++}`
-      const squadName = `${idx + 1}${idx === 0 ? 'st' : idx === 1 ? 'nd' : 'rd'} ${tpl.name}`
+      const suffix = idx === 0 ? 'st' : idx === 1 ? 'nd' : idx === 2 ? 'rd' : 'th'
+      const squadName = `${idx + 1}${suffix} ${tpl.name}`
       squads[squadId] = createSquadFromTemplate(squadId, squadName, tpl, prov.id)
     })
   }
