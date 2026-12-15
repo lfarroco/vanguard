@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { computeAlerts } from './alerts'
 import { estimateCombatOutcome } from './combat'
 import { createInitialGameState, DEFAULT_TRUCE_TICKS } from './mapGen'
 import {
@@ -648,5 +649,44 @@ describe('halfway combat simulation', () => {
       state = advanceTick(state)
     }
     expect(state.squads['stack-0'].hp).toBeLessThan(baseSq.maxHp)
+  })
+
+  it('computes EU4-style red, yellow, and green alerts accurately', () => {
+    const base = createInitialGameState(1042, 'standard', 90)
+    const initialAlerts = computeAlerts(base)
+    expect(initialAlerts.some((a) => a.id === 'idle' && a.severity === 'yellow')).toBe(true)
+    expect(initialAlerts.some((a) => a.id === 'recruit' && a.severity === 'green')).toBe(true)
+    expect(initialAlerts.some((a) => a.id === 'upgrade' && a.severity === 'green')).toBe(true)
+    expect(initialAlerts.some((a) => a.severity === 'red')).toBe(false)
+
+    const valenhold = Object.values(base.provinces).find((p) => p.ownerId === 'valoria')!
+    const ironSq = Object.values(base.squads).find((s) => s.factionId === 'ironhold')!
+    const urgentState = {
+      ...base,
+      tick: 80,
+      provinces: {
+        ...base.provinces,
+        [valenhold.id]: { ...valenhold, siegeProgress: 35 },
+      },
+      squads: {
+        ...base.squads,
+        [ironSq.id]: {
+          ...ironSq,
+          status: 'moving' as const,
+          movement: {
+            fromProvinceId: valenhold.neighbors[0],
+            toProvinceId: valenhold.id,
+            queuedPath: [],
+            progress: 0.3,
+            isRetreat: false,
+            isReversing: false,
+          },
+        },
+      },
+    }
+    const urgentAlerts = computeAlerts(urgentState)
+    expect(urgentAlerts.some((a) => a.id === 'siege' && a.severity === 'red')).toBe(true)
+    expect(urgentAlerts.some((a) => a.id === 'incoming' && a.severity === 'red')).toBe(true)
+    expect(urgentAlerts.some((a) => a.id === 'truce' && a.severity === 'yellow')).toBe(true)
   })
 })

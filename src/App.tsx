@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isSfxMuted, playSfx, setSfxMuted } from './audio/sfx'
+import { computeAlerts, type GameAlert } from './game/alerts'
 import { createInitialGameState } from './game/mapGen'
 import {
   advanceTick,
@@ -26,6 +27,7 @@ import {
   type SceneController,
   type SelectionBoxRect,
 } from './render/scene'
+import { AlertBanners } from './ui/AlertBanners'
 import { BattlePanel } from './ui/BattlePanel'
 import { ForcesDrawer } from './ui/ForcesDrawer'
 import { LeftSidebar } from './ui/LeftSidebar'
@@ -65,6 +67,17 @@ export const App = () => {
   const stateRef = useRef<GameState>(gameState)
   const lastEventIdRef = useRef<string>(gameState.events[0]?.id ?? '')
   const idleCycleIdxRef = useRef<number>(0)
+  const cachedAlertsRef = useRef<GameAlert[]>([])
+  const lastAlertKeyRef = useRef<string>('')
+
+  const alertBucket =
+    gameState.paused || gameState.speed <= 2 ? gameState.tick : Math.floor(gameState.tick / 6)
+  const alertKey = `${gameState.paused ? 'p' : 'r'}:${gameState.speed}:${alertBucket}:${gameState.seed}:${Object.keys(gameState.battles).length}:${gameState.recruitmentQueue.length}`
+  if (alertKey !== lastAlertKeyRef.current) {
+    lastAlertKeyRef.current = alertKey
+    cachedAlertsRef.current = computeAlerts(gameState)
+  }
+  const alerts = cachedAlertsRef.current
 
   selectedSquadsRef.current = selectedSquadIds
   marchOrderArmedRef.current = marchOrderArmed
@@ -291,6 +304,42 @@ export const App = () => {
     setGameState((prev) => setFactionStance(prev, prev.playerFactionId, stance))
   }
 
+  const handleClickAlert = useCallback((alert: GameAlert) => {
+    playSfx('click')
+    const s = stateRef.current
+    if (alert.id === 'idle' && alert.squadIds && alert.squadIds.length > 0) {
+      const pickId = alert.squadIds[idleCycleIdxRef.current % alert.squadIds.length]
+      idleCycleIdxRef.current += 1
+      const sq = s.squads[pickId]
+      if (sq) {
+        setSelectedProvinceId(null)
+        setSelectedSquadIds([sq.id])
+        controllerRef.current?.focusPosition(getSquadWorldPosition(sq, s.provinces))
+      }
+      return
+    }
+    if (alert.battleId && s.battles[alert.battleId]) {
+      setSelectedBattleId(alert.battleId)
+      controllerRef.current?.focusPosition(s.battles[alert.battleId].position)
+      return
+    }
+    if (alert.squadIds && alert.squadIds.length > 0) {
+      const firstSq = s.squads[alert.squadIds[0]]
+      setSelectedProvinceId(null)
+      setSelectedSquadIds(alert.squadIds)
+      if (firstSq) {
+        controllerRef.current?.focusPosition(getSquadWorldPosition(firstSq, s.provinces))
+      }
+      return
+    }
+    if (alert.provinceId && s.provinces[alert.provinceId]) {
+      setSelectedSquadIds([])
+      setSelectedProvinceId(alert.provinceId)
+      setMobileSidebarOpen(true)
+      controllerRef.current?.focusPosition(s.provinces[alert.provinceId].center)
+    }
+  }, [])
+
   const handleToggleMute = () => {
     const next = !muted
     setMuted(next)
@@ -356,6 +405,8 @@ export const App = () => {
         onOpenLog={() => setActiveDrawer((prev) => (prev === 'log' ? null : 'log'))}
         onOpenSetup={() => setActiveDrawer((prev) => (prev === 'setup' ? null : 'setup'))}
       />
+
+      <AlertBanners alerts={alerts} onClickAlert={handleClickAlert} />
 
       <LeftSidebar
         state={gameState}
