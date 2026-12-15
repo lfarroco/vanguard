@@ -128,6 +128,20 @@ body,
   z-index: 32;
 }
 
+.wc3-top-btn {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.wc3-top-btn.icon-only {
+  min-width: 28px;
+  padding: 0 6px;
+}
+
 .wc3-clock-medallion {
   position: absolute;
   left: 50%;
@@ -558,5 +572,22 @@ body,
     border: 2px solid #c9a24b;
     box-shadow: 0 4px 18px rgba(0, 0, 0, 0.85);
     white-space: nowrap;
+  }
+
+  .squad-badge {
+    transform: translate(-50%, -100%) scale(0.76);
+    transform-origin: center bottom;
+  }
+
+  .squad-badge:hover {
+    transform: translate(-50%, -104%) scale(0.8);
+  }
+
+  .prov-label {
+    font-size: 9px;
+  }
+
+  .battle-bubble {
+    transform: translate(-50%, -50%) scale(0.78);
   }
 }

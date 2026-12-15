@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { computeFactionUpkeep } from '../game/simulation'
 import type { GameState, RealmStance } from '../game/types'
 import { STANCE_DEFINITIONS, TERRAIN_MODIFIERS } from '../game/units'
@@ -70,6 +71,27 @@ export const TopBar = ({
   ).length
 
   const speeds: Array<1 | 2 | 3 | 5> = [1, 2, 3, 5]
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const canFullscreen =
+    typeof document !== 'undefined' &&
+    typeof document.documentElement?.requestFullscreen === 'function'
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement))
+    }
+    document.addEventListener('fullscreenchange', onFsChange)
+    return () => document.removeEventListener('fullscreenchange', onFsChange)
+  }, [])
+
+  const handleToggleFullscreen = () => {
+    if (!canFullscreen) return
+    if (document.fullscreenElement) {
+      void document.exitFullscreen()
+    } else {
+      void document.documentElement.requestFullscreen()
+    }
+  }
 
   return (
     <>
@@ -77,8 +99,7 @@ export const TopBar = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
           <Tooltip title="Campaign Menu" body="Choose difficulty, map seed, or restart the campaign.">
             <button
-              className={`btn ${activeDrawer === 'setup' ? 'btn-active' : ''}`}
-              style={{ padding: '4px 9px' }}
+              className={`btn wc3-top-btn ${activeDrawer === 'setup' ? 'btn-active' : ''}`}
               onClick={onOpenSetup}
             >
               Menu
@@ -87,28 +108,25 @@ export const TopBar = ({
 
           <Tooltip title="Formation Designer" body="Design and customize 3×3 medieval squad templates.">
             <button
-              className={`btn ${activeDrawer === 'templates' ? 'btn-active' : 'btn-gold'}`}
-              style={{ padding: '3px 9px' }}
+              className={`btn wc3-top-btn ${activeDrawer === 'templates' ? 'btn-active' : ''}`}
               onClick={onOpenTemplates}
             >
-              <GameIcon id="formations" size={22} /> Formations
+              <GameIcon id="formations" size={18} /> Formations
             </button>
           </Tooltip>
 
           <Tooltip title="Active Forces" body="Open a list of all your squads to inspect, select, or jump to them.">
             <button
-              className={`btn ${activeDrawer === 'forces' ? 'btn-active' : ''}`}
-              style={{ padding: '3px 9px' }}
+              className={`btn wc3-top-btn ${activeDrawer === 'forces' ? 'btn-active' : ''}`}
               onClick={onOpenForces}
             >
-              <GameIcon id="manpower" size={22} /> Forces ({playerSquadCount})
+              <GameIcon id="manpower" size={18} /> Forces ({playerSquadCount})
             </button>
           </Tooltip>
 
           <Tooltip title="Chronicle Log" body="View recent battles, camp bounties, conquests, and retreats.">
             <button
-              className={`btn ${activeDrawer === 'log' ? 'btn-active' : ''}`}
-              style={{ padding: '3px 9px' }}
+              className={`btn wc3-top-btn ${activeDrawer === 'log' ? 'btn-active' : ''}`}
               onClick={onOpenLog}
             >
               Log
@@ -120,11 +138,10 @@ export const TopBar = ({
             body={`${stanceDef.summary} Click to cycle to ${STANCE_DEFINITIONS[nextStance].name}.`}
           >
             <button
-              className={`btn ${player.stance !== 'balanced' ? 'btn-active' : ''}`}
-              style={{ padding: '3px 9px' }}
+              className={`btn wc3-top-btn ${player.stance !== 'balanced' ? 'btn-active' : ''}`}
               onClick={() => onCycleStance(nextStance)}
             >
-              <GameIcon id={stanceIconId(player.stance)} size={22} /> {stanceDef.name}
+              <GameIcon id={stanceIconId(player.stance)} size={18} /> {stanceDef.name}
             </button>
           </Tooltip>
         </div>
@@ -183,8 +200,7 @@ export const TopBar = ({
           </Tooltip>
 
           <button
-            className={`btn ${state.paused ? 'btn-gold' : ''}`}
-            style={{ padding: '4px 9px' }}
+            className={`btn wc3-top-btn icon-only ${state.paused ? 'btn-active' : ''}`}
             onClick={onTogglePause}
           >
             {state.paused ? '▶' : '❚❚'}
@@ -194,8 +210,7 @@ export const TopBar = ({
             {speeds.map((sp) => (
               <button
                 key={sp}
-                className={`btn ${state.speed === sp ? 'btn-active' : ''}`}
-                style={{ padding: '4px 6px', minWidth: 26, fontSize: 10.5 }}
+                className={`btn wc3-top-btn icon-only ${state.speed === sp ? 'btn-active' : ''}`}
                 onClick={() => onSetSpeed(sp)}
               >
                 {sp}x
@@ -203,9 +218,20 @@ export const TopBar = ({
             ))}
           </div>
 
-          <button className="btn" style={{ padding: '4px 7px' }} onClick={onToggleMute}>
+          <button className="btn wc3-top-btn icon-only" onClick={onToggleMute}>
             {muted ? '🔇' : '🔊'}
           </button>
+
+          {canFullscreen && (
+            <Tooltip title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'} body="Toggle fullscreen view.">
+              <button
+                className={`btn wc3-top-btn icon-only ${isFullscreen ? 'btn-active' : ''}`}
+                onClick={handleToggleFullscreen}
+              >
+                ⛶
+              </button>
+            </Tooltip>
+          )}
         </div>
       </div>
 
