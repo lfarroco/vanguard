@@ -3,6 +3,7 @@ import {
   computeSquadUpkeep,
   isSquadFlying,
   MAX_GROUP_SIZE,
+  MAX_HEROES,
   TERRAIN_MODIFIERS,
   UNIT_TYPE_LIST,
   UNIT_TYPES,
@@ -112,8 +113,10 @@ export const planAiActions = (state: GameState): AiAction[] => {
     const activeOrders = state.recruitmentQueue.filter((r) => r.factionId === factionId)
 
     const activeHeroGroups = factionSquads.filter((s) => s.isGroup)
-    const maxHeroGroups =
-      state.difficulty === 'brutal' ? 6 : state.difficulty === 'standard' ? 5 : 3
+    const maxHeroGroups = Math.min(
+      MAX_HEROES,
+      state.difficulty === 'brutal' ? 4 : state.difficulty === 'standard' ? 3 : 2,
+    )
     const avgGroupSize =
       activeHeroGroups.length > 0
         ? activeHeroGroups.reduce((sum, g) => sum + g.members.length, 0) / activeHeroGroups.length

@@ -11,8 +11,10 @@ import {
   computeEdgeMoveCost,
   computeSuppliedProvinces,
   computeVisibleProvinces,
+  countFactionHeroes,
   detachMemberFromGroup,
   findProvincePath,
+  gatherFreeUnitsIntoGroup,
   getProvinceSupplyLimit,
   HALFWAY_THRESHOLD,
   issueMoveOrder,
@@ -29,6 +31,8 @@ import {
   createUnitMember,
   HERO_XP_THRESHOLD,
   isSquadFlying,
+  MAX_GROUP_SIZE,
+  MAX_HEROES,
   TERRAIN_MODIFIERS,
 } from './units'
 
@@ -395,7 +399,7 @@ describe('halfway combat simulation', () => {
 
     expect(state.provinces[banditProv.id].ownerId).toBe('valoria')
     expect(state.provinces[banditProv.id].campReward).toBeNull()
-    expect(state.factions.valoria.gold).toBeGreaterThan(goldBefore + 80)
+    expect(state.factions.valoria.gold).toBeGreaterThan(goldBefore + 45)
   })
 
   it('uses 15-day truce duration, enforces Citadel recruitment, and besieges fortified provinces', () => {
@@ -648,9 +652,12 @@ describe('halfway combat simulation', () => {
     const ironProvs = Object.values(truceSim.provinces).filter((p) => p.ownerId === 'ironhold')
     const ironCapital = ironProvs.find((p) => p.isCapital)!
     const ironSquads = Object.values(truceSim.squads).filter((s) => s.factionId === 'ironhold')
+    const ironTotalUnits =
+      ironSquads.reduce((sum, s) => sum + s.members.length, 0) +
+      truceSim.recruitmentQueue.filter((r) => r.factionId === 'ironhold').length
     expect(ironProvs.length).toBeGreaterThanOrEqual(4)
     expect(ironCapital.hasMarket).toBe(true)
-    expect(ironSquads.length + truceSim.recruitmentQueue.filter((r) => r.factionId === 'ironhold').length).toBeGreaterThanOrEqual(3)
+    expect(ironTotalUnits).toBeGreaterThanOrEqual(6)
   })
 
   it('applies overcrowding attrition when squads exceed a province supply limit', () => {
@@ -803,5 +810,52 @@ describe('halfway combat simulation', () => {
       (a) => a.type === 'move' && a.squadId === ironHeroGroup.id && a.targetProvinceId === obsidianGate.id,
     )
     expect(recall).toBeDefined()
+  })
+
+  it('enforces MAX_HEROES cap, gathers free units into a Hero Group, regenerates neutral camps, and slows shaken morale recovery', () => {
+    let state = createInitialGameState(1042, 'standard', 0)
+    const valGroup = Object.values(state.squads).find(
+      (s) => s.factionId === 'valoria' && s.isGroup,
+    )!
+    const beforeCount = valGroup.members.length
+    state = gatherFreeUnitsIntoGroup(state, valGroup.id)
+    expect(state.squads[valGroup.id].members.length).toBe(Math.min(MAX_GROUP_SIZE, beforeCount + 1))
+
+    const groupWithVeterans = state.squads[valGroup.id]
+    state = {
+      ...state,
+      squads: {
+        ...state.squads,
+        [valGroup.id]: {
+          ...groupWithVeterans,
+          members: groupWithVeterans.members.map((m) =>
+            m.isHero ? m : { ...m, xp: HERO_XP_THRESHOLD },
+          ),
+        },
+      },
+    }
+
+    for (const m of state.squads[valGroup.id].members.filter((u) => !u.isHero)) {
+      state = promoteUnitToHero(state, valGroup.id, m.id)
+    }
+    expect(countFactionHeroes(state, 'valoria')).toBe(MAX_HEROES)
+
+    const neutralSq = Object.values(state.squads).find((s) => s.factionId === 'neutral')!
+    const woundedNeutralHp = Math.round(neutralSq.maxHp * 0.5)
+    const woundedNeutralOrg = 10
+    const shakenHeroSq = state.squads[valGroup.id]
+    state = {
+      ...state,
+      squads: {
+        ...state.squads,
+        [neutralSq.id]: { ...neutralSq, hp: woundedNeutralHp, org: woundedNeutralOrg },
+        [shakenHeroSq.id]: { ...shakenHeroSq, org: 5 },
+      },
+    }
+
+    const next = advanceTick(state)
+    expect(next.squads[neutralSq.id].hp).toBeGreaterThan(woundedNeutralHp)
+    expect(next.squads[neutralSq.id].org).toBeGreaterThan(woundedNeutralOrg)
+    expect(next.squads[shakenHeroSq.id].org - 5).toBeLessThan(1.0)
   })
 })

@@ -49,6 +49,7 @@ import {
   generateHeroIdentity,
   isSquadFlying,
   MAX_GROUP_SIZE,
+  MAX_HEROES,
   STANCE_DEFINITIONS,
   TERRAIN_MODIFIERS,
   UNIT_TYPES,
@@ -237,6 +238,17 @@ const syncSquadMemberStats = (sq: Squad, nextMembers: UnitMember[]): Squad => {
   }
 }
 
+export const countFactionHeroes = (state: GameState, factionId: FactionId): number => {
+  let count = 0
+  for (const sq of Object.values(state.squads)) {
+    if (sq.factionId !== factionId) continue
+    for (const m of sq.members) {
+      if (m.isHero) count += 1
+    }
+  }
+  return count
+}
+
 export const promoteUnitToHero = (
   state: GameState,
   squadId: string,
@@ -245,6 +257,7 @@ export const promoteUnitToHero = (
   const sq = state.squads[squadId]
   if (!sq || sq.factionId === 'neutral') return state
   if (sq.status === 'fighting' || sq.status === 'retreating') return state
+  if (countFactionHeroes(state, sq.factionId) >= MAX_HEROES) return state
 
   const member = sq.members.find((m) => m.id === memberId)
   if (!member || member.isHero || member.xp < member.maxXp) return state
@@ -366,6 +379,32 @@ export const joinGroup = (
     ...state,
     squads: nextSquads,
   }
+}
+
+export const gatherFreeUnitsIntoGroup = (
+  state: GameState,
+  groupId: string,
+): GameState => {
+  const group = state.squads[groupId]
+  if (!group || !group.isGroup || group.factionId === 'neutral') return state
+  if (group.status === 'fighting' || group.status === 'retreating') return state
+
+  const freeUnits = Object.values(state.squads).filter(
+    (s) =>
+      s.id !== groupId &&
+      s.factionId === group.factionId &&
+      !s.isGroup &&
+      s.provinceId === group.provinceId &&
+      s.status !== 'fighting' &&
+      s.status !== 'retreating',
+  )
+  let next = state
+  for (const solo of freeUnits) {
+    const current = next.squads[groupId]
+    if (!current || current.members.length + solo.members.length > MAX_GROUP_SIZE) break
+    next = joinGroup(next, solo.id, groupId)
+  }
+  return next
 }
 
 export const detachMemberFromGroup = (
@@ -675,9 +714,9 @@ export const advanceTick = (state: GameState): GameState => {
     for (const prov of Object.values(provinces)) {
       if (prov.ownerId === 'neutral') continue
       const inc = incomeMap[prov.ownerId]
-      inc.gold += prov.goldIncome + (prov.hasMarket ? 6 : 0)
+      inc.gold += prov.goldIncome + (prov.hasMarket ? 4 : 0)
       inc.mana += prov.manaIncome + (prov.hasSpire ? 6 : 0)
-      inc.manpower += prov.manpowerIncome + (prov.hasMarket ? 3 : 0)
+      inc.manpower += prov.manpowerIncome + (prov.hasMarket ? 2 : 0)
     }
     const aiMult =
       state.difficulty === 'brutal' ? 1.3 : state.difficulty === 'skirmish' ? 0.8 : 1.0
@@ -763,7 +802,14 @@ export const advanceTick = (state: GameState): GameState => {
 
   for (const sqId of Object.keys(squads)) {
     const sq = squads[sqId]
-    if (sq.factionId === 'neutral') continue
+    if (sq.factionId === 'neutral') {
+      if (sq.status === 'idle' && (sq.hp < sq.maxHp || sq.org < sq.maxOrg)) {
+        const nextHp = Math.min(sq.maxHp, Number((sq.hp + sq.maxHp * 0.035).toFixed(1)))
+        const nextOrg = Math.min(sq.maxOrg, Number((sq.org + 2.5).toFixed(1)))
+        squads[sqId] = { ...sq, hp: nextHp, org: nextOrg }
+      }
+      continue
+    }
     const prov = provinces[sq.provinceId]
     const stackCount = provFactionCounts.get(`${sq.factionId}:${sq.provinceId}`) ?? 0
     const supplyLimit = prov ? getProvinceSupplyLimit(prov) : 5
@@ -784,16 +830,17 @@ export const advanceTick = (state: GameState): GameState => {
     const isSupplied = suppliedByFaction[sq.factionId].has(sq.provinceId)
     const spireBonus = prov?.hasSpire ? 1.5 : 1.0
     const supplyOrgMult = isSupplied ? 1.0 : 0.25
+    const shakenMult = sq.org < sq.maxOrg * 0.35 ? 0.5 : 1.0
 
     let nextOrg = sq.org
     let nextHp = sq.hp
     let nextEntrench = sq.entrenchProgress ?? 0
     if (nextOrg < sq.maxOrg) {
-      const orgGain = 2.4 * stance.orgRecoveryMult * spireBonus * supplyOrgMult
+      const orgGain = 0.9 * shakenMult * stance.orgRecoveryMult * spireBonus * supplyOrgMult
       nextOrg = Math.min(sq.maxOrg, Number((nextOrg + orgGain).toFixed(1)))
     }
     if (isSupplied && attritionRate === 0 && nextHp < sq.maxHp && faction && faction.manpower >= 3) {
-      const heal = Math.min(sq.maxHp - nextHp, 4.5)
+      const heal = Math.min(sq.maxHp - nextHp, 2.8)
       nextHp = Number((nextHp + heal).toFixed(1))
       factions[sq.factionId] = { ...faction, manpower: Math.max(0, faction.manpower - 3) }
     }

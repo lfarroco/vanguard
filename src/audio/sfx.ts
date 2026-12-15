@@ -53,8 +53,9 @@ export const playSfx = (kind: SfxKind) => {
   if (kind === 'click') {
     playTone(ctx, 520, 340, 0.055, 'triangle', 0.06)
   } else if (kind === 'march') {
-    playTone(ctx, 180, 120, 0.12, 'triangle', 0.11, 0)
-    playTone(ctx, 240, 180, 0.12, 'triangle', 0.09, 0.08)
+    playTone(ctx, 145, 78, 0.11, 'triangle', 0.16, 0)
+    playTone(ctx, 165, 88, 0.13, 'triangle', 0.15, 0.085)
+    playTone(ctx, 294, 370, 0.16, 'sawtooth', 0.055, 0.09)
   } else if (kind === 'clash') {
     playTone(ctx, 220, 293, 0.24, 'sawtooth', 0.075, 0)
     playTone(ctx, 680, 260, 0.18, 'square', 0.05, 0.04)

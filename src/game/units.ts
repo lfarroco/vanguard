@@ -27,9 +27,9 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     speed: 1.0,
     siegePower: 1,
     canFly: false,
-    goldCost: 35,
+    goldCost: 45,
     manaCost: 0,
-    manpowerCost: 75,
+    manpowerCost: 85,
     trainTicks: 14,
   },
   knights: {
@@ -47,9 +47,9 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     speed: 1.45,
     siegePower: 2,
     canFly: false,
-    goldCost: 80,
+    goldCost: 95,
     manaCost: 0,
-    manpowerCost: 60,
+    manpowerCost: 70,
     trainTicks: 20,
   },
   archers: {
@@ -67,9 +67,9 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     speed: 1.15,
     siegePower: 1,
     canFly: false,
-    goldCost: 45,
+    goldCost: 55,
     manaCost: 0,
-    manpowerCost: 60,
+    manpowerCost: 70,
     trainTicks: 14,
   },
   mages: {
@@ -87,9 +87,9 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     speed: 1.05,
     siegePower: 4,
     canFly: false,
-    goldCost: 65,
-    manaCost: 35,
-    manpowerCost: 35,
+    goldCost: 80,
+    manaCost: 40,
+    manpowerCost: 45,
     trainTicks: 22,
   },
   paladins: {
@@ -107,9 +107,9 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     speed: 1.15,
     siegePower: 2,
     canFly: false,
-    goldCost: 85,
-    manaCost: 20,
-    manpowerCost: 50,
+    goldCost: 105,
+    manaCost: 25,
+    manpowerCost: 60,
     trainTicks: 24,
   },
   siege: {
@@ -127,9 +127,9 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     speed: 0.75,
     siegePower: 18,
     canFly: false,
-    goldCost: 75,
-    manaCost: 10,
-    manpowerCost: 40,
+    goldCost: 90,
+    manaCost: 15,
+    manpowerCost: 50,
     trainTicks: 22,
   },
   gryphons: {
@@ -147,9 +147,9 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     speed: 1.72,
     siegePower: 2,
     canFly: true,
-    goldCost: 90,
-    manaCost: 25,
-    manpowerCost: 45,
+    goldCost: 110,
+    manaCost: 30,
+    manpowerCost: 55,
     trainTicks: 22,
   },
   bandits: {
@@ -253,10 +253,10 @@ export const ALL_UNIT_TYPE_LIST: UnitTypeId[] = [
 ]
 
 export const CAMP_REWARDS: Record<CampTier, CampReward> = {
-  bandits: { tier: 'bandits', label: 'Bandit Camp', gold: 85, mana: 15, manpower: 65 },
-  ogres: { tier: 'ogres', label: 'Ogre Den', gold: 145, mana: 40, manpower: 100 },
-  golems: { tier: 'golems', label: 'Golem Ruins', gold: 195, mana: 90, manpower: 115 },
-  dragon: { tier: 'dragon', label: 'Dragon Lair', gold: 380, mana: 185, manpower: 210 },
+  bandits: { tier: 'bandits', label: 'Bandit Camp', gold: 55, mana: 10, manpower: 40 },
+  ogres: { tier: 'ogres', label: 'Ogre Den', gold: 95, mana: 25, manpower: 65 },
+  golems: { tier: 'golems', label: 'Golem Ruins', gold: 135, mana: 60, manpower: 80 },
+  dragon: { tier: 'dragon', label: 'Dragon Lair', gold: 260, mana: 125, manpower: 140 },
 }
 
 export const NEUTRAL_CAMP_ROSTERS: Record<CampTier, { name: string; units: UnitTypeId[] }> = {
@@ -356,7 +356,7 @@ export const UPGRADE_DEFINITIONS: Record<
     icon: '⚒',
     goldCost: 120,
     manaCost: 0,
-    summary: '+6 Gold and +3 Manpower per income cycle.',
+    summary: '+4 Gold and +2 Manpower per income cycle.',
   },
   spire: {
     id: 'spire',
@@ -506,6 +506,7 @@ export const computeSquadFortifyBonus = (
 }
 
 export const MAX_GROUP_SIZE = 6
+export const MAX_HEROES = 4
 export const HERO_XP_THRESHOLD = 100
 
 const VALORIA_HERO_NAMES = [
@@ -674,8 +675,8 @@ export const computeSquadUpkeep = (
   if (members.length === 0) return { gold: 0, mana: 0 }
   const st = computeSquadStats(members)
   return {
-    gold: Math.max(1, Math.round(st.goldCost * 0.045)),
-    mana: Math.round(st.manaCost * 0.12),
+    gold: Math.max(1, Math.round(st.goldCost * 0.06)),
+    mana: Math.round(st.manaCost * 0.14),
   }
 }
 

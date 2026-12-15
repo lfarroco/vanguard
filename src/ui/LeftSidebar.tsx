@@ -5,6 +5,7 @@ import {
   computeAttritionRate,
   computeSuppliedProvinces,
   computeVisibleProvinces,
+  countFactionHeroes,
   getProvinceSupplyLimit,
   HALFWAY_THRESHOLD,
 } from '../game/simulation'
@@ -23,6 +24,7 @@ import {
   computeSquadStats,
   isSquadFlying,
   MAX_GROUP_SIZE,
+  MAX_HEROES,
   TERRAIN_MODIFIERS,
   UNIT_TYPE_LIST,
   UNIT_TYPES,
@@ -46,6 +48,7 @@ type LeftSidebarProps = {
   onToggleFortify: (squadIds: string[]) => void
   onPromoteMember: (squadId: string, memberId: string) => void
   onJoinGroup: (soloSquadId: string, targetGroupId: string) => void
+  onGatherIntoGroup: (groupId: string) => void
   onDetachMember: (groupId: string, memberId: string) => void
   onTransferMember: (fromGroupId: string, memberId: string, toGroupId: string) => void
   onSelectBattle: (battleId: string) => void
@@ -72,6 +75,7 @@ export const LeftSidebar = ({
   onToggleFortify,
   onPromoteMember,
   onJoinGroup,
+  onGatherIntoGroup,
   onDetachMember,
   onTransferMember,
   onSelectBattle,
@@ -109,6 +113,8 @@ export const LeftSidebar = ({
   }
 
   const player = state.factions[state.playerFactionId]
+  const playerHeroCount = countFactionHeroes(state, state.playerFactionId)
+  const underHeroCap = playerHeroCount < MAX_HEROES
   const squads = selectedSquadIds.map((id) => state.squads[id]).filter(Boolean)
   const selectedProv = selectedProvinceId ? state.provinces[selectedProvinceId] : null
   const capitalProv = Object.values(state.provinces).find(
@@ -365,6 +371,7 @@ export const LeftSidebar = ({
                   const xpPct = Math.round((m.xp / Math.max(1, m.maxXp)) * 100)
                   const canPromote =
                     isPlayerSquad &&
+                    underHeroCap &&
                     !m.isHero &&
                     m.xp >= m.maxXp &&
                     primarySq.status !== 'fighting' &&
@@ -802,7 +809,16 @@ export const LeftSidebar = ({
                             friendlyFree.map((sq) => {
                               const m = sq.members[0]
                               const canMove = sq.status !== 'fighting' && sq.status !== 'retreating'
-                              const canPromote = canMove && m && !m.isHero && m.xp >= m.maxXp
+                              const canPromote =
+                                canMove && underHeroCap && m && !m.isHero && m.xp >= m.maxXp
+                              const firstOpenGroup = canMove
+                                ? friendlyGroups.find(
+                                    (g) =>
+                                      g.status !== 'fighting' &&
+                                      g.status !== 'retreating' &&
+                                      g.members.length + sq.members.length <= MAX_GROUP_SIZE,
+                                  )
+                                : undefined
                               return (
                                 <div
                                   key={sq.id}
@@ -835,6 +851,18 @@ export const LeftSidebar = ({
                                     </span>
                                   </span>
                                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                                    {firstOpenGroup && (
+                                      <button
+                                        className="btn"
+                                        style={{ padding: '1px 5px', fontSize: 9, borderColor: '#c9a24b', color: '#fef08a' }}
+                                        onClick={(e) => {
+                                          e.stopPropagation()
+                                          onJoinGroup(sq.id, firstOpenGroup.id)
+                                        }}
+                                      >
+                                        + Grp
+                                      </button>
+                                    )}
                                     {canPromote && m ? (
                                       <button
                                         className="btn btn-gold"
@@ -890,29 +918,47 @@ export const LeftSidebar = ({
                               border: `1.5px solid ${isOver ? '#facc15' : '#8a6d3b'}`,
                             }}
                           >
-                            <button
-                              className="btn"
-                              style={{
-                                justifyContent: 'space-between',
-                                padding: '3px 6px',
-                                fontSize: 10.5,
-                                borderColor: '#c9a24b',
-                                background: 'rgba(180, 130, 30, 0.2)',
-                              }}
-                              onClick={(e) => onSelectSquad(grp.id, e.shiftKey)}
-                            >
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#fef08a', fontWeight: 700 }}>
-                                <GameIcon id={hero ? hero.unitType : squadIconId(grp)} size={16} />
-                                {hero ? hero.name : grp.name} ★
-                              </span>
-                              <span style={{ color: '#facc15', fontSize: 9.5 }}>
-                                {grp.members.length}/{MAX_GROUP_SIZE}
-                              </span>
-                            </button>
+                            <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                              <button
+                                className="btn"
+                                style={{
+                                  flex: 1,
+                                  justifyContent: 'space-between',
+                                  padding: '3px 6px',
+                                  fontSize: 10.5,
+                                  borderColor: '#c9a24b',
+                                  background: 'rgba(180, 130, 30, 0.2)',
+                                }}
+                                onClick={(e) => onSelectSquad(grp.id, e.shiftKey)}
+                              >
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#fef08a', fontWeight: 700 }}>
+                                  <GameIcon id={hero ? hero.unitType : squadIconId(grp)} size={16} />
+                                  {hero ? hero.name : grp.name} ★
+                                </span>
+                                <span style={{ color: '#facc15', fontSize: 9.5 }}>
+                                  {grp.members.length}/{MAX_GROUP_SIZE}
+                                </span>
+                              </button>
+                              {canAccept &&
+                                friendlyFree.some(
+                                  (f) => f.status !== 'fighting' && f.status !== 'retreating',
+                                ) && (
+                                  <button
+                                    className="btn btn-gold"
+                                    style={{ padding: '3px 6px', fontSize: 9.5, flexShrink: 0 }}
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      onGatherIntoGroup(grp.id)
+                                    }}
+                                  >
+                                    + All
+                                  </button>
+                                )}
+                            </div>
 
                             {regulars.map((m) => {
                               const canDrag = grp.status !== 'fighting' && grp.status !== 'retreating'
-                              const canPromote = canDrag && m.xp >= m.maxXp
+                              const canPromote = canDrag && underHeroCap && m.xp >= m.maxXp
                               return (
                                 <div
                                   key={m.id}
@@ -942,19 +988,31 @@ export const LeftSidebar = ({
                                     <GameIcon id={m.unitType} size={15} />
                                     <span style={{ color: '#e2e8f0' }}>{m.name}</span>
                                   </span>
-                                  {canPromote ? (
-                                    <button
-                                      className="btn btn-gold"
-                                      style={{ padding: '1px 5px', fontSize: 9 }}
-                                      onClick={() => onPromoteMember(grp.id, m.id)}
-                                    >
-                                      ★ Hero
-                                    </button>
-                                  ) : (
-                                    <span style={{ fontSize: 9, color: '#94a3b8' }}>
-                                      {m.xp}/{m.maxXp}xp
-                                    </span>
-                                  )}
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                    {canPromote ? (
+                                      <button
+                                        className="btn btn-gold"
+                                        style={{ padding: '1px 5px', fontSize: 9 }}
+                                        onClick={() => onPromoteMember(grp.id, m.id)}
+                                      >
+                                        ★ Hero
+                                      </button>
+                                    ) : (
+                                      <span style={{ fontSize: 9, color: '#94a3b8' }}>
+                                        {m.xp}/{m.maxXp}xp
+                                      </span>
+                                    )}
+                                    {canDrag && (
+                                      <button
+                                        className="btn"
+                                        style={{ padding: '0px 5px', fontSize: 10, lineHeight: 1.2 }}
+                                        onClick={() => onDetachMember(grp.id, m.id)}
+                                        title="Detach to Free units"
+                                      >
+                                        −
+                                      </button>
+                                    )}
+                                  </span>
                                 </div>
                               )
                             })}

@@ -1,6 +1,6 @@
-import { getSquadWorldPosition } from '../game/simulation'
+import { countFactionHeroes, getSquadWorldPosition } from '../game/simulation'
 import type { GameState, Vec2 } from '../game/types'
-import { MAX_GROUP_SIZE } from '../game/units'
+import { MAX_GROUP_SIZE, MAX_HEROES } from '../game/units'
 import { GameIcon, squadIconId } from './GameIcon'
 
 type GroupsBarProps = {
@@ -19,16 +19,33 @@ export const GroupsBar = ({
   const groups = Object.values(state.squads).filter(
     (s) => s.factionId === state.playerFactionId && s.isGroup,
   )
+  const heroCount = countFactionHeroes(state, state.playerFactionId)
   if (groups.length === 0) return null
 
   return (
     <div className="groups-bar">
+      <div
+        className="resource-pill"
+        style={{
+          padding: '4px 8px',
+          fontSize: 10.5,
+          fontWeight: 700,
+          color: '#fef08a',
+          borderColor: '#8a6d3b',
+          alignSelf: 'center',
+          flexShrink: 0,
+        }}
+        title="Active Heroes / Hero Cap"
+      >
+        ♛ {heroCount}/{MAX_HEROES}
+      </div>
       {groups.map((grp) => {
         const isSelected = selectedSquadIds.includes(grp.id)
         const hero = grp.members.find((m) => m.isHero)
         const orgPct = Math.round((grp.org / Math.max(1, grp.maxOrg)) * 100)
         const hpPct = Math.round((grp.hp / Math.max(1, grp.maxHp)) * 100)
-        const hasPromotable = grp.members.some((m) => !m.isHero && m.xp >= m.maxXp)
+        const hasPromotable =
+          heroCount < MAX_HEROES && grp.members.some((m) => !m.isHero && m.xp >= m.maxXp)
 
         return (
           <button

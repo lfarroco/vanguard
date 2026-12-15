@@ -1,7 +1,18 @@
 import { useEffect, useState } from 'react'
-import { canRecruitInProvince, computeVisibleProvinces } from '../game/simulation'
+import {
+  canRecruitInProvince,
+  computeVisibleProvinces,
+  countFactionHeroes,
+} from '../game/simulation'
 import type { GameState, ProvinceUpgradeId, UnitTypeId } from '../game/types'
-import { MAX_GROUP_SIZE, TERRAIN_MODIFIERS, UNIT_TYPE_LIST, UNIT_TYPES, UPGRADE_DEFINITIONS } from '../game/units'
+import {
+  MAX_GROUP_SIZE,
+  MAX_HEROES,
+  TERRAIN_MODIFIERS,
+  UNIT_TYPE_LIST,
+  UNIT_TYPES,
+  UPGRADE_DEFINITIONS,
+} from '../game/units'
 import type { OverlayRegistry } from '../render/scene'
 import { GameIcon, type GameIconId } from './GameIcon'
 
@@ -29,6 +40,7 @@ type RadialMenuProps = {
   onSelectBattle: (battleId: string) => void
   onPromoteMember: (squadId: string, memberId: string) => void
   onJoinGroup: (soloSquadId: string, targetGroupId: string) => void
+  onGatherIntoGroup: (groupId: string) => void
   onBuildUpgrade: (provinceId: string, upgradeId: ProvinceUpgradeId) => void
   onQueueRecruitment: (unitType: UnitTypeId, provinceId: string) => void
   onOpenInspector: () => void
@@ -46,6 +58,7 @@ export const RadialMenu = ({
   onSelectBattle,
   onPromoteMember,
   onJoinGroup,
+  onGatherIntoGroup,
   onBuildUpgrade,
   onQueueRecruitment,
   onOpenInspector,
@@ -124,15 +137,40 @@ export const RadialMenu = ({
     }
 
     if (selectedSquads.length === 1 && movableIds.length === 1) {
+      const heroCount = countFactionHeroes(state, state.playerFactionId)
       const promotable = primary.members.find((m) => !m.isHero && m.xp >= m.maxXp)
-      if (promotable) {
+      if (promotable && heroCount < MAX_HEROES) {
         actions.push({
           key: 'promote',
           label: '★ Hero',
+          sublabel: `${heroCount}/${MAX_HEROES}`,
           icon: 'paladins',
           gold: true,
           onClick: () => onPromoteMember(primary.id, promotable.id),
         })
+      }
+
+      if (primary.isGroup && primary.members.length < MAX_GROUP_SIZE) {
+        const freeNearby = Object.values(state.squads).filter(
+          (s) =>
+            s.id !== primary.id &&
+            s.factionId === state.playerFactionId &&
+            !s.isGroup &&
+            s.provinceId === primary.provinceId &&
+            s.status !== 'fighting' &&
+            s.status !== 'retreating',
+        )
+        const absorbable = Math.min(freeNearby.length, MAX_GROUP_SIZE - primary.members.length)
+        if (absorbable > 0) {
+          actions.push({
+            key: 'gather',
+            label: '+ Gather',
+            sublabel: `+${absorbable}`,
+            icon: 'formations',
+            gold: true,
+            onClick: () => onGatherIntoGroup(primary.id),
+          })
+        }
       }
 
       if (!primary.isGroup) {

@@ -7,6 +7,7 @@ import {
   buildProvinceUpgrade,
   cancelMoveOrder,
   detachMemberFromGroup,
+  gatherFreeUnitsIntoGroup,
   getSquadWorldPosition,
   issueMoveOrder,
   joinGroup,
@@ -92,11 +93,14 @@ export const App = () => {
     if (!targetProvinceId || !marchOrderArmedRef.current || selectedSquadsRef.current.length === 0) {
       return false
     }
+    const squadsToMove = [...selectedSquadsRef.current]
     setMarchOrderArmed(false)
+    setSelectedSquadIds([])
+    setSelectedProvinceId(null)
     playSfx('march')
     setGameState((prev) => {
       let next = prev
-      for (const sqId of selectedSquadsRef.current) {
+      for (const sqId of squadsToMove) {
         const sq = next.squads[sqId]
         if (!sq || sq.factionId !== next.playerFactionId) continue
         next = issueMoveOrder(next, sqId, targetProvinceId)
@@ -328,7 +332,15 @@ export const App = () => {
   const handleJoinGroup = (soloSquadId: string, targetGroupId: string) => {
     playSfx('build')
     setGameState((prev) => joinGroup(prev, soloSquadId, targetGroupId))
-    setSelectedSquadIds([targetGroupId])
+    if (!selectedProvinceId) {
+      setSelectedSquadIds([targetGroupId])
+    }
+    setPlayerActionSeq((n) => n + 1)
+  }
+
+  const handleGatherIntoGroup = (groupId: string) => {
+    playSfx('build')
+    setGameState((prev) => gatherFreeUnitsIntoGroup(prev, groupId))
     setPlayerActionSeq((n) => n + 1)
   }
 
@@ -462,6 +474,7 @@ export const App = () => {
         onSelectBattle={handleSelectBattle}
         onPromoteMember={handlePromoteMember}
         onJoinGroup={handleJoinGroup}
+        onGatherIntoGroup={handleGatherIntoGroup}
         onBuildUpgrade={handleBuildUpgrade}
         onQueueRecruitment={handleQueueRecruitment}
         onOpenInspector={() => setMobileSidebarOpen(true)}
@@ -507,6 +520,7 @@ export const App = () => {
         onToggleFortify={handleToggleFortify}
         onPromoteMember={handlePromoteMember}
         onJoinGroup={handleJoinGroup}
+        onGatherIntoGroup={handleGatherIntoGroup}
         onDetachMember={handleDetachMember}
         onTransferMember={handleTransferMember}
         onSelectBattle={handleSelectBattle}
