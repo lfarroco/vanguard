@@ -37,6 +37,7 @@ import { GroupsBar } from './ui/GroupsBar'
 import { LeftSidebar } from './ui/LeftSidebar'
 import { LogDrawer } from './ui/LogDrawer'
 import { MapOverlays, type LootPopupItem } from './ui/MapOverlays'
+import { RadialMenu } from './ui/RadialMenu'
 import { SetupModal } from './ui/SetupModal'
 import { TopBar } from './ui/TopBar'
 
@@ -444,6 +445,26 @@ export const App = () => {
         lootPopups={lootPopups}
         onSelectSquadGroup={handleSelectSquadGroup}
         onSelectBattle={handleSelectBattle}
+      />
+
+      <RadialMenu
+        state={gameState}
+        overlayRegistry={overlayRegistry}
+        selectedProvinceId={selectedProvinceId}
+        selectedSquadIds={selectedSquadIds}
+        marchOrderArmed={marchOrderArmed}
+        onToggleMarchMode={() => setMarchOrderArmed((prev) => !prev)}
+        onToggleFortify={handleToggleFortify}
+        onCancelMove={(ids) => {
+          setGameState((prev) => ids.reduce((s, id) => cancelMoveOrder(s, id), prev))
+          setPlayerActionSeq((n) => n + 1)
+        }}
+        onSelectBattle={handleSelectBattle}
+        onPromoteMember={handlePromoteMember}
+        onJoinGroup={handleJoinGroup}
+        onBuildUpgrade={handleBuildUpgrade}
+        onQueueRecruitment={handleQueueRecruitment}
+        onOpenInspector={() => setMobileSidebarOpen(true)}
       />
 
       <TopBar

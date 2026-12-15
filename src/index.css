@@ -732,4 +732,150 @@ body,
     width: 146px;
     padding: 4px 6px;
   }
+
+  .radial-btn {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+.radial-anchor {
+  z-index: 26;
+  pointer-events: none;
+}
+
+.radial-ring {
+  position: relative;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  animation: radialPop 0.16s cubic-bezier(0.2, 0.9, 0.25, 1.15);
+}
+
+.radial-halo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  border: 1.5px dashed rgba(201, 162, 75, 0.48);
+  background: radial-gradient(circle, rgba(16, 14, 12, 0.12) 40%, rgba(16, 14, 12, 0.34) 100%);
+  pointer-events: none;
+}
+
+.radial-btn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  padding: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  background: radial-gradient(circle at 35% 28%, #3c362e 0%, #1c1915 72%, #110f0d 100%);
+  border: 2px solid #8a7343;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 240, 200, 0.22),
+    0 4px 12px rgba(0, 0, 0, 0.85);
+  color: #f3ece0;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: filter 0.12s, border-color 0.12s, box-shadow 0.12s;
+}
+
+.radial-btn:hover:not(:disabled) {
+  filter: brightness(1.18);
+  border-color: #facc15;
+  box-shadow:
+    inset 0 1px 2px rgba(255, 245, 210, 0.35),
+    0 0 14px rgba(250, 204, 21, 0.45),
+    0 4px 14px rgba(0, 0, 0, 0.9);
+  z-index: 3;
+}
+
+.radial-btn.gold {
+  border-color: #d4a63f;
+  background: radial-gradient(circle at 35% 28%, #544322 0%, #2b2111 72%, #191309 100%);
+}
+
+.radial-btn.active {
+  border-color: #38bdf8;
+  background: radial-gradient(circle at 35% 28%, #1e425e 0%, #102333 72%, #09141f 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(186, 230, 253, 0.35),
+    0 0 12px rgba(56, 189, 248, 0.45),
+    0 4px 12px rgba(0, 0, 0, 0.85);
+}
+
+.radial-btn.danger {
+  border-color: #ef4444;
+  background: radial-gradient(circle at 35% 28%, #632020 0%, #331010 72%, #1c0808 100%);
+}
+
+.radial-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  filter: grayscale(0.65);
+}
+
+.radial-label {
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+.radial-sublabel {
+  font-size: 7.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fde047;
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+}
+
+.radial-center-back {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #3a342c 0%, #1e1a15 100%);
+  border: 2px solid #c9a24b;
+  color: #fef08a;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.85);
+}
+
+.radial-center-back:hover {
+  filter: brightness(1.16);
+  border-color: #facc15;
+}
+
+.radial-march-cancel {
+  transform: translate(-50%, calc(-50% - 44px));
+  border-color: #facc15;
+  background: linear-gradient(180deg, #5c4218 0%, #2c1e0a 100%);
+}
+
+@keyframes radialPop {
+  from {
+    opacity: 0;
+    transform: scale(0.68);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
