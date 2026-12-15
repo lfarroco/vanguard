@@ -323,6 +323,18 @@ export const createSceneController = (
   let lastPointerY = 0
   let movedDuringDrag = false
 
+  const activeTouches = new Map<number, { x: number; y: number }>()
+  let lastPinchDist = 0
+  let touchMoved = false
+  let touchLongPressed = false
+  let longPressTimer: number | null = null
+  const clearLongPress = () => {
+    if (longPressTimer !== null) {
+      window.clearTimeout(longPressTimer)
+      longPressTimer = null
+    }
+  }
+
   const raycaster = new THREE.Raycaster()
   const pointerNdc = new THREE.Vector2()
 
@@ -357,7 +369,60 @@ export const createSceneController = (
     return null
   }
 
+  const panCameraByPixels = (dx: number, dy: number) => {
+    const panSpeed = cameraDistance * 0.00145
+    const forwardX = -Math.sin(cameraAzimuth)
+    const forwardZ = -Math.cos(cameraAzimuth)
+    const rightX = Math.cos(cameraAzimuth)
+    const rightZ = -Math.sin(cameraAzimuth)
+
+    cameraTarget.x = THREE.MathUtils.clamp(
+      cameraTarget.x - (rightX * dx - forwardX * dy) * panSpeed,
+      -30,
+      30,
+    )
+    cameraTarget.z = THREE.MathUtils.clamp(
+      cameraTarget.z - (rightZ * dx - forwardZ * dy) * panSpeed,
+      -20,
+      20,
+    )
+  }
+
   const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') {
+      if (e.target !== renderer.domElement) return
+      activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (activeTouches.size === 1) {
+        dragStartX = e.clientX
+        dragStartY = e.clientY
+        lastPointerX = e.clientX
+        lastPointerY = e.clientY
+        touchMoved = false
+        touchLongPressed = false
+        clearLongPress()
+        const startX = e.clientX
+        const startY = e.clientY
+        longPressTimer = window.setTimeout(() => {
+          longPressTimer = null
+          if (!touchMoved && activeTouches.size === 1) {
+            const provId = pickProvince(startX, startY)
+            if (provId) {
+              touchLongPressed = true
+              if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+                navigator.vibrate(25)
+              }
+              callbacks.onOrderMove(provId)
+            }
+          }
+        }, 420)
+      } else {
+        clearLongPress()
+        touchMoved = true
+        const pts = Array.from(activeTouches.values())
+        lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
+      }
+      return
+    }
     if (e.button === 0 && e.target === renderer.domElement) {
       isBoxSelecting = true
       dragStartX = e.clientX
@@ -377,6 +442,32 @@ export const createSceneController = (
   }
 
   const onPointerMove = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') {
+      if (!activeTouches.has(e.pointerId)) return
+      const prev = activeTouches.get(e.pointerId)!
+      activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (activeTouches.size >= 2) {
+        clearLongPress()
+        touchMoved = true
+        const pts = Array.from(activeTouches.values())
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
+        if (lastPinchDist > 0) {
+          const delta = lastPinchDist - dist
+          cameraDistance = THREE.MathUtils.clamp(cameraDistance + delta * 0.08, 10, 52)
+        }
+        lastPinchDist = dist
+        return
+      }
+      const totalDist = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY)
+      if (totalDist > 8) {
+        touchMoved = true
+        clearLongPress()
+      }
+      if (touchMoved) {
+        panCameraByPixels(e.clientX - prev.x, e.clientY - prev.y)
+      }
+      return
+    }
     if (isBoxSelecting) {
       const dist = Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY)
       if (dist > 8) {
@@ -400,22 +491,7 @@ export const createSceneController = (
       if (totalDist > 6) movedDuringDrag = true
 
       if (movedDuringDrag) {
-        const panSpeed = cameraDistance * 0.00145
-        const forwardX = -Math.sin(cameraAzimuth)
-        const forwardZ = -Math.cos(cameraAzimuth)
-        const rightX = Math.cos(cameraAzimuth)
-        const rightZ = -Math.sin(cameraAzimuth)
-
-        cameraTarget.x = THREE.MathUtils.clamp(
-          cameraTarget.x - (rightX * dx - forwardX * dy) * panSpeed,
-          -30,
-          30,
-        )
-        cameraTarget.z = THREE.MathUtils.clamp(
-          cameraTarget.z - (rightZ * dx - forwardZ * dy) * panSpeed,
-          -20,
-          20,
-        )
+        panCameraByPixels(dx, dy)
       }
       return
     }
@@ -426,6 +502,22 @@ export const createSceneController = (
   }
 
   const onPointerUp = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') {
+      const wasActive = activeTouches.delete(e.pointerId)
+      clearLongPress()
+      if (activeTouches.size < 2) {
+        lastPinchDist = 0
+      }
+      if (!wasActive || touchMoved || touchLongPressed) return
+      const sqId = pickSquad(e.clientX, e.clientY)
+      if (sqId) {
+        callbacks.onSelectSquad(sqId, false)
+        return
+      }
+      const provId = pickProvince(e.clientX, e.clientY)
+      callbacks.onSelectProvince(provId)
+      return
+    }
     if (e.button === 0) {
       const wasBox = isBoxSelecting && movedDuringDrag
       isBoxSelecting = false
@@ -492,6 +584,7 @@ export const createSceneController = (
   renderer.domElement.addEventListener('pointerdown', onPointerDown)
   window.addEventListener('pointermove', onPointerMove)
   window.addEventListener('pointerup', onPointerUp)
+  window.addEventListener('pointercancel', onPointerUp)
   renderer.domElement.addEventListener('contextmenu', onContextMenu)
   renderer.domElement.addEventListener('wheel', onWheel, { passive: false })
 
@@ -1072,7 +1165,9 @@ export const createSceneController = (
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('pointermove', onPointerMove)
+      clearLongPress()
       window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('pointercancel', onPointerUp)
       window.removeEventListener('resize', onResize)
       renderer.domElement.removeEventListener('pointerdown', onPointerDown)
       renderer.domElement.removeEventListener('contextmenu', onContextMenu)

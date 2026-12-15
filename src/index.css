@@ -33,6 +33,7 @@ body,
   inset: 0;
   width: 100%;
   height: 100%;
+  touch-action: none;
 }
 
 .panel {
@@ -485,4 +486,77 @@ body,
 ::-webkit-scrollbar-thumb {
   background: rgba(168, 130, 58, 0.5);
   border-radius: 3px;
+}
+
+.mobile-sidebar-toggle {
+  display: none;
+}
+
+.mobile-march-bar {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .wc3-top-bar {
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 8px;
+    padding: 0 6px;
+  }
+
+  .wc3-top-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .wc3-clock-medallion {
+    top: 40px;
+    padding: 2px 10px 4px;
+    border-radius: 0 0 14px 14px;
+    pointer-events: none;
+  }
+
+  .wc3-sidebar {
+    width: min(272px, 82vw);
+    transform: translateX(-108%);
+    transition: transform 0.2s ease-out;
+    z-index: 33;
+  }
+
+  .wc3-sidebar.mobile-open {
+    transform: translateX(0);
+  }
+
+  .hoi-drawer {
+    left: 0 !important;
+    width: min(380px, 94vw) !important;
+    z-index: 36;
+  }
+
+  .mobile-sidebar-toggle {
+    display: inline-flex;
+    position: fixed;
+    left: 10px;
+    bottom: 12px;
+    z-index: 35;
+    padding: 8px 12px;
+    font-size: 12px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.8);
+  }
+
+  .mobile-march-bar {
+    display: flex;
+    position: fixed;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    z-index: 35;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: rgba(18, 16, 14, 0.94);
+    border: 2px solid #c9a24b;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.85);
+    white-space: nowrap;
+  }
 }

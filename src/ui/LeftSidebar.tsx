@@ -34,6 +34,7 @@ type LeftSidebarProps = {
   mapMode: MapMode
   selectedProvinceId: string | null
   selectedSquadIds: string[]
+  mobileOpen?: boolean
   onSetMapMode: (mode: MapMode) => void
   onFocusPosition: (pos: Vec2) => void
   onSelectSquad: (squadId: string, additive: boolean) => void
@@ -54,6 +55,7 @@ export const LeftSidebar = ({
   mapMode,
   selectedProvinceId,
   selectedSquadIds,
+  mobileOpen = false,
   onSetMapMode,
   onFocusPosition,
   onSelectSquad,
@@ -143,7 +145,7 @@ export const LeftSidebar = ({
     : []
 
   return (
-    <aside className="wc3-sidebar">
+    <aside className={`wc3-sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
       <div
         className="wc3-well"
         style={{

@@ -55,15 +55,19 @@ export const App = () => {
   const [victoryDismissed, setVictoryDismissed] = useState(false)
   const [mapMode, setMapMode] = useState<MapMode>('political')
   const [muted, setMuted] = useState<boolean>(() => isSfxMuted())
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const [marchOrderArmed, setMarchOrderArmed] = useState(false)
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<SceneController | null>(null)
   const selectedSquadsRef = useRef<string[]>(selectedSquadIds)
+  const marchOrderArmedRef = useRef<boolean>(marchOrderArmed)
   const stateRef = useRef<GameState>(gameState)
   const lastEventIdRef = useRef<string>(gameState.events[0]?.id ?? '')
   const idleCycleIdxRef = useRef<number>(0)
 
   selectedSquadsRef.current = selectedSquadIds
+  marchOrderArmedRef.current = marchOrderArmed
   stateRef.current = gameState
 
   const handleSelectSquad = useCallback((squadId: string, additive: boolean) => {
@@ -95,7 +99,22 @@ export const App = () => {
   }, [])
 
   const handleSelectProvince = useCallback((provinceId: string | null) => {
+    if (provinceId && marchOrderArmedRef.current && selectedSquadsRef.current.length > 0) {
+      setMarchOrderArmed(false)
+      playSfx('march')
+      setGameState((prev) => {
+        let next = prev
+        for (const sqId of selectedSquadsRef.current) {
+          const sq = next.squads[sqId]
+          if (!sq || sq.factionId !== next.playerFactionId) continue
+          next = issueMoveOrder(next, sqId, provinceId)
+        }
+        return next
+      })
+      return
+    }
     if (provinceId) playSfx('click')
+    setMarchOrderArmed(false)
     setSelectedProvinceId(provinceId)
     setSelectedSquadIds([])
   }, [])
@@ -343,6 +362,7 @@ export const App = () => {
         mapMode={mapMode}
         selectedProvinceId={selectedProvinceId}
         selectedSquadIds={selectedSquadIds}
+        mobileOpen={mobileSidebarOpen}
         onSetMapMode={setMapMode}
         onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
         onSelectSquad={handleSelectSquad}
@@ -358,6 +378,26 @@ export const App = () => {
           battleId={selectedBattleId}
           onClose={() => setSelectedBattleId(null)}
         />
+      )}
+
+      <button
+        className={`btn mobile-sidebar-toggle ${mobileSidebarOpen ? 'btn-active' : 'btn-gold'}`}
+        onClick={() => setMobileSidebarOpen((prev) => !prev)}
+      >
+        {mobileSidebarOpen ? '✕ Map' : '☰ Inspect'}
+      </button>
+
+      {selectedSquadIds.some((id) => gameState.squads[id]?.factionId === gameState.playerFactionId) && (
+        <div className="mobile-march-bar">
+          <button
+            className={`btn ${marchOrderArmed ? 'btn-active' : 'btn-gold'}`}
+            style={{ padding: '5px 10px', fontSize: 11.5 }}
+            onClick={() => setMarchOrderArmed((prev) => !prev)}
+          >
+            {marchOrderArmed ? 'Tap a Province…' : '⚔ March Order'}
+          </button>
+          <span style={{ fontSize: 10, color: '#c4b8a1' }}>or long-press tile</span>
+        </div>
       )}
 
       {activeDrawer === 'templates' && (

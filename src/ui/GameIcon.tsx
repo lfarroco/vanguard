@@ -138,7 +138,11 @@ type GameIconProps = {
 
 export const GameIcon = ({ id, size = 20, rounded = 3 }: GameIconProps) => {
   const coord = ICON_MAP[id]
-  const url = coord.sheet === 'units' ? '/icons/units-sheet.jpg' : '/icons/ui-sheet.jpg'
+  const base = import.meta.env.BASE_URL
+  const url =
+    coord.sheet === 'units'
+      ? `${base}icons/units-sheet.jpg`
+      : `${base}icons/ui-sheet.jpg`
   const posX = (coord.col / 3) * 100
   const posY = (coord.row / 3) * 100
 
