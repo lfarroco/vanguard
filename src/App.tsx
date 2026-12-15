@@ -85,55 +85,74 @@ export const App = () => {
   marchOrderArmedRef.current = marchOrderArmed
   stateRef.current = gameState
 
-  const handleSelectSquad = useCallback((squadId: string, additive: boolean) => {
-    playSfx('click')
-    setSelectedProvinceId(null)
-    setSelectedSquadIds((prev) => {
-      if (additive) {
-        return prev.includes(squadId) ? prev.filter((id) => id !== squadId) : [...prev, squadId]
-      }
-      return [squadId]
-    })
-  }, [])
-
-  const handleSelectSquadGroup = useCallback((squadIds: string[], additive: boolean) => {
-    playSfx('click')
-    setSelectedProvinceId(null)
-    setSelectedSquadIds((prev) => {
-      if (additive) {
-        const next = new Set(prev)
-        const allIncluded = squadIds.every((id) => next.has(id))
-        for (const id of squadIds) {
-          if (allIncluded) next.delete(id)
-          else next.add(id)
-        }
-        return Array.from(next)
-      }
-      return squadIds
-    })
-  }, [])
-
-  const handleSelectProvince = useCallback((provinceId: string | null) => {
-    if (provinceId && marchOrderArmedRef.current && selectedSquadsRef.current.length > 0) {
-      setMarchOrderArmed(false)
-      playSfx('march')
-      setGameState((prev) => {
-        let next = prev
-        for (const sqId of selectedSquadsRef.current) {
-          const sq = next.squads[sqId]
-          if (!sq || sq.factionId !== next.playerFactionId) continue
-          next = issueMoveOrder(next, sqId, provinceId)
-        }
-        return next
-      })
-      setPlayerActionSeq((n) => n + 1)
-      return
+  const dispatchArmedMarch = useCallback((targetProvinceId: string | undefined): boolean => {
+    if (!targetProvinceId || !marchOrderArmedRef.current || selectedSquadsRef.current.length === 0) {
+      return false
     }
-    if (provinceId) playSfx('click')
     setMarchOrderArmed(false)
-    setSelectedProvinceId(provinceId)
-    setSelectedSquadIds([])
+    playSfx('march')
+    setGameState((prev) => {
+      let next = prev
+      for (const sqId of selectedSquadsRef.current) {
+        const sq = next.squads[sqId]
+        if (!sq || sq.factionId !== next.playerFactionId) continue
+        next = issueMoveOrder(next, sqId, targetProvinceId)
+      }
+      return next
+    })
+    setPlayerActionSeq((n) => n + 1)
+    return true
   }, [])
+
+  const handleSelectSquad = useCallback(
+    (squadId: string, additive: boolean) => {
+      const clickedProvId = stateRef.current.squads[squadId]?.provinceId
+      if (dispatchArmedMarch(clickedProvId)) return
+      playSfx('click')
+      setSelectedProvinceId(null)
+      setSelectedSquadIds((prev) => {
+        if (additive) {
+          return prev.includes(squadId) ? prev.filter((id) => id !== squadId) : [...prev, squadId]
+        }
+        return [squadId]
+      })
+    },
+    [dispatchArmedMarch],
+  )
+
+  const handleSelectSquadGroup = useCallback(
+    (squadIds: string[], additive: boolean) => {
+      const clickedProvId =
+        squadIds.length > 0 ? stateRef.current.squads[squadIds[0]]?.provinceId : undefined
+      if (dispatchArmedMarch(clickedProvId)) return
+      playSfx('click')
+      setSelectedProvinceId(null)
+      setSelectedSquadIds((prev) => {
+        if (additive) {
+          const next = new Set(prev)
+          const allIncluded = squadIds.every((id) => next.has(id))
+          for (const id of squadIds) {
+            if (allIncluded) next.delete(id)
+            else next.add(id)
+          }
+          return Array.from(next)
+        }
+        return squadIds
+      })
+    },
+    [dispatchArmedMarch],
+  )
+
+  const handleSelectProvince = useCallback(
+    (provinceId: string | null) => {
+      if (dispatchArmedMarch(provinceId ?? undefined)) return
+      if (provinceId) playSfx('click')
+      setMarchOrderArmed(false)
+      setSelectedProvinceId(provinceId)
+      setSelectedSquadIds([])
+    },
+    [dispatchArmedMarch],
+  )
 
   const handleSelectBattle = useCallback((battleId: string) => {
     playSfx('click')
