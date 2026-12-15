@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { planAiActions } from './ai'
 import { computeAlerts } from './alerts'
 import { estimateCombatOutcome } from './combat'
 import { createInitialGameState, DEFAULT_TRUCE_TICKS } from './mapGen'
@@ -754,5 +755,53 @@ describe('halfway combat simulation', () => {
     state = issueMoveOrder(state, vanguard.id, neighborId)
     expect(state.squads[vanguard.id].status).toBe('moving')
     expect(state.squads[vanguard.id].entrenchProgress).toBe(0)
+  })
+
+  it('recalls moving AI Hero Groups to defend the Capital when an enemy comes within 3 hops', () => {
+    let state = createInitialGameState(1042, 'brutal', 0)
+    const obsidianGate = Object.values(state.provinces).find(
+      (p) => p.ownerId === 'ironhold' && p.isCapital,
+    )!
+    const ironHeroGroup = Object.values(state.squads).find(
+      (s) => s.factionId === 'ironhold' && s.isGroup,
+    )!
+    const valHeroGroup = Object.values(state.squads).find(
+      (s) => s.factionId === 'valoria' && s.isGroup,
+    )!
+    const farProv = Object.values(state.provinces).find((p) => p.name === 'Blackcrag')!
+    const farNeighbor = farProv.neighbors[0]
+    const threatProv = Object.values(state.provinces).find((p) => p.name === 'Willowfen')!
+
+    state = {
+      ...state,
+      squads: {
+        ...state.squads,
+        [ironHeroGroup.id]: {
+          ...ironHeroGroup,
+          provinceId: farProv.id,
+          status: 'moving',
+          movement: {
+            fromProvinceId: farProv.id,
+            toProvinceId: farNeighbor,
+            queuedPath: [],
+            progress: 0.3,
+            isRetreat: false,
+            isReversing: false,
+          },
+        },
+        [valHeroGroup.id]: {
+          ...valHeroGroup,
+          provinceId: threatProv.id,
+          status: 'idle',
+          movement: null,
+        },
+      },
+    }
+
+    const actions = planAiActions(state)
+    const recall = actions.find(
+      (a) => a.type === 'move' && a.squadId === ironHeroGroup.id && a.targetProvinceId === obsidianGate.id,
+    )
+    expect(recall).toBeDefined()
   })
 })

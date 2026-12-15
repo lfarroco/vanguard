@@ -259,44 +259,60 @@ export const planAiActions = (state: GameState): AiAction[] => {
       ? rivalSquads.filter(
           (r) =>
             r.movement?.toProvinceId === capital.id ||
-            isWithinHops(r.provinceId, capital.id, state, 2),
+            isWithinHops(r.provinceId, capital.id, state, 3),
         )
       : []
     const capitalUnderThreat =
       capital !== null && (capital.siegeProgress > 0 || threateningCapitalSquads.length > 0)
 
+    const plannedMoves = new Map<string, string>()
+
+    if (capitalUnderThreat && capital) {
+      let defendersAssignedToCapital = factionSquads.filter(
+        (s) =>
+          s.provinceId === capital.id ||
+          s.movement?.toProvinceId === capital.id ||
+          s.movement?.queuedPath.includes(capital.id),
+      ).length
+      const neededCapitalDefenders = Math.max(3, threateningCapitalSquads.length + 1)
+
+      const recallCandidates = factionSquads
+        .filter(
+          (s) =>
+            !mergedSoloIds.has(s.id) &&
+            s.provinceId !== capital.id &&
+            s.status !== 'fighting' &&
+            s.status !== 'retreating' &&
+            s.movement?.toProvinceId !== capital.id &&
+            !s.movement?.queuedPath.includes(capital.id) &&
+            s.org >= s.maxOrg * 0.4 &&
+            s.hp >= s.maxHp * 0.35,
+        )
+        .sort((a, b) => {
+          if (a.isGroup !== b.isGroup) return a.isGroup ? -1 : 1
+          return squadStrength(b) - squadStrength(a)
+        })
+
+      for (const sq of recallCandidates) {
+        if (defendersAssignedToCapital >= neededCapitalDefenders) break
+        plannedMoves.set(sq.id, capital.id)
+        actions.push({ type: 'move', squadId: sq.id, targetProvinceId: capital.id })
+        defendersAssignedToCapital += 1
+      }
+    }
+
     const idleSquads = factionSquads.filter(
       (s) =>
         !mergedSoloIds.has(s.id) &&
+        !plannedMoves.has(s.id) &&
         s.status === 'idle' &&
         s.org >= s.maxOrg * 0.55 &&
         s.hp >= s.maxHp * 0.45,
     )
 
-    let defendersAssignedToCapital = capital
-      ? factionSquads.filter(
-          (s) =>
-            s.provinceId === capital.id ||
-            s.movement?.toProvinceId === capital.id ||
-            s.movement?.queuedPath.includes(capital.id),
-        ).length
-      : 0
-    const neededCapitalDefenders = capitalUnderThreat
-      ? Math.max(2, threateningCapitalSquads.length + 1)
-      : 0
-
-    const plannedMoves = new Map<string, string>()
     for (const sq of idleSquads) {
-      if (capitalUnderThreat && capital) {
-        if (sq.provinceId === capital.id) {
-          continue
-        }
-        if (defendersAssignedToCapital < neededCapitalDefenders) {
-          plannedMoves.set(sq.id, capital.id)
-          actions.push({ type: 'move', squadId: sq.id, targetProvinceId: capital.id })
-          defendersAssignedToCapital += 1
-          continue
-        }
+      if (capitalUnderThreat && capital && sq.provinceId === capital.id) {
+        continue
       }
 
       if (!sq.isGroup) {
@@ -424,17 +440,32 @@ const pickAiMoveTarget = (
   )
   if (frontier) return frontier.id
 
+  const atWar = state.tick >= state.truceEndTick
   const objectiveProv = Object.values(state.provinces)
     .filter((p) => {
       if (p.ownerId === sq.factionId) return false
       if (!isFlying && TERRAIN_MODIFIERS[p.terrain].isImpassable) return false
-      if (state.tick < state.truceEndTick && p.ownerId !== 'neutral') return false
-      return p.isControlPoint || p.campReward?.tier === 'bandits' || p.campReward?.tier === 'ogres'
+      if (!atWar && p.ownerId !== 'neutral') return false
+      return (
+        p.isControlPoint ||
+        p.ownerId !== 'neutral' ||
+        p.campReward?.tier === 'bandits' ||
+        p.campReward?.tier === 'ogres'
+      )
     })
     .sort((a, b) => {
-      const da = Math.hypot(a.center.x - current.center.x, a.center.z - current.center.z)
-      const db = Math.hypot(b.center.x - current.center.x, b.center.z - current.center.z)
-      return da - db
+      const scoreObj = (p: (typeof state.provinces)[string]) => {
+        const dist = Math.hypot(p.center.x - current.center.x, p.center.z - current.center.z)
+        let bonus = 0
+        if (atWar && sq.isGroup && sq.members.length >= 4) {
+          if (p.campReward?.tier === 'dragon' || p.name === 'Crownreach') bonus += 16
+          if (p.isCapital) bonus += 18
+          if (p.ownerId !== 'neutral') bonus += 10
+        }
+        if (p.isControlPoint) bonus += 8
+        return dist - bonus
+      }
+      return scoreObj(a) - scoreObj(b)
     })[0]
 
   if (objectiveProv) {

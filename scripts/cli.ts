@@ -268,5 +268,5 @@ if (cmd === 'new') {
   }
   printStatus(state)
 } else {
-  console.log('Commands: new [seed] [diff] [truce] | status | map | forces | move <sq> <prov> | recruit <tpl> <prov> | upgrade <prov> <fort|market|spire> | stance <balanced|vanguard|bulwark|arcane> | tick [N]')
+  console.log('Commands: new [seed] [diff] [truce] | status | map | forces | move <sq> <prov> | halt <sq> | fortify <sq> | recruit <unit> <prov> | join <solo> <group> | detach <group> <member> | promote <sq> <member> | upgrade <prov> <fort|market|spire> | stance <balanced|vanguard|bulwark|arcane> | tick [N]')
 }
