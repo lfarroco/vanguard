@@ -72,7 +72,6 @@ export const ForcesDrawer = ({
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {playerSquads.map((sq) => {
-              const tpl = state.templates[sq.templateId]
               const selected = selectedSquadIds.includes(sq.id)
               const hpPct = Math.round((sq.hp / Math.max(1, sq.maxHp)) * 100)
               const morPct = Math.round((sq.org / Math.max(1, sq.maxOrg)) * 100)
@@ -108,7 +107,7 @@ export const ForcesDrawer = ({
                     onFocusPosition(getSquadWorldPosition(sq, state.provinces))
                   }}
                 >
-                  <GameIcon id={squadIconId(sq, tpl)} size={38} rounded={4} />
+                  <GameIcon id={squadIconId(sq)} size={38} rounded={4} />
                   <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                       <strong

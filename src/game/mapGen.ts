@@ -3,18 +3,18 @@ import type {
   Difficulty,
   Faction,
   FactionId,
-  FormationTemplate,
   GameState,
   Province,
   Squad,
   TerrainType,
+  UnitMember,
   Vec2,
 } from './types'
 import {
   CAMP_REWARDS,
-  computeTemplateStats,
-  createDefaultTemplates,
-  createNeutralTemplates,
+  computeSquadStats,
+  createUnitMember,
+  NEUTRAL_CAMP_ROSTERS,
   TERRAIN_MODIFIERS,
 } from './units'
 
@@ -361,19 +361,24 @@ export const generateProvinces = (seed = 1042): Record<string, Province> => {
   return provinces
 }
 
-export const createSquadFromTemplate = (
+export const createSquadFromMembers = (
   id: string,
   name: string,
-  template: FormationTemplate,
+  factionId: FactionId,
   provinceId: string,
+  members: UnitMember[],
+  isGroup: boolean,
 ): Squad => {
-  const stats = computeTemplateStats(template)
+  const stats = computeSquadStats(members)
+  const hero = members.find((m) => m.isHero) ?? null
   return {
     id,
     name,
-    factionId: template.factionId,
-    templateId: template.id,
+    factionId,
     provinceId,
+    members,
+    leaderId: hero ? hero.id : null,
+    isGroup: isGroup && hero !== null,
     hp: stats.maxHp,
     maxHp: stats.maxHp,
     org: stats.maxOrg,
@@ -535,41 +540,39 @@ export const createInitialGameState = (
   const factions = createInitialFactions()
   const provinces = generateProvinces(seed)
   const roadEdges = generateCityRoads(provinces)
-  const templates: Record<string, FormationTemplate> = {}
   const squads: Record<string, Squad> = {}
   let nextEntityId = 1
 
-  for (const tpl of createNeutralTemplates()) {
-    templates[tpl.id] = tpl
-  }
-
   const playableFactions: FactionId[] = ['valoria', 'ironhold']
   for (const factionId of playableFactions) {
-    const defaults = createDefaultTemplates(factionId)
-    for (const tpl of defaults) {
-      templates[tpl.id] = tpl
-    }
-
     const capital = Object.values(provinces).find(
       (p) => p.ownerId === factionId && p.isCapital,
     )!
+    const isIronhold = factionId === 'ironhold'
+    const heroName = isIronhold ? 'Warlord Malakor' : 'Lord Roland'
+    const groupName = isIronhold ? "Malakor's Host" : "Roland's Vanguard"
 
-    const starterTemplates = [defaults[0], defaults[1]]
-    starterTemplates.forEach((tpl, idx) => {
-      const squadId = `sq-${nextEntityId++}`
-      const suffix = idx === 0 ? 'st' : 'nd'
-      const squadName = `${idx + 1}${suffix} ${tpl.name}`
-      squads[squadId] = createSquadFromTemplate(squadId, squadName, tpl, capital.id)
-    })
+    const heroMembers: UnitMember[] = [
+      createUnitMember(`unit-${nextEntityId++}`, 'paladins', true, heroName, isIronhold ? 'Iron Sovereign' : 'Crown Champion'),
+      createUnitMember(`unit-${nextEntityId++}`, 'footmen', false),
+      createUnitMember(`unit-${nextEntityId++}`, 'footmen', false),
+      createUnitMember(`unit-${nextEntityId++}`, 'archers', false),
+    ]
+    const groupId = `sq-${nextEntityId++}`
+    squads[groupId] = createSquadFromMembers(groupId, groupName, factionId, capital.id, heroMembers, true)
+
+    const scoutMember = createUnitMember(`unit-${nextEntityId++}`, 'knights', false)
+    const scoutId = `sq-${nextEntityId++}`
+    squads[scoutId] = createSquadFromMembers(scoutId, 'Knights', factionId, capital.id, [scoutMember], false)
   }
 
   for (const prov of Object.values(provinces)) {
     if (prov.ownerId !== 'neutral' || !prov.campReward) continue
-    const tplId = `neutral-${prov.campReward.tier}`
-    const tpl = templates[tplId]
-    if (!tpl) continue
+    const roster = NEUTRAL_CAMP_ROSTERS[prov.campReward.tier]
+    if (!roster) continue
+    const members = roster.units.map((u) => createUnitMember(`unit-${nextEntityId++}`, u, false))
     const sqId = `sq-${nextEntityId++}`
-    squads[sqId] = createSquadFromTemplate(sqId, tpl.name, tpl, prov.id)
+    squads[sqId] = createSquadFromMembers(sqId, roster.name, 'neutral', prov.id, members, false)
   }
 
   return {
@@ -583,7 +586,6 @@ export const createInitialGameState = (
     factions,
     provinces,
     roadEdges,
-    templates,
     squads,
     battles: {},
     recruitmentQueue: [],
@@ -591,7 +593,7 @@ export const createInitialGameState = (
       {
         id: 'evt-0',
         tick: 0,
-        text: `Truce active for ${Math.round((truceEndTick * 4) / 24)} days! Expand from Valenhold, clear neutral Bandit camps for loot, and prepare for war.`,
+        text: `Truce active for ${Math.round((truceEndTick * 4) / 24)} days! Lead Roland's Vanguard, recruit units, and promote XP-full veterans into Heroes to form new Groups.`,
         kind: 'recruit',
       },
     ],

@@ -5,7 +5,6 @@ import type {
   CombatPhase,
   Faction,
   FactionId,
-  FormationTemplate,
   GameState,
   Province,
   Squad,
@@ -13,7 +12,7 @@ import type {
 } from './types'
 import {
   computeSquadFortifyBonus,
-  computeTemplateStats,
+  computeSquadStats,
   STANCE_DEFINITIONS,
   TERRAIN_MODIFIERS,
 } from './units'
@@ -46,7 +45,6 @@ type SidePower = {
 const computeSidePower = (
   squadIds: string[],
   squads: Record<string, Squad>,
-  templates: Record<string, FormationTemplate>,
   suppliedProvinces: Set<string>,
   faction: Faction,
 ): SidePower => {
@@ -65,9 +63,7 @@ const computeSidePower = (
   for (const id of squadIds) {
     const sq = squads[id]
     if (!sq || sq.org <= 0 || sq.hp <= 0) continue
-    const tpl = templates[sq.templateId]
-    if (!tpl) continue
-    const stats = computeTemplateStats(tpl)
+    const stats = computeSquadStats(sq.members)
     const hpRatio = Math.max(0.2, sq.hp / Math.max(1, sq.maxHp))
     const supplyFactor = suppliedProvinces.has(sq.provinceId) ? 1.0 : 0.75
     const mult = hpRatio * supplyFactor
@@ -167,7 +163,6 @@ export const resolveBattleTick = (
   tick: number,
   squads: Record<string, Squad>,
   provinces: Record<string, Province>,
-  templates: Record<string, FormationTemplate>,
   factions: Record<FactionId, Faction>,
   suppliedByFaction: Record<FactionId, Set<string>>,
 ): BattleTickResult => {
@@ -181,14 +176,12 @@ export const resolveBattleTick = (
   const atkPower = computeSidePower(
     battle.attackerSquadIds,
     squads,
-    templates,
     suppliedByFaction[battle.attackerFactionId],
     factions[battle.attackerFactionId],
   )
   const defPower = computeSidePower(
     battle.defenderSquadIds,
     squads,
-    templates,
     suppliedByFaction[battle.defenderFactionId],
     factions[battle.defenderFactionId],
   )
@@ -391,14 +384,12 @@ export const estimateCombatOutcome = (
   const atkPower = computeSidePower(
     attackers.map((s) => s.id),
     state.squads,
-    state.templates,
     suppliedByFaction[atkFactionId],
     state.factions[atkFactionId],
   )
   const defPower = computeSidePower(
     defenders.map((s) => s.id),
     state.squads,
-    state.templates,
     suppliedByFaction[defFactionId],
     state.factions[defFactionId],
   )

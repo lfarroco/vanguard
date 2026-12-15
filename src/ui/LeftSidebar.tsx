@@ -14,20 +14,22 @@ import type {
   GameState,
   MapMode,
   ProvinceUpgradeId,
+  UnitTypeId,
   Vec2,
 } from '../game/types'
 import {
-  ALL_UNIT_TYPE_LIST,
   computeMaxFortifyBonus,
   computeSquadFortifyBonus,
-  computeTemplateStats,
-  isTemplateFlying,
+  computeSquadStats,
+  isSquadFlying,
+  MAX_GROUP_SIZE,
   TERRAIN_MODIFIERS,
+  UNIT_TYPE_LIST,
   UNIT_TYPES,
   UPGRADE_DEFINITIONS,
 } from '../game/units'
 import { FactionFlag, FactionShield } from './FactionFlag'
-import { GameIcon, squadIconId, templateIconId } from './GameIcon'
+import { GameIcon, squadIconId } from './GameIcon'
 import { Minimap } from './Minimap'
 import { Tooltip } from './Tooltip'
 
@@ -42,9 +44,12 @@ type LeftSidebarProps = {
   onSelectSquad: (squadId: string, additive: boolean) => void
   onCancelMove: (squadId: string) => void
   onToggleFortify: (squadIds: string[]) => void
+  onPromoteMember: (squadId: string, memberId: string) => void
+  onJoinGroup: (soloSquadId: string, targetGroupId: string) => void
+  onDetachMember: (groupId: string, memberId: string) => void
   onSelectBattle: (battleId: string) => void
   onBuildUpgrade: (provinceId: string, upgradeId: ProvinceUpgradeId) => void
-  onQueueRecruitment: (templateId: string, provinceId: string) => void
+  onQueueRecruitment: (unitType: UnitTypeId, provinceId: string) => void
 }
 
 const FORECAST_BADGE: Record<CombatForecast, { label: string; color: string }> = {
@@ -64,6 +69,9 @@ export const LeftSidebar = ({
   onSelectSquad,
   onCancelMove,
   onToggleFortify,
+  onPromoteMember,
+  onJoinGroup,
+  onDetachMember,
   onSelectBattle,
   onBuildUpgrade,
   onQueueRecruitment,
@@ -102,9 +110,7 @@ export const LeftSidebar = ({
 
   const combinedStats = squads.reduce(
     (acc, sq) => {
-      const tpl = state.templates[sq.templateId]
-      if (!tpl) return acc
-      const st = computeTemplateStats(tpl)
+      const st = computeSquadStats(sq.members)
       return {
         melee: acc.melee + st.meleeAttack,
         arcane: acc.arcane + st.arcaneAttack,
@@ -141,12 +147,23 @@ export const LeftSidebar = ({
   )
   const isSelectedProvVisible = selectedProv ? visibleProvs.has(selectedProv.id) : true
 
-  const playerTemplates = Object.values(state.templates).filter(
-    (t) => t.factionId === state.playerFactionId,
-  )
   const provTrainingOrders = selectedProv
     ? state.recruitmentQueue.filter((r) => r.provinceId === selectedProv.id)
     : []
+
+  const joinableGroups =
+    primarySq && !isGroup && isPlayerSquad && !primarySq.isGroup && primarySq.status !== 'fighting' && primarySq.status !== 'retreating'
+      ? Object.values(state.squads).filter(
+          (g) =>
+            g.id !== primarySq.id &&
+            g.factionId === state.playerFactionId &&
+            g.isGroup &&
+            g.provinceId === primarySq.provinceId &&
+            g.status !== 'fighting' &&
+            g.status !== 'retreating' &&
+            g.members.length + primarySq.members.length <= MAX_GROUP_SIZE,
+        )
+      : []
 
   return (
     <aside className={`wc3-sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
@@ -182,7 +199,7 @@ export const LeftSidebar = ({
               >
                 <FactionFlag factionId={primarySq.factionId} width={22} height={14} />
                 <GameIcon
-                  id={squadIconId(primarySq, state.templates[primarySq.templateId])}
+                  id={squadIconId(primarySq)}
                   size={48}
                   rounded={4}
                 />
@@ -199,11 +216,16 @@ export const LeftSidebar = ({
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {isGroup ? `${squads.length} Squads` : primarySq.name}
+                  {isGroup ? `${squads.length} Squads` : `${primarySq.isGroup ? '♛ ' : ''}${primarySq.name}`}
                 </div>
                 <div style={{ fontSize: 10.5, color: state.factions[primarySq.factionId].color, fontWeight: 700 }}>
                   {state.provinces[primarySq.provinceId]?.name}
-                  {!isGroup && isTemplateFlying(state.templates[primarySq.templateId]) && (
+                  {!isGroup && primarySq.isGroup && (
+                    <span style={{ color: '#facc15', marginLeft: 5 }}>
+                      Group {primarySq.members.length}/{MAX_GROUP_SIZE}
+                    </span>
+                  )}
+                  {!isGroup && isSquadFlying(primarySq.members) && (
                     <span style={{ color: '#38bdf8', marginLeft: 5 }}>🦅 Flying</span>
                   )}
                   {squads.some((s) => !suppliedByFaction[s.factionId].has(s.provinceId)) && (
@@ -295,7 +317,7 @@ export const LeftSidebar = ({
                     onClick={() => onSelectSquad(sq.id, false)}
                   >
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <GameIcon id={squadIconId(sq, state.templates[sq.templateId])} size={16} />
+                      <GameIcon id={squadIconId(sq)} size={16} />
                       {sq.name}
                     </span>
                     <span style={{ color: '#38bdf8' }}>{Math.round(sq.org)}m</span>
@@ -303,24 +325,106 @@ export const LeftSidebar = ({
                 ))}
               </div>
             ) : (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                {ALL_UNIT_TYPE_LIST.filter((u) => primarySq.unitCounts[u] > 0).map((u) => (
-                  <span
-                    key={u}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      padding: '2px 6px',
-                      borderRadius: 3,
-                      fontSize: 10.5,
-                      background: '#1c1a17',
-                      border: `1px solid ${UNIT_TYPES[u].color}77`,
-                    }}
-                  >
-                    <GameIcon id={u} size={20} /> {UNIT_TYPES[u].name} ×{primarySq.unitCounts[u]}
-                  </span>
-                ))}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ fontSize: 10, color: '#fef08a', fontWeight: 700 }}>
+                  {primarySq.isGroup ? `Group Roster (${primarySq.members.length}/${MAX_GROUP_SIZE})` : 'Unit'}
+                </div>
+                {primarySq.members.map((m) => {
+                  const xpPct = Math.round((m.xp / Math.max(1, m.maxXp)) * 100)
+                  const canPromote =
+                    isPlayerSquad &&
+                    !m.isHero &&
+                    m.xp >= m.maxXp &&
+                    primarySq.status !== 'fighting' &&
+                    primarySq.status !== 'retreating'
+                  const canDetach =
+                    isPlayerSquad &&
+                    primarySq.isGroup &&
+                    !m.isHero &&
+                    primarySq.members.length > 1 &&
+                    primarySq.status !== 'fighting' &&
+                    primarySq.status !== 'retreating'
+                  return (
+                    <div
+                      key={m.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '4px 6px',
+                        borderRadius: 4,
+                        background: m.isHero ? 'rgba(180, 130, 30, 0.16)' : '#1a1815',
+                        border: `1px solid ${m.isHero ? '#c9a24b' : `${UNIT_TYPES[m.unitType].color}55`}`,
+                      }}
+                    >
+                      <GameIcon id={m.unitType} size={22} rounded={3} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, fontWeight: 700 }}>
+                          <span
+                            style={{
+                              color: m.isHero ? '#fef08a' : '#e2e8f0',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {m.isHero ? `♛ ${m.name}` : m.name}
+                          </span>
+                          {m.isHero ? (
+                            <span style={{ color: '#facc15', fontSize: 9.5 }}>HERO</span>
+                          ) : (
+                            <span style={{ color: canPromote ? '#facc15' : '#94a3b8', fontSize: 9.5 }}>
+                              {m.xp}/{m.maxXp} XP
+                            </span>
+                          )}
+                        </div>
+                        {!m.isHero && (
+                          <div className="bar-track" style={{ height: 3, marginTop: 2 }}>
+                            <div
+                              className="bar-fill"
+                              style={{
+                                width: `${xpPct}%`,
+                                background: canPromote ? '#facc15' : '#a855f7',
+                              }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                      {canPromote && (
+                        <button
+                          className="btn btn-gold"
+                          style={{ padding: '2px 6px', fontSize: 9.5 }}
+                          onClick={() => onPromoteMember(primarySq.id, m.id)}
+                        >
+                          ★ Hero
+                        </button>
+                      )}
+                      {!canPromote && canDetach && (
+                        <button
+                          className="btn"
+                          style={{ padding: '2px 5px', fontSize: 9.5 }}
+                          onClick={() => onDetachMember(primarySq.id, m.id)}
+                        >
+                          Split
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+                {joinableGroups.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 2 }}>
+                    {joinableGroups.map((g) => (
+                      <button
+                        key={g.id}
+                        className="btn btn-gold"
+                        style={{ padding: '4px 7px', fontSize: 10.5 }}
+                        onClick={() => onJoinGroup(primarySq.id, g.id)}
+                      >
+                        + Join {g.name} ({g.members.length}/{MAX_GROUP_SIZE})
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
@@ -534,28 +638,28 @@ export const LeftSidebar = ({
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                       <div style={{ fontSize: 10.5, color: '#fef08a', fontWeight: 700 }}>
                         {canRecruitInProvince(selectedProv)
-                          ? 'Recruit Squad'
+                          ? 'Recruit Unit'
                           : 'Recruitment requires a Citadel or Control Point'}
                       </div>
                       {canRecruitInProvince(selectedProv) && (
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
-                          {playerTemplates.map((tpl) => {
-                            const st = computeTemplateStats(tpl)
+                          {UNIT_TYPE_LIST.map((uId) => {
+                            const def = UNIT_TYPES[uId]
                             const canAfford =
-                              player.gold >= st.goldCost &&
-                              player.mana >= st.manaCost &&
-                              player.manpower >= st.manpowerCost
+                              player.gold >= def.goldCost &&
+                              player.mana >= def.manaCost &&
+                              player.manpower >= def.manpowerCost
                             return (
                               <Tooltip
-                                key={tpl.id}
-                                title={`Raise ${tpl.name}`}
-                                body={`HP ${st.maxHp} · Morale ${st.maxOrg} · Cost: ${st.goldCost}g${st.manaCost > 0 ? ` ${st.manaCost}✦` : ''} ${st.manpowerCost}mp · Trains in ${st.trainTicks}t.`}
+                                key={uId}
+                                title={`Recruit ${def.name}`}
+                                body={`HP ${def.maxHp} · Morale ${def.maxOrg} · Atk ${def.meleeAttack + def.arcaneAttack} · Cost: ${def.goldCost}g${def.manaCost > 0 ? ` ${def.manaCost}✦` : ''} ${def.manpowerCost}mp · Trains in ${def.trainTicks}t.`}
                               >
                                 <button
                                   className="wc3-cmd-btn"
                                   style={{
                                     width: '100%',
-                                    height: 50,
+                                    height: 48,
                                     flexDirection: 'row',
                                     justifyContent: 'flex-start',
                                     gap: 6,
@@ -563,15 +667,15 @@ export const LeftSidebar = ({
                                     textAlign: 'left',
                                   }}
                                   disabled={!canAfford}
-                                  onClick={() => onQueueRecruitment(tpl.id, selectedProv.id)}
+                                  onClick={() => onQueueRecruitment(uId, selectedProv.id)}
                                 >
-                                  <GameIcon id={templateIconId(tpl)} size={32} />
+                                  <GameIcon id={uId} size={30} />
                                   <div style={{ minWidth: 0, overflow: 'hidden' }}>
                                     <div style={{ fontSize: 10, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                      {tpl.name.split(' ')[0]}
+                                      {def.name}
                                     </div>
                                     <div style={{ fontSize: 9.5, color: '#facc15' }}>
-                                      {st.goldCost}g{st.manaCost > 0 ? ` · ${st.manaCost}✦` : ''}
+                                      {def.goldCost}g{def.manaCost > 0 ? ` · ${def.manaCost}✦` : ''}
                                     </div>
                                   </div>
                                 </button>
@@ -585,7 +689,7 @@ export const LeftSidebar = ({
                     {provTrainingOrders.length > 0 && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                         {provTrainingOrders.map((order) => {
-                          const tpl = state.templates[order.templateId]
+                          const def = UNIT_TYPES[order.unitType]
                           const pct = Math.round(
                             ((order.totalTicks - order.ticksRemaining) / Math.max(1, order.totalTicks)) *
                               100,
@@ -593,7 +697,7 @@ export const LeftSidebar = ({
                           return (
                             <div key={order.id} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
-                                <span style={{ color: '#fef08a' }}>Training {tpl?.name}</span>
+                                <span style={{ color: '#fef08a' }}>Training {def?.name}</span>
                                 <span style={{ color: '#38bdf8' }}>{order.ticksRemaining}t</span>
                               </div>
                               <div className="bar-track" style={{ height: 5 }}>
@@ -624,8 +728,8 @@ export const LeftSidebar = ({
                           style={{ justifyContent: 'space-between', padding: '4px 7px', fontSize: 10.5 }}
                           onClick={(e) => onSelectSquad(sq.id, e.shiftKey)}
                         >
-                          <span>
-                            {state.templates[sq.templateId]?.icon ?? '⚔'} {sq.name}
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                            <GameIcon id={squadIconId(sq)} size={16} /> {sq.isGroup ? '♛ ' : ''}{sq.name}
                           </span>
                           <span style={{ color: '#38bdf8' }}>{Math.round(sq.org)}/{sq.maxOrg}</span>
                         </button>

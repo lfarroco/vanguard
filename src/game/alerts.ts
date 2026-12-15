@@ -5,7 +5,7 @@ import {
   getProvinceSupplyLimit,
 } from './pathing'
 import type { GameState } from './types'
-import { computeTemplateStats, UPGRADE_DEFINITIONS } from './units'
+import { UNIT_TYPE_LIST, UNIT_TYPES, UPGRADE_DEFINITIONS } from './units'
 
 export type AlertSeverity = 'red' | 'yellow' | 'green'
 
@@ -17,6 +17,7 @@ export type AlertKind =
   | 'truce'
   | 'idle'
   | 'supply'
+  | 'promote'
   | 'recruit'
   | 'upgrade'
 
@@ -161,26 +162,39 @@ export const computeAlerts = (state: GameState): GameAlert[] => {
     })
   }
 
+  const promotableSquads = playerSquads.filter((sq) =>
+    sq.members.some((m) => !m.isHero && m.xp >= m.maxXp),
+  )
+  if (promotableSquads.length > 0) {
+    alerts.push({
+      id: 'promote',
+      severity: 'green',
+      title: 'Hero Promotion Ready!',
+      body: `${promotableSquads.length} squad${promotableSquads.length === 1 ? '' : 's'} ha${promotableSquads.length === 1 ? 's' : 've'} a veteran at max XP ready to promote into a Hero & form a new Group!`,
+      count: promotableSquads.length,
+      squadIds: [promotableSquads[0].id],
+      provinceId: promotableSquads[0].provinceId,
+    })
+  }
+
   const busyHubIds = new Set(
     state.recruitmentQueue.filter((r) => r.factionId === factionId).map((r) => r.provinceId),
   )
   const freeHubs = ownedProvs.filter((p) => canRecruitInProvince(p) && !busyHubIds.has(p.id))
-  const canAffordAnyTemplate = Object.values(state.templates).some((tpl) => {
-    if (tpl.factionId !== factionId) return false
-    const st = computeTemplateStats(tpl)
+  const canAffordAnyUnit = UNIT_TYPE_LIST.some((uId) => {
+    const def = UNIT_TYPES[uId]
     return (
-      st.unitCount > 0 &&
-      faction.gold >= st.goldCost &&
-      faction.mana >= st.manaCost &&
-      faction.manpower >= st.manpowerCost
+      faction.gold >= def.goldCost &&
+      faction.mana >= def.manaCost &&
+      faction.manpower >= def.manpowerCost
     )
   })
-  if (freeHubs.length > 0 && canAffordAnyTemplate) {
+  if (freeHubs.length > 0 && canAffordAnyUnit) {
     alerts.push({
       id: 'recruit',
       severity: 'green',
       title: 'Recruit Available',
-      body: `You have enough resources to recruit a squad in ${freeHubs.map((p) => p.name).join(', ')}. Click to open.`,
+      body: `You have enough resources to recruit a unit in ${freeHubs.map((p) => p.name).join(', ')}. Click to open.`,
       count: freeHubs.length > 1 ? freeHubs.length : undefined,
       provinceId: freeHubs[0].id,
     })

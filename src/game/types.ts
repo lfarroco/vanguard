@@ -56,21 +56,17 @@ export type UnitDefinition = {
   trainTicks: number
 }
 
-export type TemplateSlot = {
-  row: FormationRow
-  col: number
-  unitType: UnitTypeId | null
-}
-
-export type FormationTemplate = {
+export type UnitMember = {
   id: string
-  factionId: FactionId
   name: string
-  icon: string
-  slots: TemplateSlot[]
+  unitType: UnitTypeId
+  xp: number
+  maxXp: number
+  isHero: boolean
+  heroTitle?: string
 }
 
-export type TemplateStats = {
+export type SquadStats = {
   unitCount: number
   maxHp: number
   maxOrg: number
@@ -129,8 +125,10 @@ export type Squad = {
   id: string
   name: string
   factionId: FactionId
-  templateId: string
   provinceId: string
+  members: UnitMember[]
+  leaderId: string | null
+  isGroup: boolean
   hp: number
   maxHp: number
   org: number
@@ -176,7 +174,7 @@ export type Battle = {
 export type RecruitmentOrder = {
   id: string
   factionId: FactionId
-  templateId: string
+  unitType: UnitTypeId
   provinceId: string
   ticksRemaining: number
   totalTicks: number
@@ -228,7 +226,6 @@ export type GameState = {
   factions: Record<FactionId, Faction>
   provinces: Record<string, Province>
   roadEdges: Array<[string, string]>
-  templates: Record<string, FormationTemplate>
   squads: Record<string, Squad>
   battles: Record<string, Battle>
   recruitmentQueue: RecruitmentOrder[]

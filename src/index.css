@@ -207,6 +207,60 @@ body,
   text-align: center;
 }
 
+.groups-bar {
+  position: fixed;
+  bottom: 10px;
+  left: 288px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  z-index: 28;
+  pointer-events: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.groups-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.group-card {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 178px;
+  flex-shrink: 0;
+  padding: 5px 8px;
+  border-radius: 5px;
+  border: 2px solid #8a6d3b;
+  background: linear-gradient(180deg, rgba(40, 36, 30, 0.95) 0%, rgba(18, 16, 14, 0.96) 100%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 232, 168, 0.22);
+  cursor: pointer;
+  transition: border-color 0.12s ease, transform 0.1s ease;
+}
+
+.group-card:hover {
+  border-color: #facc15;
+  transform: translateY(-2px);
+}
+
+.group-card.selected {
+  border-color: #fde047;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.55);
+}
+
+.group-hero-crown {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  font-size: 11px;
+  color: #facc15;
+  text-shadow: 0 1px 3px #000;
+}
+
 .wc3-clock-medallion {
   position: absolute;
   left: 50%;
@@ -665,5 +719,17 @@ body,
     width: 30px;
     height: 39px;
     padding: 3px 0 8px;
+  }
+
+  .groups-bar {
+    left: 10px;
+    right: 10px;
+    bottom: 54px;
+    justify-content: flex-start;
+  }
+
+  .group-card {
+    width: 146px;
+    padding: 4px 6px;
   }
 }

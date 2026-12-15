@@ -8,12 +8,11 @@ import { Tooltip } from './Tooltip'
 type TopBarProps = {
   state: GameState
   muted: boolean
-  activeDrawer: 'templates' | 'forces' | 'log' | 'setup' | null
+  activeDrawer: 'forces' | 'log' | 'setup' | null
   onToggleMute: () => void
   onTogglePause: () => void
   onSetSpeed: (speed: 1 | 2 | 3 | 5) => void
   onCycleStance: (next: RealmStance) => void
-  onOpenTemplates: () => void
   onOpenForces: () => void
   onOpenLog: () => void
   onOpenSetup: () => void
@@ -29,7 +28,6 @@ export const TopBar = ({
   onTogglePause,
   onSetSpeed,
   onCycleStance,
-  onOpenTemplates,
   onOpenForces,
   onOpenLog,
   onOpenSetup,
@@ -106,16 +104,7 @@ export const TopBar = ({
             </button>
           </Tooltip>
 
-          <Tooltip title="Formation Designer" body="Design and customize 3×3 medieval squad templates.">
-            <button
-              className={`btn wc3-top-btn ${activeDrawer === 'templates' ? 'btn-active' : ''}`}
-              onClick={onOpenTemplates}
-            >
-              <GameIcon id="formations" size={18} /> Formations
-            </button>
-          </Tooltip>
-
-          <Tooltip title="Active Forces" body="Open a list of all your squads to inspect, select, or jump to them.">
+          <Tooltip title="Active Forces" body="Open a list of all your groups and units to inspect, select, or jump to them.">
             <button
               className={`btn wc3-top-btn ${activeDrawer === 'forces' ? 'btn-active' : ''}`}
               onClick={onOpenForces}

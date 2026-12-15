@@ -1,4 +1,4 @@
-import type { FormationTemplate, ProvinceUpgradeId, RealmStance, Squad, UnitTypeId } from '../game/types'
+import type { ProvinceUpgradeId, RealmStance, Squad, UnitTypeId } from '../game/types'
 
 export type GameIconId =
   | UnitTypeId
@@ -77,50 +77,19 @@ export const stanceIconId = (stance: RealmStance): GameIconId => {
   }
 }
 
-export const templateIconId = (tpl: FormationTemplate | undefined): GameIconId => {
-  if (!tpl) return 'footmen'
+export const squadIconId = (sq: Squad): GameIconId => {
+  const hero = sq.members.find((m) => m.isHero)
+  if (hero) return hero.unitType
   const priority: UnitTypeId[] = [
     'dragon',
     'golems',
     'ogres',
     'bandits',
     'gryphons',
-    'knights',
-    'mages',
     'paladins',
     'siege',
-    'archers',
-    'footmen',
-  ]
-  const counts: Partial<Record<UnitTypeId, number>> = {}
-  for (const s of tpl.slots) {
-    if (!s.unitType) continue
-    counts[s.unitType] = (counts[s.unitType] ?? 0) + 1
-  }
-  let best: UnitTypeId = 'footmen'
-  let bestCount = -1
-  for (const u of priority) {
-    const c = counts[u] ?? 0
-    if (c > bestCount) {
-      bestCount = c
-      best = u
-    }
-  }
-  return best
-}
-
-export const squadIconId = (sq: Squad, tpl: FormationTemplate | undefined): GameIconId => {
-  if (tpl) return templateIconId(tpl)
-  const priority: UnitTypeId[] = [
-    'dragon',
-    'golems',
-    'ogres',
-    'bandits',
-    'gryphons',
-    'knights',
     'mages',
-    'paladins',
-    'siege',
+    'knights',
     'archers',
     'footmen',
   ]

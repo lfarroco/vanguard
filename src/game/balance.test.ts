@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { resolveBattleTick } from './combat'
-import { createInitialGameState, createSquadFromTemplate } from './mapGen'
-import type { Battle, FormationTemplate, TerrainType } from './types'
-import { createDefaultTemplates, makeSlots } from './units'
+import { createInitialGameState, createSquadFromMembers } from './mapGen'
+import type { Battle, TerrainType, UnitTypeId } from './types'
+import { createUnitMember } from './units'
 
 const simMatchup = (
-  atkTpl: FormationTemplate,
-  defTpl: FormationTemplate,
+  atkUnits: UnitTypeId[],
+  defUnits: UnitTypeId[],
   terrain: TerrainType,
   hasFort = false,
   origins = 1,
@@ -24,10 +24,11 @@ const simMatchup = (
       ownerId: 'ironhold' as const,
     },
   }
-  const atkSq = createSquadFromTemplate('atk', 'Atk', atkTpl, provId)
-  const defSq = createSquadFromTemplate('def', 'Def', defTpl, provId)
+  const atkMembers = atkUnits.map((u, i) => createUnitMember(`a-${i}`, u, false))
+  const defMembers = defUnits.map((u, i) => createUnitMember(`d-${i}`, u, false))
+  const atkSq = createSquadFromMembers('atk', 'Atk', 'valoria', provId, atkMembers, false)
+  const defSq = createSquadFromMembers('def', 'Def', 'ironhold', provId, defMembers, false)
   let squads = { atk: atkSq, def: defSq }
-  const templates = { [atkTpl.id]: atkTpl, [defTpl.id]: defTpl }
   const supplied = {
     valoria: new Set([provId]),
     ironhold: new Set([provId]),
@@ -58,7 +59,6 @@ const simMatchup = (
       t,
       squads,
       provinces,
-      templates,
       base.factions,
       supplied,
     )
@@ -74,46 +74,35 @@ const simMatchup = (
 }
 
 describe('combat balance invariants', () => {
-  const vTpls = createDefaultTemplates('valoria')
-  const iTpls = createDefaultTemplates('ironhold')
+  const vanguard: UnitTypeId[] = ['footmen', 'footmen', 'footmen', 'archers']
+  const lancers: UnitTypeId[] = ['paladins', 'knights', 'knights', 'mages']
+  const arcanum: UnitTypeId[] = ['footmen', 'footmen', 'mages', 'mages', 'archers']
+  const skywings: UnitTypeId[] = ['gryphons', 'gryphons', 'gryphons']
 
   it('gives shock cavalry victory on plains while mountains and fortified citadels hold', () => {
-    const plains = simMatchup(vTpls[1], iTpls[0], 'plains')
+    const plains = simMatchup(lancers, vanguard, 'plains')
     expect(plains.winner).toBe('attacker')
     expect(plains.ticks).toBeGreaterThanOrEqual(12)
 
-    const mountains = simMatchup(vTpls[1], iTpls[0], 'mountains')
+    const mountains = simMatchup(lancers, vanguard, 'mountains')
     expect(mountains.winner).toBe('defender')
 
-    const fortifiedCitadel = simMatchup(vTpls[1], iTpls[0], 'citadel', true)
+    const fortifiedCitadel = simMatchup(lancers, vanguard, 'citadel', true)
     expect(fortifiedCitadel.winner).toBe('defender')
   })
 
   it('makes siege trebuchets decisive against fortified citadels', () => {
-    const siegeTpl: FormationTemplate = {
-      id: 'v-siege',
-      factionId: 'valoria',
-      name: 'Siege Host',
-      icon: '⚙',
-      slots: makeSlots({
-        'front-0': 'footmen',
-        'front-1': 'footmen',
-        'front-2': 'footmen',
-        'back-0': 'siege',
-        'back-2': 'siege',
-      }),
-    }
-
-    const res = simMatchup(siegeTpl, iTpls[0], 'citadel', true)
+    const siegeHost: UnitTypeId[] = ['footmen', 'footmen', 'footmen', 'siege', 'siege']
+    const res = simMatchup(siegeHost, vanguard, 'citadel', true)
     expect(res.winner).toBe('attacker')
     expect(res.ticks).toBeGreaterThanOrEqual(15)
   })
 
   it('gives flying Skywing Raiders victory over backline-heavy Arcane Host while losing to heavy Lancers', () => {
-    const vsArcane = simMatchup(vTpls[3], iTpls[2], 'plains')
+    const vsArcane = simMatchup(skywings, arcanum, 'plains')
     expect(vsArcane.winner).toBe('attacker')
 
-    const vsLancers = simMatchup(vTpls[3], iTpls[1], 'plains')
+    const vsLancers = simMatchup(skywings, lancers, 'plains')
     expect(vsLancers.winner).toBe('defender')
   })
 })

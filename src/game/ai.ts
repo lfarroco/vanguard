@@ -1,15 +1,19 @@
-import type { FactionId, GameState, ProvinceUpgradeId, RealmStance, Squad } from './types'
+import type { FactionId, GameState, ProvinceUpgradeId, RealmStance, Squad, UnitTypeId } from './types'
 import {
   computeSquadUpkeep,
-  computeTemplateStats,
-  isTemplateFlying,
+  isSquadFlying,
+  MAX_GROUP_SIZE,
   TERRAIN_MODIFIERS,
+  UNIT_TYPE_LIST,
+  UNIT_TYPES,
   UPGRADE_DEFINITIONS,
 } from './units'
 
 export type AiAction =
   | { type: 'move'; squadId: string; targetProvinceId: string }
-  | { type: 'recruit'; factionId: FactionId; templateId: string; provinceId: string }
+  | { type: 'recruit'; factionId: FactionId; unitType: UnitTypeId; provinceId: string }
+  | { type: 'promote'; squadId: string; memberId: string }
+  | { type: 'join'; soloSquadId: string; targetGroupId: string }
   | { type: 'upgrade'; factionId: FactionId; provinceId: string; upgradeId: ProvinceUpgradeId }
   | { type: 'stance'; factionId: FactionId; stance: RealmStance }
 
@@ -42,58 +46,51 @@ const isWithinHops = (
   return false
 }
 
-const pickDiverseTemplate = (
-  factionId: FactionId,
-  state: GameState,
+const pickDiverseUnit = (
   factionSquads: Squad[],
-  activeOrderTemplateIds: string[],
+  queuedUnitTypes: UnitTypeId[],
   gold: number,
   mana: number,
   manpower: number,
-): string | null => {
-  const factionTemplates = Object.values(state.templates).filter(
-    (t) => t.factionId === factionId && computeTemplateStats(t).unitCount > 0,
-  )
-  if (factionTemplates.length === 0) return null
-
+): UnitTypeId | null => {
   const counts: Record<string, number> = {}
+  let totalUnits = queuedUnitTypes.length
   for (const sq of factionSquads) {
-    counts[sq.templateId] = (counts[sq.templateId] ?? 0) + 1
+    for (const m of sq.members) {
+      counts[m.unitType] = (counts[m.unitType] ?? 0) + 1
+      totalUnits += 1
+    }
   }
-  for (const tplId of activeOrderTemplateIds) {
-    counts[tplId] = (counts[tplId] ?? 0) + 1
+  for (const u of queuedUnitTypes) {
+    counts[u] = (counts[u] ?? 0) + 1
   }
 
-  const totalForce = factionSquads.length + activeOrderTemplateIds.length
-  const scored = factionTemplates.map((tpl) => {
-    const stats = computeTemplateStats(tpl)
-    const count = counts[tpl.id] ?? 0
-    const isFlying = isTemplateFlying(tpl)
-    const isSiege = stats.siegePower > 12
-    const isArcane = stats.arcaneAttack > 15
-    const isCavalry = stats.speed > 1.05 && !isFlying
-
-    let priority = 50 - count * 24
-    if (isArcane && mana >= 90 && count < 3) priority += 30
-    if (isFlying && count < 2 && totalForce >= 2) priority += 26
-    if (isSiege && count < 2 && totalForce >= 4) priority += 28
-    if (isCavalry && count < 3) priority += 16
-    return { tpl, stats, priority }
+  const scored = UNIT_TYPE_LIST.map((u) => {
+    const def = UNIT_TYPES[u]
+    const count = counts[u] ?? 0
+    let priority = 50 - count * 14
+    if (u === 'footmen' && count < 4) priority += 22
+    if (u === 'archers' && count < 3) priority += 18
+    if (u === 'knights' && count < 3) priority += 20
+    if (u === 'mages' && mana >= 60 && count < 3) priority += 26
+    if (u === 'gryphons' && totalUnits >= 5 && count < 2) priority += 24
+    if (u === 'siege' && totalUnits >= 7 && count < 2) priority += 25
+    if (u === 'paladins' && totalUnits >= 6 && count < 2) priority += 20
+    return { u, def, priority }
   })
 
   scored.sort((a, b) => b.priority - a.priority)
-  const desired = scored[0]
-  const canAfford = (stats: ReturnType<typeof computeTemplateStats>) =>
-    gold >= stats.goldCost && mana >= stats.manaCost && manpower >= stats.manpowerCost
-
-  if (canAfford(desired.stats)) {
-    return desired.tpl.id
+  const canAfford = (u: UnitTypeId) => {
+    const def = UNIT_TYPES[u]
+    return gold >= def.goldCost && mana >= def.manaCost && manpower >= def.manpowerCost
   }
-  if (totalForce >= 2 && mana >= desired.stats.manaCost && manpower >= desired.stats.manpowerCost) {
+  const desired = scored[0]
+  if (canAfford(desired.u)) return desired.u
+  if (totalUnits >= 5 && mana >= desired.def.manaCost && manpower >= desired.def.manpowerCost) {
     return null
   }
-  const fallback = scored.find((entry) => canAfford(entry.stats))
-  return fallback ? fallback.tpl.id : null
+  const fallback = scored.find((entry) => canAfford(entry.u))
+  return fallback ? fallback.u : null
 }
 
 export const planAiActions = (state: GameState): AiAction[] => {
@@ -114,6 +111,34 @@ export const planAiActions = (state: GameState): AiAction[] => {
     )
     const activeOrders = state.recruitmentQueue.filter((r) => r.factionId === factionId)
 
+    for (const sq of factionSquads) {
+      if (sq.status === 'fighting' || sq.status === 'retreating') continue
+      const promotable = sq.members.find((m) => !m.isHero && m.xp >= m.maxXp)
+      if (promotable) {
+        actions.push({ type: 'promote', squadId: sq.id, memberId: promotable.id })
+      }
+    }
+
+    const groupsByProv = new Map<string, Squad[]>()
+    for (const sq of factionSquads) {
+      if (!sq.isGroup || sq.status === 'fighting' || sq.status === 'retreating') continue
+      const list = groupsByProv.get(sq.provinceId) ?? []
+      list.push(sq)
+      groupsByProv.set(sq.provinceId, list)
+    }
+    const mergedSoloIds = new Set<string>()
+    for (const sq of factionSquads) {
+      if (sq.isGroup || sq.status !== 'idle') continue
+      const candidateGroups = groupsByProv.get(sq.provinceId) ?? []
+      const targetGroup = candidateGroups.find(
+        (g) => g.members.length + sq.members.length <= MAX_GROUP_SIZE,
+      )
+      if (targetGroup) {
+        actions.push({ type: 'join', soloSquadId: sq.id, targetGroupId: targetGroup.id })
+        mergedSoloIds.add(sq.id)
+      }
+    }
+
     const desiredStance: RealmStance =
       factionSquads.length >= rivalSquads.length + 1
         ? 'vanguard'
@@ -133,23 +158,24 @@ export const planAiActions = (state: GameState): AiAction[] => {
 
     const goldIncome = ownedProvs.reduce((sum, p) => sum + p.goldIncome + (p.hasMarket ? 6 : 0), 0)
     const currentUpkeep = factionSquads.reduce(
-      (sum, s) => sum + computeSquadUpkeep(state.templates[s.templateId]).gold,
+      (sum, s) => sum + computeSquadUpkeep(s.members).gold,
       0,
     )
-    const maxSquads = state.difficulty === 'brutal' ? 18 : state.difficulty === 'standard' ? 15 : 10
-    const upkeepCap =
-      factionSquads.length < 4 ? Math.max(goldIncome * 1.25, 34) : goldIncome * 0.94
+    const totalUnits =
+      factionSquads.reduce((sum, s) => sum + s.members.length, 0) + activeOrders.length
+    const maxUnits = state.difficulty === 'brutal' ? 32 : state.difficulty === 'standard' ? 24 : 16
+    const upkeepCap = totalUnits < 8 ? Math.max(goldIncome * 1.25, 34) : goldIncome * 0.94
 
     let availGold = faction.gold
     let availMana = faction.mana
     let availMp = faction.manpower
-    const queuedTplIds = activeOrders.map((o) => o.templateId)
+    const queuedUnitTypes = activeOrders.map((o) => o.unitType)
 
     if (
       capital &&
       !capital.hasMarket &&
       availGold >= UPGRADE_DEFINITIONS.market.goldCost + 45 &&
-      factionSquads.length >= 2
+      totalUnits >= 5
     ) {
       actions.push({
         type: 'upgrade',
@@ -162,42 +188,41 @@ export const planAiActions = (state: GameState): AiAction[] => {
 
     let savingForRecruit = false
     for (const hub of freeHubs) {
-      if (factionSquads.length + queuedTplIds.length >= maxSquads) break
+      if (totalUnits + queuedUnitTypes.length - activeOrders.length >= maxUnits) break
       if (currentUpkeep >= upkeepCap) break
-      const tplId = pickDiverseTemplate(
-        factionId,
-        state,
+      const unitType = pickDiverseUnit(
         factionSquads,
-        queuedTplIds,
+        queuedUnitTypes,
         availGold,
         availMana,
         availMp,
       )
-      if (!tplId) {
+      if (!unitType) {
         savingForRecruit = true
         break
       }
-      const stats = computeTemplateStats(state.templates[tplId])
+      const def = UNIT_TYPES[unitType]
       actions.push({
         type: 'recruit',
         factionId,
-        templateId: tplId,
+        unitType,
         provinceId: hub.id,
       })
-      queuedTplIds.push(tplId)
-      availGold -= stats.goldCost
-      availMana -= stats.manaCost
-      availMp -= stats.manpowerCost
+      queuedUnitTypes.push(unitType)
+      availGold -= def.goldCost
+      availMana -= def.manaCost
+      availMp -= def.manpowerCost
     }
 
     if (!savingForRecruit && availGold >= 180) {
       const citadelWithoutMarket = recruitHubs.find((p) => !p.hasMarket)
-      const provWithoutMarket =
-        citadelWithoutMarket ?? ownedProvs.find((p) => !p.hasMarket)
+      const provWithoutMarket = citadelWithoutMarket ?? ownedProvs.find((p) => !p.hasMarket)
       const borderWithoutFort = ownedProvs.find(
         (p) =>
           !p.hasFort &&
-          (p.isCapital || p.isControlPoint || p.neighbors.some((nId) => state.provinces[nId]?.ownerId !== factionId)),
+          (p.isCapital ||
+            p.isControlPoint ||
+            p.neighbors.some((nId) => state.provinces[nId]?.ownerId !== factionId)),
       )
       if (provWithoutMarket && availGold >= UPGRADE_DEFINITIONS.market.goldCost + 85) {
         actions.push({
@@ -224,11 +249,14 @@ export const planAiActions = (state: GameState): AiAction[] => {
         )
       : []
     const capitalUnderThreat =
-      capital !== null &&
-      (capital.siegeProgress > 0 || threateningCapitalSquads.length > 0)
+      capital !== null && (capital.siegeProgress > 0 || threateningCapitalSquads.length > 0)
 
     const idleSquads = factionSquads.filter(
-      (s) => s.status === 'idle' && s.org >= s.maxOrg * 0.55 && s.hp >= s.maxHp * 0.45,
+      (s) =>
+        !mergedSoloIds.has(s.id) &&
+        s.status === 'idle' &&
+        s.org >= s.maxOrg * 0.55 &&
+        s.hp >= s.maxHp * 0.45,
     )
 
     let defendersAssignedToCapital = capital
@@ -257,6 +285,22 @@ export const planAiActions = (state: GameState): AiAction[] => {
         }
       }
 
+      if (!sq.isGroup) {
+        const needyGroup = factionSquads.find(
+          (g) =>
+            g.isGroup &&
+            g.members.length < MAX_GROUP_SIZE &&
+            g.provinceId !== sq.provinceId &&
+            g.status !== 'fighting' &&
+            g.status !== 'retreating',
+        )
+        if (needyGroup) {
+          plannedMoves.set(sq.id, needyGroup.provinceId)
+          actions.push({ type: 'move', squadId: sq.id, targetProvinceId: needyGroup.provinceId })
+          continue
+        }
+      }
+
       const target = pickAiMoveTarget(sq, state, factionSquads, plannedMoves)
       if (target) {
         plannedMoves.set(sq.id, target)
@@ -276,7 +320,7 @@ const pickAiMoveTarget = (
 ): string | null => {
   const current = state.provinces[sq.provinceId]
   if (!current) return null
-  const isFlying = isTemplateFlying(state.templates[sq.templateId])
+  const isFlying = isSquadFlying(sq.members)
   const myPower = squadStrength(sq)
 
   const enemyNeighbors = current.neighbors

@@ -6,21 +6,22 @@ import {
   advanceTick,
   buildProvinceUpgrade,
   cancelMoveOrder,
-  deleteTemplate,
+  detachMemberFromGroup,
   getSquadWorldPosition,
   issueMoveOrder,
+  joinGroup,
+  promoteUnitToHero,
   queueRecruitment,
-  saveTemplate,
   setFactionStance,
   toggleFortifyOrder,
 } from './game/simulation'
 import type {
   Difficulty,
-  FormationTemplate,
   GameState,
   MapMode,
   ProvinceUpgradeId,
   RealmStance,
+  UnitTypeId,
 } from './game/types'
 import {
   createSceneController,
@@ -31,11 +32,11 @@ import {
 import { AlertBanners } from './ui/AlertBanners'
 import { BattlePanel } from './ui/BattlePanel'
 import { ForcesDrawer } from './ui/ForcesDrawer'
+import { GroupsBar } from './ui/GroupsBar'
 import { LeftSidebar } from './ui/LeftSidebar'
 import { LogDrawer } from './ui/LogDrawer'
 import { MapOverlays, type LootPopupItem } from './ui/MapOverlays'
 import { SetupModal } from './ui/SetupModal'
-import { TemplateModal } from './ui/TemplateModal'
 import { TopBar } from './ui/TopBar'
 
 const SPEED_MS: Record<1 | 2 | 3 | 5, number> = {
@@ -54,7 +55,7 @@ export const App = () => {
   const [overlayRegistry, setOverlayRegistry] = useState<OverlayRegistry | null>(null)
   const [selectionBox, setSelectionBox] = useState<SelectionBoxRect | null>(null)
   const [lootPopups, setLootPopups] = useState<LootPopupItem[]>([])
-  const [activeDrawer, setActiveDrawer] = useState<'templates' | 'forces' | 'log' | 'setup' | null>(null)
+  const [activeDrawer, setActiveDrawer] = useState<'forces' | 'log' | 'setup' | null>(null)
   const [victoryDismissed, setVictoryDismissed] = useState(false)
   const [mapMode, setMapMode] = useState<MapMode>('political')
   const [muted, setMuted] = useState<boolean>(() => isSfxMuted())
@@ -316,18 +317,28 @@ export const App = () => {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  const handleSaveTemplate = (tpl: FormationTemplate) => {
-    playSfx('build')
-    setGameState((prev) => saveTemplate(prev, tpl))
+  const handlePromoteMember = (squadId: string, memberId: string) => {
+    playSfx('conquest')
+    setGameState((prev) => promoteUnitToHero(prev, squadId, memberId))
+    setPlayerActionSeq((n) => n + 1)
   }
 
-  const handleDeleteTemplate = (tplId: string) => {
-    setGameState((prev) => deleteTemplate(prev, tplId))
+  const handleJoinGroup = (soloSquadId: string, targetGroupId: string) => {
+    playSfx('build')
+    setGameState((prev) => joinGroup(prev, soloSquadId, targetGroupId))
+    setSelectedSquadIds([targetGroupId])
+    setPlayerActionSeq((n) => n + 1)
   }
 
-  const handleQueueRecruitment = (templateId: string, provinceId: string) => {
+  const handleDetachMember = (groupId: string, memberId: string) => {
+    playSfx('click')
+    setGameState((prev) => detachMemberFromGroup(prev, groupId, memberId))
+    setPlayerActionSeq((n) => n + 1)
+  }
+
+  const handleQueueRecruitment = (unitType: UnitTypeId, provinceId: string) => {
     playSfx('build')
-    setGameState((prev) => queueRecruitment(prev, prev.playerFactionId, templateId, provinceId))
+    setGameState((prev) => queueRecruitment(prev, prev.playerFactionId, unitType, provinceId))
     setPlayerActionSeq((n) => n + 1)
   }
 
@@ -436,9 +447,6 @@ export const App = () => {
         onTogglePause={() => setGameState((prev) => ({ ...prev, paused: !prev.paused }))}
         onSetSpeed={(speed) => setGameState((prev) => ({ ...prev, speed }))}
         onCycleStance={handleCycleStance}
-        onOpenTemplates={() =>
-          setActiveDrawer((prev) => (prev === 'templates' ? null : 'templates'))
-        }
         onOpenForces={() =>
           setActiveDrawer((prev) => (prev === 'forces' ? null : 'forces'))
         }
@@ -447,6 +455,13 @@ export const App = () => {
       />
 
       <AlertBanners alerts={alerts} onClickAlert={handleClickAlert} />
+
+      <GroupsBar
+        state={gameState}
+        selectedSquadIds={selectedSquadIds}
+        onSelectSquad={handleSelectSquad}
+        onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
+      />
 
       <LeftSidebar
         state={gameState}
@@ -462,6 +477,9 @@ export const App = () => {
           setPlayerActionSeq((n) => n + 1)
         }}
         onToggleFortify={handleToggleFortify}
+        onPromoteMember={handlePromoteMember}
+        onJoinGroup={handleJoinGroup}
+        onDetachMember={handleDetachMember}
         onSelectBattle={handleSelectBattle}
         onBuildUpgrade={handleBuildUpgrade}
         onQueueRecruitment={handleQueueRecruitment}
@@ -506,15 +524,6 @@ export const App = () => {
             🛡 Fortify
           </button>
         </div>
-      )}
-
-      {activeDrawer === 'templates' && (
-        <TemplateModal
-          state={gameState}
-          onSaveTemplate={handleSaveTemplate}
-          onDeleteTemplate={handleDeleteTemplate}
-          onClose={() => setActiveDrawer(null)}
-        />
       )}
 
       {activeDrawer === 'forces' && (

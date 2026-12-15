@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createInitialGameState } from './mapGen'
 import { advanceTick, HALFWAY_THRESHOLD, issueMoveOrder } from './simulation'
 import type { GameState, Squad } from './types'
+import { createUnitMember } from './units'
 
 const assertStateInvariants = (state: GameState) => {
   const battleTargets = new Set<string>()
@@ -78,7 +79,11 @@ describe('simulation combat, siege, and movement edge cases', () => {
     const sqNeutral: Squad = {
       ...neutralBase,
       id: 'sq-n',
-      templateId: 'neutral-bandits',
+      members: [
+        createUnitMember('nb-1', 'bandits', false),
+        createUnitMember('nb-2', 'bandits', false),
+        createUnitMember('nb-3', 'bandits', false),
+      ],
       provinceId: center.id,
       hp: 180,
       maxHp: 180,
@@ -219,7 +224,6 @@ describe('simulation combat, siege, and movement edge cases', () => {
     const { west, center } = pickThreeConnectedProvinces(state)
 
     const valBase = Object.values(state.squads).find((s) => s.factionId === 'valoria')!
-    const ironTpl = Object.values(state.templates).find((t) => t.factionId === 'ironhold')!
 
     const besieger: Squad = {
       ...valBase,
@@ -260,7 +264,7 @@ describe('simulation combat, siege, and movement edge cases', () => {
         {
           id: 'rec-test',
           factionId: 'ironhold',
-          templateId: ironTpl.id,
+          unitType: 'footmen',
           provinceId: center.id,
           ticksRemaining: 1,
           totalTicks: 12,

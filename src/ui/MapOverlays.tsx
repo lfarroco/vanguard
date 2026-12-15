@@ -11,7 +11,7 @@ import {
 import type { CampReward, CombatForecast, FactionId, GameState, Squad, SquadStatus } from '../game/types'
 import type { OverlayRegistry } from '../render/scene'
 import { FactionFlag } from './FactionFlag'
-import { GameIcon, squadIconId, templateIconId } from './GameIcon'
+import { GameIcon, squadIconId } from './GameIcon'
 
 export type LootPopupItem = {
   id: string
@@ -200,7 +200,6 @@ export const MapOverlays = ({
 
       {groups.map((group) => {
         const faction = state.factions[group.factionId]
-        const firstTpl = state.templates[group.squads[0].templateId]
         const squadIds = group.squads.map((s) => s.id)
         const selectedCount = squadIds.filter((id) => selectedSquadIds.includes(id)).length
         const isSelected = selectedCount > 0
@@ -238,7 +237,7 @@ export const MapOverlays = ({
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                 <FactionFlag factionId={group.factionId} width={22} height={15} />
-                <GameIcon id={squadIconId(group.squads[0], firstTpl)} size={24} rounded={3} />
+                <GameIcon id={squadIconId(group.squads[0])} size={24} rounded={3} />
                 <span
                   style={{
                     fontSize: 12,
@@ -378,7 +377,6 @@ export const MapOverlays = ({
             (r) => r.provinceId === prov.id && r.factionId === state.playerFactionId,
           )
           const active = orders[0]
-          const tpl = state.templates[active.templateId]
           const pct = Math.round(
             ((active.totalTicks - active.ticksRemaining) / Math.max(1, active.totalTicks)) * 100,
           )
@@ -395,7 +393,7 @@ export const MapOverlays = ({
               }}
             >
               <div className="train-pill">
-                <GameIcon id={templateIconId(tpl)} size={20} rounded={2} />
+                <GameIcon id={active.unitType} size={20} rounded={2} />
                 <div style={{ width: 52, display: 'flex', flexDirection: 'column', gap: 2 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: '#fef08a', fontWeight: 700 }}>
                     <span>{orders.length > 1 ? `×${orders.length}` : 'Train'}</span>

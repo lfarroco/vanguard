@@ -16,8 +16,8 @@ import {
   queueRecruitment,
   setFactionStance,
 } from '../src/game/simulation'
-import type { Difficulty, GameState, ProvinceUpgradeId, RealmStance } from '../src/game/types'
-import { computeTemplateStats, TERRAIN_MODIFIERS } from '../src/game/units'
+import type { Difficulty, GameState, ProvinceUpgradeId, RealmStance, UnitTypeId } from '../src/game/types'
+import { TERRAIN_MODIFIERS, UNIT_TYPE_LIST, UNIT_TYPES } from '../src/game/units'
 
 const STATE_PATH =
   process.env.GAME_STATE_FILE ??
@@ -64,7 +64,7 @@ const printStatus = (state: GameState) => {
   const queue = state.recruitmentQueue.filter((r) => r.factionId === 'valoria')
   if (queue.length > 0) {
     console.log(
-      `Training: ${queue.map((q) => `${state.templates[q.templateId]?.name}@${state.provinces[q.provinceId]?.name}(${q.ticksRemaining}t)`).join(', ')}`,
+      `Training: ${queue.map((q) => `${UNIT_TYPES[q.unitType]?.name}@${state.provinces[q.provinceId]?.name}(${q.ticksRemaining}t)`).join(', ')}`,
     )
   }
   const bats = Object.values(state.battles)
@@ -93,11 +93,11 @@ const printForces = (state: GameState) => {
       `  ${sq.id.padEnd(6)} ${sq.name.padEnd(22)} @ ${prov?.id}(${prov?.name}) | HP ${Math.round(sq.hp)}/${sq.maxHp} Mor ${Math.round(sq.org)}/${sq.maxOrg} | ${sq.status}${mv} [${sup}]`,
     )
   }
-  console.log('Templates:')
-  for (const t of Object.values(state.templates).filter((tpl) => tpl.factionId === 'valoria')) {
-    const st = computeTemplateStats(t)
+  console.log('Units:')
+  for (const u of UNIT_TYPE_LIST) {
+    const def = UNIT_TYPES[u]
     console.log(
-      `  ${t.id.padEnd(18)} ${t.name.padEnd(16)} cost=${st.goldCost}g/${st.manaCost}m/${st.manpowerCost}mp train=${st.trainTicks}t hp=${st.maxHp} mor=${st.maxOrg} fly=${st.canFly}`,
+      `  ${u.padEnd(12)} ${def.name.padEnd(14)} cost=${def.goldCost}g/${def.manaCost}m/${def.manpowerCost}mp train=${def.trainTicks}t hp=${def.maxHp} mor=${def.maxOrg} fly=${def.canFly}`,
     )
   }
 }
@@ -185,15 +185,15 @@ if (cmd === 'new') {
   saveState(state)
   console.log(`Built ${upg} in ${provId}. Gold now: ${state.factions.valoria.gold}`)
 } else if (cmd === 'recruit') {
-  const [tplId, provId] = args
+  const [unitType, provId] = args
   let state = loadState()
   const prov = state.provinces[provId]
   if (prov && !canRecruitInProvince(prov)) {
     console.log(`BLOCKED: ${prov.name} is not a Citadel or Control Point!`)
   } else {
-    state = queueRecruitment(state, 'valoria', tplId, provId)
+    state = queueRecruitment(state, 'valoria', unitType as UnitTypeId, provId)
     saveState(state)
-    console.log(`Queued ${tplId} in ${provId}. Queue len: ${state.recruitmentQueue.filter((r) => r.factionId === 'valoria').length}, Gold: ${state.factions.valoria.gold}`)
+    console.log(`Queued ${unitType} in ${provId}. Queue len: ${state.recruitmentQueue.filter((r) => r.factionId === 'valoria').length}, Gold: ${state.factions.valoria.gold}`)
   }
 } else if (cmd === 'stance') {
   let state = loadState()

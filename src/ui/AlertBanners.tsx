@@ -15,6 +15,7 @@ const ALERT_ICON: Record<AlertKind, GameIconId> = {
   truce: 'truce',
   idle: 'footmen',
   supply: 'manpower',
+  promote: 'paladins',
   recruit: 'recruit',
   upgrade: 'market',
 }

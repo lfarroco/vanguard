@@ -2,14 +2,12 @@ import type {
   CampReward,
   CampTier,
   FactionId,
-  FormationRow,
-  FormationTemplate,
   ProvinceUpgradeId,
   RealmStance,
-  TemplateSlot,
-  TemplateStats,
+  SquadStats,
   TerrainType,
   UnitDefinition,
+  UnitMember,
   UnitTypeId,
 } from './types'
 
@@ -44,7 +42,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     maxOrg: 58,
     meleeAttack: 24,
     arcaneAttack: 0,
-    defense: 15,
+    defense: 18,
     breakthrough: 24,
     speed: 1.45,
     siegePower: 2,
@@ -142,10 +140,10 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     color: '#38bdf8',
     maxHp: 130,
     maxOrg: 68,
-    meleeAttack: 26,
+    meleeAttack: 27,
     arcaneAttack: 8,
     defense: 16,
-    breakthrough: 28,
+    breakthrough: 29,
     speed: 1.72,
     siegePower: 2,
     canFly: true,
@@ -261,52 +259,12 @@ export const CAMP_REWARDS: Record<CampTier, CampReward> = {
   dragon: { tier: 'dragon', label: 'Dragon Lair', gold: 380, mana: 185, manpower: 210 },
 }
 
-export const createNeutralTemplates = (): FormationTemplate[] => [
-  {
-    id: 'neutral-bandits',
-    factionId: 'neutral',
-    name: 'Bandit Gang',
-    icon: '🗡',
-    slots: makeSlots({
-      'front-0': 'bandits',
-      'front-2': 'bandits',
-      'back-1': 'bandits',
-    }),
-  },
-  {
-    id: 'neutral-ogres',
-    factionId: 'neutral',
-    name: 'Ogre Warband',
-    icon: '👹',
-    slots: makeSlots({
-      'front-0': 'ogres',
-      'front-1': 'ogres',
-      'front-2': 'ogres',
-    }),
-  },
-  {
-    id: 'neutral-golems',
-    factionId: 'neutral',
-    name: 'Runic Golems',
-    icon: '🪨',
-    slots: makeSlots({
-      'front-0': 'golems',
-      'front-1': 'golems',
-      'front-2': 'golems',
-    }),
-  },
-  {
-    id: 'neutral-dragon',
-    factionId: 'neutral',
-    name: 'Elder Dragon',
-    icon: '🐉',
-    slots: makeSlots({
-      'front-1': 'golems',
-      'flank-0': 'dragon',
-      'flank-2': 'dragon',
-    }),
-  },
-]
+export const NEUTRAL_CAMP_ROSTERS: Record<CampTier, { name: string; units: UnitTypeId[] }> = {
+  bandits: { name: 'Bandit Gang', units: ['bandits', 'bandits', 'bandits'] },
+  ogres: { name: 'Ogre Warband', units: ['ogres', 'ogres', 'ogres'] },
+  golems: { name: 'Runic Golems', units: ['golems', 'golems', 'golems'] },
+  dragon: { name: 'Elder Dragon', units: ['golems', 'dragon', 'dragon'] },
+}
 
 export const STANCE_DEFINITIONS: Record<
   RealmStance,
@@ -547,15 +505,78 @@ export const computeSquadFortifyBonus = (
   return Number((computeMaxFortifyBonus(unitCounts) * ratio).toFixed(3))
 }
 
-export const isTemplateFlying = (template: FormationTemplate | undefined): boolean => {
-  if (!template) return false
-  const filled = template.slots.filter((s) => s.unitType !== null)
-  if (filled.length === 0) return false
-  return filled.every((s) => UNIT_TYPES[s.unitType!].canFly)
+export const MAX_GROUP_SIZE = 6
+export const HERO_XP_THRESHOLD = 100
+
+const VALORIA_HERO_NAMES = [
+  'Sir Aldric',
+  'Lady Seraphina',
+  'Commander Gareth',
+  'Lyra Dawnweaver',
+  'Kaelen Stormwing',
+  'Captain Cedric',
+  'Isolde Brightshield',
+  'Varian Oakheart',
+]
+
+const IRONHOLD_HERO_NAMES = [
+  'Dreadlord Varek',
+  'Ashenna Cinderborn',
+  'General Korvus',
+  'Thane Drakar',
+  'Vexia Bloodspire',
+  'Warboss Morgul',
+  'Kaelith Ironbrand',
+  'Ragnor Ashclaw',
+]
+
+const HERO_TITLES_BY_UNIT: Record<UnitTypeId, string> = {
+  footmen: 'the Steadfast',
+  knights: 'the Lance',
+  archers: 'Eagle-Eye',
+  mages: 'Archmage',
+  paladins: 'Sunbreaker',
+  siege: 'Wallbreaker',
+  gryphons: 'Sky-Captain',
+  bandits: 'Cutthroat',
+  ogres: 'Crusher',
+  golems: 'Monolith',
+  dragon: 'Wyrmlord',
 }
 
-export const FORMATION_ROWS: FormationRow[] = ['front', 'flank', 'back']
-export const FORMATION_COLS = 3
+export const generateHeroIdentity = (
+  factionId: FactionId,
+  unitType: UnitTypeId,
+  seq: number,
+): { name: string; title: string } => {
+  const pool = factionId === 'ironhold' ? IRONHOLD_HERO_NAMES : VALORIA_HERO_NAMES
+  const baseName = pool[seq % pool.length]
+  return {
+    name: baseName,
+    title: HERO_TITLES_BY_UNIT[unitType] ?? 'Champion',
+  }
+}
+
+export const createUnitMember = (
+  id: string,
+  unitType: UnitTypeId,
+  isHero = false,
+  customName?: string,
+  heroTitle?: string,
+): UnitMember => ({
+  id,
+  name: customName ?? UNIT_TYPES[unitType].name,
+  unitType,
+  xp: isHero ? HERO_XP_THRESHOLD : 0,
+  maxXp: HERO_XP_THRESHOLD,
+  isHero,
+  heroTitle,
+})
+
+export const isSquadFlying = (members: UnitMember[]): boolean => {
+  if (members.length === 0) return false
+  return members.every((m) => UNIT_TYPES[m.unitType].canFly)
+}
 
 export const emptyCounts = (): Record<UnitTypeId, number> => ({
   footmen: 0,
@@ -571,20 +592,7 @@ export const emptyCounts = (): Record<UnitTypeId, number> => ({
   dragon: 0,
 })
 
-export const makeSlots = (
-  layout: Partial<Record<`${FormationRow}-${number}`, UnitTypeId>>,
-): TemplateSlot[] => {
-  const slots: TemplateSlot[] = []
-  for (const row of FORMATION_ROWS) {
-    for (let col = 0; col < FORMATION_COLS; col++) {
-      const key = `${row}-${col}` as const
-      slots.push({ row, col, unitType: layout[key] ?? null })
-    }
-  }
-  return slots
-}
-
-export const computeTemplateStats = (template: FormationTemplate): TemplateStats => {
+export const computeSquadStats = (members: UnitMember[]): SquadStats => {
   const counts = emptyCounts()
   let unitCount = 0
   let maxHp = 0
@@ -598,22 +606,25 @@ export const computeTemplateStats = (template: FormationTemplate): TemplateStats
   let goldCost = 0
   let manaCost = 0
   let manpowerCost = 0
-  let maxTrainTicks = 12
+  let maxTrainTicks = 8
 
-  for (const slot of template.slots) {
-    if (!slot.unitType) continue
-    const def = UNIT_TYPES[slot.unitType]
-    const rowSynergy = def.role === slot.row ? 1.1 : 1.0
-    counts[slot.unitType] += 1
+  for (const m of members) {
+    const def = UNIT_TYPES[m.unitType]
+    const hpMult = m.isHero ? 1.35 : 1.0
+    const atkMult = m.isHero ? 1.3 : 1.0
+    const defMult = m.isHero ? 1.25 : 1.0
+    const orgMult = m.isHero ? 1.25 : 1.0
+
+    counts[m.unitType] += 1
     unitCount += 1
-    maxHp += def.maxHp
-    orgSum += def.maxOrg * rowSynergy
-    meleeAttack += def.meleeAttack * rowSynergy
-    arcaneAttack += def.arcaneAttack * rowSynergy
-    defense += def.defense * rowSynergy
-    breakthrough += def.breakthrough * rowSynergy
+    maxHp += def.maxHp * hpMult
+    orgSum += def.maxOrg * orgMult
+    meleeAttack += def.meleeAttack * atkMult
+    arcaneAttack += def.arcaneAttack * atkMult
+    defense += def.defense * defMult
+    breakthrough += def.breakthrough * atkMult
     minSpeed = Math.min(minSpeed, def.speed)
-    siegePower += def.siegePower
+    siegePower += def.siegePower * (m.isHero ? 1.2 : 1.0)
     goldCost += def.goldCost
     manaCost += def.manaCost
     manpowerCost += def.manpowerCost
@@ -622,7 +633,6 @@ export const computeTemplateStats = (template: FormationTemplate): TemplateStats
 
   const maxOrg = unitCount > 0 ? Math.round(orgSum / unitCount) : 0
   const speed = unitCount > 0 ? Number(minSpeed.toFixed(2)) : 1.0
-  const trainTicks = unitCount > 0 ? Math.round(maxTrainTicks + unitCount * 2) : 10
 
   return {
     unitCount,
@@ -633,89 +643,23 @@ export const computeTemplateStats = (template: FormationTemplate): TemplateStats
     defense: Math.round(defense),
     breakthrough: Math.round(breakthrough),
     speed,
-    siegePower,
-    canFly: isTemplateFlying(template),
+    siegePower: Math.round(siegePower),
+    canFly: isSquadFlying(members),
     goldCost,
     manaCost,
     manpowerCost,
-    trainTicks,
+    trainTicks: maxTrainTicks,
     counts,
   }
 }
 
-export const createDefaultTemplates = (factionId: FactionId): FormationTemplate[] => {
-  const isIronhold = factionId === 'ironhold'
-  return [
-    {
-      id: `${factionId}-vanguard`,
-      factionId,
-      name: isIronhold ? 'Ironbreaker Guard' : 'Royal Vanguard',
-      icon: '🛡',
-      slots: makeSlots({
-        'front-0': 'footmen',
-        'front-1': 'footmen',
-        'front-2': 'footmen',
-        'back-1': 'archers',
-      }),
-    },
-    {
-      id: `${factionId}-lancers`,
-      factionId,
-      name: isIronhold ? 'Ashen Lancers' : 'Knightly Lance',
-      icon: '♞',
-      slots: makeSlots({
-        'front-1': 'paladins',
-        'flank-0': 'knights',
-        'flank-2': 'knights',
-        'back-1': 'mages',
-      }),
-    },
-    {
-      id: `${factionId}-arcanum`,
-      factionId,
-      name: isIronhold ? 'Cinder Warlocks' : 'Arcane Host',
-      icon: '✦',
-      slots: makeSlots({
-        'front-0': 'footmen',
-        'front-2': 'footmen',
-        'back-0': 'mages',
-        'back-1': 'mages',
-        'back-2': 'archers',
-      }),
-    },
-    {
-      id: `${factionId}-skywing`,
-      factionId,
-      name: isIronhold ? 'Dread Wyverns' : 'Skywing Raiders',
-      icon: '🦅',
-      slots: makeSlots({
-        'flank-0': 'gryphons',
-        'flank-1': 'gryphons',
-        'flank-2': 'gryphons',
-      }),
-    },
-    {
-      id: `${factionId}-siege`,
-      factionId,
-      name: isIronhold ? 'Hellfire Battery' : 'Siege Company',
-      icon: '⚙',
-      slots: makeSlots({
-        'front-0': 'footmen',
-        'front-2': 'footmen',
-        'back-0': 'siege',
-        'back-2': 'siege',
-      }),
-    },
-  ]
-}
-
 export const computeSquadUpkeep = (
-  tpl: FormationTemplate | undefined,
+  members: UnitMember[],
 ): { gold: number; mana: number } => {
-  if (!tpl) return { gold: 3, mana: 0 }
-  const st = computeTemplateStats(tpl)
+  if (members.length === 0) return { gold: 0, mana: 0 }
+  const st = computeSquadStats(members)
   return {
-    gold: Math.max(2, Math.round(st.goldCost * 0.045)),
+    gold: Math.max(1, Math.round(st.goldCost * 0.045)),
     mana: Math.round(st.manaCost * 0.12),
   }
 }

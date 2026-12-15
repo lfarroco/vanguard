@@ -10,17 +10,25 @@ import {
   computeEdgeMoveCost,
   computeSuppliedProvinces,
   computeVisibleProvinces,
+  detachMemberFromGroup,
   findProvincePath,
   getProvinceSupplyLimit,
   HALFWAY_THRESHOLD,
   issueMoveOrder,
+  joinGroup,
+  promoteUnitToHero,
   queueRecruitment,
   ROAD_MOVE_COST,
-  saveTemplate,
   setFactionStance,
   toggleFortifyOrder,
 } from './simulation'
-import { computeSquadFortifyBonus, isTemplateFlying, TERRAIN_MODIFIERS } from './units'
+import {
+  computeSquadFortifyBonus,
+  createUnitMember,
+  HERO_XP_THRESHOLD,
+  isSquadFlying,
+  TERRAIN_MODIFIERS,
+} from './units'
 
 describe('halfway combat simulation', () => {
   it('does not start combat before 50% movement, then triggers multi-tick combat at 50%', () => {
@@ -311,9 +319,8 @@ describe('halfway combat simulation', () => {
   it('supports flying Gryphon Riders, supply cut-offs, province upgrades, stances, and 120-tick stability', () => {
     let state = createInitialGameState(1042, 'standard')
 
-    const skywingTpl = state.templates['valoria-skywing']
-    expect(skywingTpl).toBeDefined()
-    expect(isTemplateFlying(skywingTpl)).toBe(true)
+    const skywingMembers = [createUnitMember('g1', 'gryphons', false)]
+    expect(isSquadFlying(skywingMembers)).toBe(true)
 
     const valoriaProv = Object.values(state.provinces).find(
       (p) => p.ownerId === 'valoria' && !TERRAIN_MODIFIERS[p.terrain].isImpassable,
@@ -407,7 +414,7 @@ describe('halfway combat simulation', () => {
     const blockedRecruit = queueRecruitment(
       ownedNonCitadelState,
       'valoria',
-      'valoria-vanguard',
+      'footmen',
       nonCitadel.id,
     )
     expect(blockedRecruit.recruitmentQueue).toHaveLength(0)
@@ -418,22 +425,22 @@ describe('halfway combat simulation', () => {
       neutral: new Set<string>(Object.keys(state.provinces)),
     }
 
-    const lancer = Object.values(state.squads).find(
-      (s) => s.factionId === 'valoria' && s.templateId.includes('lancers'),
+    const heroGroup = Object.values(state.squads).find(
+      (s) => s.factionId === 'valoria' && s.isGroup,
     )!
-    const vanguard = Object.values(state.squads).find(
-      (s) => s.factionId === 'valoria' && s.templateId.includes('vanguard'),
+    const scoutKnight = Object.values(state.squads).find(
+      (s) => s.factionId === 'valoria' && !s.isGroup,
     )!
     const banditProv = Object.values(state.provinces).find((p) => p.campReward?.tier === 'bandits')!
     const dragonProv = Object.values(state.provinces).find((p) => p.campReward?.tier === 'dragon')!
 
-    const easyForecast = estimateCombatOutcome([lancer.id], banditProv.id, state, supplied)
+    const easyForecast = estimateCombatOutcome([heroGroup.id], banditProv.id, state, supplied)
     expect(easyForecast?.forecast).toBe('victory')
 
-    const bossForecast = estimateCombatOutcome([vanguard.id], dragonProv.id, state, supplied)
+    const bossForecast = estimateCombatOutcome([scoutKnight.id], dragonProv.id, state, supplied)
     expect(bossForecast?.forecast).toBe('defeat')
 
-    const originProv = state.provinces[lancer.provinceId]
+    const originProv = state.provinces[heroGroup.provinceId]
     const fortTargetId = originProv.neighbors.find(
       (nId) => !TERRAIN_MODIFIERS[state.provinces[nId].terrain].isImpassable,
     )!
@@ -450,47 +457,64 @@ describe('halfway combat simulation', () => {
           siegeProgress: 0,
         },
       },
-      squads: { [lancer.id]: lancer },
+      squads: { [heroGroup.id]: heroGroup },
     }
 
-    state = issueMoveOrder(state, lancer.id, fortTargetId)
+    state = issueMoveOrder(state, heroGroup.id, fortTargetId)
     let sawSiege = false
     for (let i = 0; i < 60; i++) {
       state = advanceTick(state)
-      if (state.squads[lancer.id]?.status === 'sieging' || state.provinces[fortTargetId].siegeProgress > 0) {
+      if (state.squads[heroGroup.id]?.status === 'sieging' || state.provinces[fortTargetId].siegeProgress > 0) {
         sawSiege = true
       }
       if (state.provinces[fortTargetId].ownerId === 'valoria') break
     }
     expect(sawSiege).toBe(true)
     expect(state.provinces[fortTargetId].ownerId).toBe('valoria')
-    expect(state.squads[lancer.id].hp).toBeLessThan(lancer.maxHp)
+    expect(state.squads[heroGroup.id].hp).toBeLessThan(heroGroup.maxHp)
   })
 
-  it('charges Gold and Mana to edit templates and leaves expanded squads under-strength until reinforced', () => {
+  it('recruits individual units, joins/detaches from Hero groups, and promotes XP-full veterans into new Heroes', () => {
     let state = createInitialGameState(1042)
-    const vanguardTpl = state.templates['valoria-vanguard']
-    const vanguardSq = Object.values(state.squads).find(
-      (s) => s.templateId === vanguardTpl.id,
+    const valenhold = Object.values(state.provinces).find((p) => p.ownerId === 'valoria' && p.isCapital)!
+    const heroGroup = Object.values(state.squads).find((s) => s.factionId === 'valoria' && s.isGroup)!
+    const soloKnight = Object.values(state.squads).find((s) => s.factionId === 'valoria' && !s.isGroup)!
+    expect(heroGroup.leaderId).not.toBeNull()
+    expect(heroGroup.members.some((m) => m.isHero)).toBe(true)
+
+    const initialMemberCount = heroGroup.members.length
+    state = joinGroup(state, soloKnight.id, heroGroup.id)
+    expect(state.squads[soloKnight.id]).toBeUndefined()
+    expect(state.squads[heroGroup.id].members.length).toBe(initialMemberCount + 1)
+
+    const detachable = state.squads[heroGroup.id].members.find((m) => !m.isHero)!
+    state = detachMemberFromGroup(state, heroGroup.id, detachable.id)
+    expect(state.squads[heroGroup.id].members.length).toBe(initialMemberCount)
+
+    const detachedSq = Object.values(state.squads).find(
+      (s) => s.factionId === 'valoria' && !s.isGroup,
     )!
-    const goldBefore = state.factions.valoria.gold
-    const manaBefore = state.factions.valoria.mana
-    const oldHp = vanguardSq.hp
-
-    const expandedTpl = {
-      ...vanguardTpl,
-      slots: vanguardTpl.slots.map((s) =>
-        s.row === 'flank' && s.col === 0 ? { ...s, unitType: 'knights' as const } : s,
-      ),
+    const veteranMember = { ...detachedSq.members[0], xp: HERO_XP_THRESHOLD }
+    state = {
+      ...state,
+      squads: {
+        ...state.squads,
+        [detachedSq.id]: { ...detachedSq, members: [veteranMember] },
+      },
     }
+    expect(computeAlerts(state).some((a) => a.id === 'promote')).toBe(true)
 
-    state = saveTemplate(state, expandedTpl)
-    expect(state.factions.valoria.gold).toBe(goldBefore - 20)
-    expect(state.factions.valoria.mana).toBe(manaBefore - 8)
+    state = promoteUnitToHero(state, detachedSq.id, veteranMember.id)
+    const promotedGroup = state.squads[detachedSq.id]
+    expect(promotedGroup.isGroup).toBe(true)
+    expect(promotedGroup.leaderId).toBe(veteranMember.id)
+    expect(promotedGroup.members[0].isHero).toBe(true)
+    expect(promotedGroup.maxHp).toBeGreaterThan(detachedSq.maxHp)
 
-    const resizedSq = state.squads[vanguardSq.id]
-    expect(resizedSq.maxHp).toBeGreaterThan(oldHp)
-    expect(resizedSq.hp).toBe(oldHp)
+    const beforeQueueLen = state.recruitmentQueue.length
+    state = queueRecruitment(state, 'valoria', 'footmen', valenhold.id)
+    expect(state.recruitmentQueue.length).toBe(beforeQueueLen + 1)
+    expect(state.recruitmentQueue[beforeQueueLen].unitType).toBe('footmen')
   })
 
   it('reveals controlled provinces and immediate neighbors under Fog of War while shrouding distant enemy territory', () => {
@@ -694,8 +718,8 @@ describe('halfway combat simulation', () => {
   it('entranches squads via fortify order, removes them from idle alerts, and favors infantry over cavalry', () => {
     let state = createInitialGameState(1042, 'standard', 90)
     const valSquads = Object.values(state.squads).filter((s) => s.factionId === 'valoria')
-    const vanguard = valSquads.find((s) => s.templateId.includes('vanguard'))!
-    const lancer = valSquads.find((s) => s.templateId.includes('lancer'))!
+    const vanguard = valSquads.find((s) => s.isGroup)!
+    const lancer = valSquads.find((s) => !s.isGroup)!
 
     for (const sq of valSquads) {
       state = toggleFortifyOrder(state, sq.id)
