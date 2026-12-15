@@ -544,15 +544,30 @@ const HERO_TITLES_BY_UNIT: Record<UnitTypeId, string> = {
   dragon: 'Wyrmlord',
 }
 
+const ROMAN_SUFFIXES = ['', ' II', ' III', ' IV', ' V', ' VI']
+
 export const generateHeroIdentity = (
   factionId: FactionId,
   unitType: UnitTypeId,
   seq: number,
+  usedNames: Set<string> = new Set(),
 ): { name: string; title: string } => {
   const pool = factionId === 'ironhold' ? IRONHOLD_HERO_NAMES : VALORIA_HERO_NAMES
-  const baseName = pool[seq % pool.length]
+  let chosen = pool[seq % pool.length]
+  let found = false
+  for (let round = 0; round < ROMAN_SUFFIXES.length && !found; round++) {
+    const suffix = ROMAN_SUFFIXES[round]
+    for (let offset = 0; offset < pool.length; offset++) {
+      const candidate = `${pool[(seq + offset) % pool.length]}${suffix}`
+      if (!usedNames.has(candidate)) {
+        chosen = candidate
+        found = true
+        break
+      }
+    }
+  }
   return {
-    name: baseName,
+    name: chosen,
     title: HERO_TITLES_BY_UNIT[unitType] ?? 'Champion',
   }
 }

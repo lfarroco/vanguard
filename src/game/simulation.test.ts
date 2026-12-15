@@ -21,6 +21,7 @@ import {
   ROAD_MOVE_COST,
   setFactionStance,
   toggleFortifyOrder,
+  transferMemberBetweenGroups,
 } from './simulation'
 import {
   computeSquadFortifyBonus,
@@ -513,8 +514,20 @@ describe('halfway combat simulation', () => {
 
     const beforeQueueLen = state.recruitmentQueue.length
     state = queueRecruitment(state, 'valoria', 'footmen', valenhold.id)
-    expect(state.recruitmentQueue.length).toBe(beforeQueueLen + 1)
-    expect(state.recruitmentQueue[beforeQueueLen].unitType).toBe('footmen')
+    state = queueRecruitment(state, 'valoria', 'archers', valenhold.id)
+    expect(state.recruitmentQueue.length).toBe(beforeQueueLen + 2)
+    const firstTicksBefore = state.recruitmentQueue[beforeQueueLen].ticksRemaining
+    const secondTicksBefore = state.recruitmentQueue[beforeQueueLen + 1].ticksRemaining
+    state = advanceTick(state)
+    expect(state.recruitmentQueue[beforeQueueLen].ticksRemaining).toBe(firstTicksBefore - 1)
+    expect(state.recruitmentQueue[beforeQueueLen + 1].ticksRemaining).toBe(secondTicksBefore)
+
+    const transferable = state.squads[heroGroup.id].members.find((m) => !m.isHero)!
+    const countBeforeFrom = state.squads[heroGroup.id].members.length
+    const countBeforeTo = state.squads[promotedGroup.id].members.length
+    state = transferMemberBetweenGroups(state, heroGroup.id, transferable.id, promotedGroup.id)
+    expect(state.squads[heroGroup.id].members.length).toBe(countBeforeFrom - 1)
+    expect(state.squads[promotedGroup.id].members.length).toBe(countBeforeTo + 1)
   })
 
   it('reveals controlled provinces and immediate neighbors under Fog of War while shrouding distant enemy territory', () => {

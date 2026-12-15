@@ -111,11 +111,25 @@ export const planAiActions = (state: GameState): AiAction[] => {
     )
     const activeOrders = state.recruitmentQueue.filter((r) => r.factionId === factionId)
 
-    for (const sq of factionSquads) {
-      if (sq.status === 'fighting' || sq.status === 'retreating') continue
-      const promotable = sq.members.find((m) => !m.isHero && m.xp >= m.maxXp)
-      if (promotable) {
-        actions.push({ type: 'promote', squadId: sq.id, memberId: promotable.id })
+    const activeHeroGroups = factionSquads.filter((s) => s.isGroup)
+    const maxHeroGroups =
+      state.difficulty === 'brutal' ? 6 : state.difficulty === 'standard' ? 5 : 3
+    const avgGroupSize =
+      activeHeroGroups.length > 0
+        ? activeHeroGroups.reduce((sum, g) => sum + g.members.length, 0) / activeHeroGroups.length
+        : MAX_GROUP_SIZE
+
+    if (activeHeroGroups.length < maxHeroGroups && avgGroupSize >= 3.5) {
+      let promotedThisTick = false
+      for (const sq of factionSquads) {
+        if (promotedThisTick) break
+        if (sq.status === 'fighting' || sq.status === 'retreating') continue
+        if (sq.isGroup && sq.members.length < 4) continue
+        const promotable = sq.members.find((m) => !m.isHero && m.xp >= m.maxXp)
+        if (promotable) {
+          actions.push({ type: 'promote', squadId: sq.id, memberId: promotable.id })
+          promotedThisTick = true
+        }
       }
     }
 

@@ -213,8 +213,12 @@ export const computeSuppliedProvinces = (
     for (const nId of cur.neighbors) {
       if (supplied.has(nId)) continue
       const nProv = provinces[nId]
-      if (!nProv || nProv.ownerId !== factionId) continue
-      if (TERRAIN_MODIFIERS[nProv.terrain].isImpassable) continue
+      if (!nProv) continue
+      if (TERRAIN_MODIFIERS[nProv.terrain].isImpassable) {
+        supplied.add(nId)
+        continue
+      }
+      if (nProv.ownerId !== factionId) continue
       supplied.add(nId)
       queue.push(nId)
     }

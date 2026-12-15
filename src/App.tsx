@@ -14,6 +14,7 @@ import {
   queueRecruitment,
   setFactionStance,
   toggleFortifyOrder,
+  transferMemberBetweenGroups,
 } from './game/simulation'
 import type {
   Difficulty,
@@ -336,6 +337,12 @@ export const App = () => {
     setPlayerActionSeq((n) => n + 1)
   }
 
+  const handleTransferMember = (fromGroupId: string, memberId: string, toGroupId: string) => {
+    playSfx('build')
+    setGameState((prev) => transferMemberBetweenGroups(prev, fromGroupId, memberId, toGroupId))
+    setPlayerActionSeq((n) => n + 1)
+  }
+
   const handleQueueRecruitment = (unitType: UnitTypeId, provinceId: string) => {
     playSfx('build')
     setGameState((prev) => queueRecruitment(prev, prev.playerFactionId, unitType, provinceId))
@@ -480,6 +487,7 @@ export const App = () => {
         onPromoteMember={handlePromoteMember}
         onJoinGroup={handleJoinGroup}
         onDetachMember={handleDetachMember}
+        onTransferMember={handleTransferMember}
         onSelectBattle={handleSelectBattle}
         onBuildUpgrade={handleBuildUpgrade}
         onQueueRecruitment={handleQueueRecruitment}

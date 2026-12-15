@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { estimateCombatOutcome } from '../game/combat'
 import {
   canRecruitInProvince,
@@ -47,6 +47,7 @@ type LeftSidebarProps = {
   onPromoteMember: (squadId: string, memberId: string) => void
   onJoinGroup: (soloSquadId: string, targetGroupId: string) => void
   onDetachMember: (groupId: string, memberId: string) => void
+  onTransferMember: (fromGroupId: string, memberId: string, toGroupId: string) => void
   onSelectBattle: (battleId: string) => void
   onBuildUpgrade: (provinceId: string, upgradeId: ProvinceUpgradeId) => void
   onQueueRecruitment: (unitType: UnitTypeId, provinceId: string) => void
@@ -72,10 +73,41 @@ export const LeftSidebar = ({
   onPromoteMember,
   onJoinGroup,
   onDetachMember,
+  onTransferMember,
   onSelectBattle,
   onBuildUpgrade,
   onQueueRecruitment,
 }: LeftSidebarProps) => {
+  const [dragPayload, setDragPayload] = useState<{
+    kind: 'solo' | 'member'
+    squadId: string
+    memberId?: string
+  } | null>(null)
+  const [dropZoneId, setDropZoneId] = useState<string | null>(null)
+
+  const handleDropOnFree = () => {
+    if (dragPayload && dragPayload.kind === 'member' && dragPayload.memberId) {
+      onDetachMember(dragPayload.squadId, dragPayload.memberId)
+    }
+    setDragPayload(null)
+    setDropZoneId(null)
+  }
+
+  const handleDropOnGroup = (targetGroupId: string) => {
+    if (!dragPayload) return
+    if (dragPayload.kind === 'solo') {
+      onJoinGroup(dragPayload.squadId, targetGroupId)
+    } else if (
+      dragPayload.kind === 'member' &&
+      dragPayload.memberId &&
+      dragPayload.squadId !== targetGroupId
+    ) {
+      onTransferMember(dragPayload.squadId, dragPayload.memberId, targetGroupId)
+    }
+    setDragPayload(null)
+    setDropZoneId(null)
+  }
+
   const player = state.factions[state.playerFactionId]
   const squads = selectedSquadIds.map((id) => state.squads[id]).filter(Boolean)
   const selectedProv = selectedProvinceId ? state.provinces[selectedProvinceId] : null
@@ -716,12 +748,221 @@ export const LeftSidebar = ({
                     (s) => s.provinceId === selectedProv.id,
                   )
                   if (provSquads.length === 0) return null
+                  const friendlyFree = provSquads.filter(
+                    (s) => s.factionId === state.playerFactionId && !s.isGroup,
+                  )
+                  const friendlyGroups = provSquads.filter(
+                    (s) => s.factionId === state.playerFactionId && s.isGroup,
+                  )
+                  const otherSquads = provSquads.filter(
+                    (s) => s.factionId !== state.playerFactionId,
+                  )
+                  const hasFriendly = friendlyFree.length > 0 || friendlyGroups.length > 0
+
                   return (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       <div style={{ fontSize: 10.5, color: '#fef08a', fontWeight: 700 }}>
                         Squads
+                        {hasFriendly && (
+                          <span style={{ fontSize: 9.5, color: '#94a3b8', fontWeight: 500, marginLeft: 5 }}>
+                            (drag units to group)
+                          </span>
+                        )}
                       </div>
-                      {provSquads.map((sq) => (
+
+                      {hasFriendly && (
+                        <div
+                          onDragOver={(e) => {
+                            e.preventDefault()
+                            setDropZoneId('free')
+                          }}
+                          onDragLeave={() => setDropZoneId((z) => (z === 'free' ? null : z))}
+                          onDrop={(e) => {
+                            e.preventDefault()
+                            handleDropOnFree()
+                          }}
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 3,
+                            padding: '5px 6px',
+                            borderRadius: 4,
+                            background: dropZoneId === 'free' ? 'rgba(250, 204, 21, 0.14)' : 'rgba(15, 14, 12, 0.65)',
+                            border: `1px dashed ${dropZoneId === 'free' ? '#facc15' : '#574a35'}`,
+                          }}
+                        >
+                          <div style={{ fontSize: 9.5, color: '#c4b8a1', fontWeight: 700, textAlign: 'center', letterSpacing: '0.04em' }}>
+                            == Free units ==
+                          </div>
+                          {friendlyFree.length === 0 ? (
+                            <div style={{ fontSize: 9.5, color: '#64748b', textAlign: 'center', padding: '2px 0' }}>
+                              Drop a unit here to detach
+                            </div>
+                          ) : (
+                            friendlyFree.map((sq) => {
+                              const m = sq.members[0]
+                              const canMove = sq.status !== 'fighting' && sq.status !== 'retreating'
+                              const canPromote = canMove && m && !m.isHero && m.xp >= m.maxXp
+                              return (
+                                <div
+                                  key={sq.id}
+                                  draggable={canMove}
+                                  onDragStart={() =>
+                                    setDragPayload({ kind: 'solo', squadId: sq.id })
+                                  }
+                                  onDragEnd={() => {
+                                    setDragPayload(null)
+                                    setDropZoneId(null)
+                                  }}
+                                  onClick={(e) => onSelectSquad(sq.id, e.shiftKey)}
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: 5,
+                                    padding: '3px 6px',
+                                    borderRadius: 3,
+                                    background: '#1e1b17',
+                                    border: '1px solid #4d402c',
+                                    cursor: canMove ? 'grab' : 'pointer',
+                                    fontSize: 10.5,
+                                  }}
+                                >
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                                    <GameIcon id={squadIconId(sq)} size={16} />
+                                    <span style={{ color: '#e2e8f0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                      {sq.name}
+                                    </span>
+                                  </span>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                                    {canPromote && m ? (
+                                      <button
+                                        className="btn btn-gold"
+                                        style={{ padding: '1px 5px', fontSize: 9 }}
+                                        onClick={(e) => {
+                                          e.stopPropagation()
+                                          onPromoteMember(sq.id, m.id)
+                                        }}
+                                      >
+                                        ★ Hero
+                                      </button>
+                                    ) : (
+                                      <span style={{ fontSize: 9.5, color: '#94a3b8' }}>
+                                        {m ? `${m.xp}/${m.maxXp}xp` : ''}
+                                      </span>
+                                    )}
+                                  </span>
+                                </div>
+                              )
+                            })
+                          )}
+                        </div>
+                      )}
+
+                      {friendlyGroups.map((grp) => {
+                        const hero = grp.members.find((m) => m.isHero)
+                        const regulars = grp.members.filter((m) => !m.isHero)
+                        const canAccept =
+                          grp.status !== 'fighting' &&
+                          grp.status !== 'retreating' &&
+                          grp.members.length < MAX_GROUP_SIZE
+                        const isOver = dropZoneId === grp.id
+                        return (
+                          <div
+                            key={grp.id}
+                            onDragOver={(e) => {
+                              if (!canAccept) return
+                              e.preventDefault()
+                              setDropZoneId(grp.id)
+                            }}
+                            onDragLeave={() => setDropZoneId((z) => (z === grp.id ? null : z))}
+                            onDrop={(e) => {
+                              e.preventDefault()
+                              handleDropOnGroup(grp.id)
+                            }}
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 3,
+                              padding: '5px 6px',
+                              borderRadius: 4,
+                              background: isOver ? 'rgba(250, 204, 21, 0.16)' : 'rgba(26, 22, 16, 0.9)',
+                              border: `1.5px solid ${isOver ? '#facc15' : '#8a6d3b'}`,
+                            }}
+                          >
+                            <button
+                              className="btn"
+                              style={{
+                                justifyContent: 'space-between',
+                                padding: '3px 6px',
+                                fontSize: 10.5,
+                                borderColor: '#c9a24b',
+                                background: 'rgba(180, 130, 30, 0.2)',
+                              }}
+                              onClick={(e) => onSelectSquad(grp.id, e.shiftKey)}
+                            >
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#fef08a', fontWeight: 700 }}>
+                                <GameIcon id={hero ? hero.unitType : squadIconId(grp)} size={16} />
+                                {hero ? hero.name : grp.name} ★
+                              </span>
+                              <span style={{ color: '#facc15', fontSize: 9.5 }}>
+                                {grp.members.length}/{MAX_GROUP_SIZE}
+                              </span>
+                            </button>
+
+                            {regulars.map((m) => {
+                              const canDrag = grp.status !== 'fighting' && grp.status !== 'retreating'
+                              const canPromote = canDrag && m.xp >= m.maxXp
+                              return (
+                                <div
+                                  key={m.id}
+                                  draggable={canDrag}
+                                  onDragStart={() =>
+                                    setDragPayload({ kind: 'member', squadId: grp.id, memberId: m.id })
+                                  }
+                                  onDragEnd={() => {
+                                    setDragPayload(null)
+                                    setDropZoneId(null)
+                                  }}
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: 5,
+                                    marginLeft: 8,
+                                    padding: '2px 6px',
+                                    borderRadius: 3,
+                                    background: '#171512',
+                                    border: '1px solid #3f3628',
+                                    cursor: canDrag ? 'grab' : 'default',
+                                    fontSize: 10,
+                                  }}
+                                >
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                    <GameIcon id={m.unitType} size={15} />
+                                    <span style={{ color: '#e2e8f0' }}>{m.name}</span>
+                                  </span>
+                                  {canPromote ? (
+                                    <button
+                                      className="btn btn-gold"
+                                      style={{ padding: '1px 5px', fontSize: 9 }}
+                                      onClick={() => onPromoteMember(grp.id, m.id)}
+                                    >
+                                      ★ Hero
+                                    </button>
+                                  ) : (
+                                    <span style={{ fontSize: 9, color: '#94a3b8' }}>
+                                      {m.xp}/{m.maxXp}xp
+                                    </span>
+                                  )}
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )
+                      })}
+
+                      {otherSquads.map((sq) => (
                         <button
                           key={sq.id}
                           className="btn"

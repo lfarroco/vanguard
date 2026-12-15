@@ -7,14 +7,20 @@ import {
   buildProvinceUpgrade,
   cancelMoveOrder,
   canRecruitInProvince,
+  computeAttritionRate,
   computeFactionUpkeep,
   computeSuppliedProvinces,
+  detachMemberFromGroup,
+  getProvinceSupplyLimit,
   hasRoadBetween,
   isBlockedByTruce,
   isTruceActive,
   issueMoveOrder,
+  joinGroup,
+  promoteUnitToHero,
   queueRecruitment,
   setFactionStance,
+  toggleFortifyOrder,
 } from '../src/game/simulation'
 import type { Difficulty, GameState, ProvinceUpgradeId, RealmStance, UnitTypeId } from '../src/game/types'
 import { TERRAIN_MODIFIERS, UNIT_TYPE_LIST, UNIT_TYPES } from '../src/game/units'
@@ -85,13 +91,27 @@ const printForces = (state: GameState) => {
   console.log(`=== VALORIA FORCES (${squads.length}) ===`)
   for (const sq of squads) {
     const prov = state.provinces[sq.provinceId]
-    const sup = supplied.valoria.has(sq.provinceId) ? 'sup' : 'CUT-OFF'
+    const stackCount = squads.filter((s) => s.provinceId === sq.provinceId).length
+    const supplyLimit = prov ? getProvinceSupplyLimit(prov) : 5
+    const overSupply = computeAttritionRate(stackCount, supplyLimit) > 0
+    const sup = !supplied.valoria.has(sq.provinceId)
+      ? 'CUT-OFF'
+      : overSupply
+        ? `OVER-SUPPLY ${stackCount}/${supplyLimit}`
+        : 'sup'
     const mv = sq.movement
       ? ` -> ${state.provinces[sq.movement.toProvinceId]?.name}(${Math.round(sq.movement.progress * 100)}%)`
-      : ''
+      : sq.status === 'fortifying'
+        ? ` (entrench=${Math.round(sq.entrenchProgress ?? 0)}%)`
+        : ''
+    const tag = sq.isGroup ? `[GRP ${sq.members.length}/6]` : '[SOLO]'
+    const membersStr = sq.members
+      .map((m) => (m.isHero ? `♛${m.name}(${m.unitType})` : `${m.id}:${m.unitType}(${m.xp}/${m.maxXp}xp)`))
+      .join(', ')
     console.log(
-      `  ${sq.id.padEnd(6)} ${sq.name.padEnd(22)} @ ${prov?.id}(${prov?.name}) | HP ${Math.round(sq.hp)}/${sq.maxHp} Mor ${Math.round(sq.org)}/${sq.maxOrg} | ${sq.status}${mv} [${sup}]`,
+      `  ${sq.id.padEnd(6)} ${tag} ${sq.name.padEnd(20)} @ ${prov?.id}(${prov?.name}) | HP ${Math.round(sq.hp)}/${sq.maxHp} Mor ${Math.round(sq.org)}/${sq.maxOrg} | ${sq.status}${mv} [${sup}]`,
     )
+    console.log(`         Members: ${membersStr}`)
   }
   console.log('Units:')
   for (const u of UNIT_TYPE_LIST) {
@@ -178,6 +198,31 @@ if (cmd === 'new') {
   state = cancelMoveOrder(state, sqId)
   saveState(state)
   console.log(`Halted ${sqId}: status=${state.squads[sqId]?.status}`)
+} else if (cmd === 'fortify') {
+  const [sqId] = args
+  let state = loadState()
+  state = toggleFortifyOrder(state, sqId)
+  saveState(state)
+  console.log(`Fortify ${sqId}: status=${state.squads[sqId]?.status} entrench=${state.squads[sqId]?.entrenchProgress ?? 0}%`)
+} else if (cmd === 'join') {
+  const [soloId, groupId] = args
+  let state = loadState()
+  state = joinGroup(state, soloId, groupId)
+  saveState(state)
+  console.log(`Joined ${soloId} -> ${groupId}: members=${state.squads[groupId]?.members.length ?? 0}`)
+} else if (cmd === 'detach') {
+  const [groupId, memberId] = args
+  let state = loadState()
+  state = detachMemberFromGroup(state, groupId, memberId)
+  saveState(state)
+  console.log(`Detached ${memberId} from ${groupId}: remaining=${state.squads[groupId]?.members.length ?? 0}`)
+} else if (cmd === 'promote') {
+  const [sqId, memberId] = args
+  let state = loadState()
+  state = promoteUnitToHero(state, sqId, memberId)
+  saveState(state)
+  const groups = Object.values(state.squads).filter((s) => s.factionId === 'valoria' && s.isGroup)
+  console.log(`Promoted ${memberId} from ${sqId}. Valoria Hero Groups (${groups.length}): ${groups.map((g) => `${g.id}:${g.name}`).join(', ')}`)
 } else if (cmd === 'upgrade') {
   const [provId, upg] = args
   let state = loadState()

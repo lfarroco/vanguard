@@ -249,7 +249,19 @@ export const promoteUnitToHero = (
   const member = sq.members.find((m) => m.id === memberId)
   if (!member || member.isHero || member.xp < member.maxXp) return state
 
-  const identity = generateHeroIdentity(sq.factionId, member.unitType, state.nextEntityId)
+  const usedHeroNames = new Set<string>()
+  for (const s of Object.values(state.squads)) {
+    if (s.factionId !== sq.factionId) continue
+    for (const m of s.members) {
+      if (m.isHero) usedHeroNames.add(m.name)
+    }
+  }
+  const identity = generateHeroIdentity(
+    sq.factionId,
+    member.unitType,
+    state.nextEntityId,
+    usedHeroNames,
+  )
   const promoted: UnitMember = {
     ...member,
     name: identity.name,
@@ -395,6 +407,61 @@ export const detachMemberFromGroup = (
       ...state.squads,
       [groupId]: syncSquadMemberStats(group, remaining),
       [soloId]: soloSquad,
+    },
+  }
+}
+
+export const transferMemberBetweenGroups = (
+  state: GameState,
+  fromGroupId: string,
+  memberId: string,
+  toGroupId: string,
+): GameState => {
+  if (fromGroupId === toGroupId) return state
+  const fromGroup = state.squads[fromGroupId]
+  const toGroup = state.squads[toGroupId]
+  if (!fromGroup || !toGroup) return state
+  if (!fromGroup.isGroup || !toGroup.isGroup) return state
+  if (fromGroup.factionId !== toGroup.factionId || fromGroup.factionId === 'neutral') return state
+  if (fromGroup.provinceId !== toGroup.provinceId) return state
+  if (fromGroup.status === 'fighting' || fromGroup.status === 'retreating') return state
+  if (toGroup.status === 'fighting' || toGroup.status === 'retreating') return state
+  if (toGroup.members.length >= MAX_GROUP_SIZE) return state
+
+  const member = fromGroup.members.find((m) => m.id === memberId)
+  if (!member || member.isHero) return state
+
+  const remaining = fromGroup.members.filter((m) => m.id !== memberId)
+  const nextToMembers = [...toGroup.members, member]
+  const fromHpRatio = fromGroup.maxHp > 0 ? fromGroup.hp / fromGroup.maxHp : 1
+  const fromOrgRatio = fromGroup.maxOrg > 0 ? fromGroup.org / fromGroup.maxOrg : 1
+  const memberStats = computeSquadStats([member])
+  const transferredHp = memberStats.maxHp * fromHpRatio
+  const transferredOrg = memberStats.maxOrg * fromOrgRatio
+
+  const nextToStats = computeSquadStats(nextToMembers)
+  const nextToHp = Math.min(nextToStats.maxHp, Number((toGroup.hp + transferredHp).toFixed(1)))
+  const nextToOrg = Math.min(
+    nextToStats.maxOrg,
+    Number(
+      ((toGroup.org * toGroup.members.length + transferredOrg) / nextToMembers.length).toFixed(1),
+    ),
+  )
+
+  return {
+    ...state,
+    squads: {
+      ...state.squads,
+      [fromGroupId]: syncSquadMemberStats(fromGroup, remaining),
+      [toGroupId]: {
+        ...toGroup,
+        members: nextToMembers,
+        maxHp: nextToStats.maxHp,
+        hp: nextToHp,
+        maxOrg: nextToStats.maxOrg,
+        org: nextToOrg,
+        unitCounts: { ...nextToStats.counts },
+      },
     },
   }
 }
@@ -642,7 +709,14 @@ export const advanceTick = (state: GameState): GameState => {
   }
 
   const nextQueue: RecruitmentOrder[] = []
+  const tickedProvs = new Set<string>()
   for (const order of state.recruitmentQueue) {
+    const provKey = `${order.factionId}:${order.provinceId}`
+    if (tickedProvs.has(provKey)) {
+      nextQueue.push(order)
+      continue
+    }
+    tickedProvs.add(provKey)
     const remaining = order.ticksRemaining - 1
     if (remaining > 0) {
       nextQueue.push({ ...order, ticksRemaining: remaining })
@@ -753,7 +827,7 @@ export const advanceTick = (state: GameState): GameState => {
     for (const activeId of [...stillActiveAttackers, ...stillActiveDefenders]) {
       const sq = squads[activeId]
       if (sq) {
-        squads[activeId] = awardSquadXp(sq, 10)
+        squads[activeId] = awardSquadXp(sq, 3)
       }
     }
 
@@ -809,7 +883,7 @@ export const advanceTick = (state: GameState): GameState => {
       for (const atkId of stillActiveAttackers) {
         const sq = squads[atkId]
         if (!sq) continue
-        squads[atkId] = awardSquadXp({ ...sq, status: 'moving', battleId: null }, 35)
+        squads[atkId] = awardSquadXp({ ...sq, status: 'moving', battleId: null }, 18)
       }
       for (const defId of stillActiveDefenders) {
         const sq = squads[defId]
@@ -837,7 +911,7 @@ export const advanceTick = (state: GameState): GameState => {
         const keepFortified = (sq.entrenchProgress ?? 0) > 0
         squads[defId] = awardSquadXp(
           { ...sq, status: keepFortified ? 'fortifying' : 'idle', battleId: null },
-          35,
+          18,
         )
       }
       for (const atkId of stillActiveAttackers) {
@@ -1280,10 +1354,10 @@ export const advanceTick = (state: GameState): GameState => {
         if (reward && sq.factionId !== 'neutral') {
           const campXp =
             reward.tier === 'dragon' || reward.tier === 'golems'
-              ? 60
+              ? 40
               : reward.tier === 'ogres'
-                ? 45
-                : 30
+                ? 25
+                : 15
           squads[sqId] = awardSquadXp(sq, campXp)
           const f = factions[sq.factionId]
           const wonDragon = reward.tier === 'dragon'
