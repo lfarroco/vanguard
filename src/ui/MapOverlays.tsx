@@ -61,6 +61,8 @@ type SquadNameplateGroup = {
   avgOrgPct: number
   avgHpPct: number
   avgProgress: number | null
+  avgEntrenchPct: number
+  isFortifying: boolean
 }
 
 const buildNameplateGroups = (
@@ -94,10 +96,12 @@ const buildNameplateGroups = (
     let sumHpPct = 0
     let sumProgress = 0
     let progressCount = 0
+    let sumEntrench = 0
 
     for (const sq of squads) {
       sumOrgPct += (sq.org / Math.max(1, sq.maxOrg)) * 100
       sumHpPct += (sq.hp / Math.max(1, sq.maxHp)) * 100
+      sumEntrench += sq.entrenchProgress ?? 0
       if (sq.movement) {
         sumProgress += sq.movement.progress
         progressCount += 1
@@ -105,13 +109,16 @@ const buildNameplateGroups = (
     }
 
     const n = squads.length
+    const hasFortifying = squads.some((s) => s.status === 'fortifying')
     const primaryStatus: SquadStatus = squads.some((s) => s.status === 'fighting')
       ? 'fighting'
       : squads.some((s) => s.status === 'retreating')
         ? 'retreating'
         : squads.some((s) => s.status === 'moving')
           ? 'moving'
-          : 'idle'
+          : hasFortifying
+            ? 'fortifying'
+            : 'idle'
 
     groups.push({
       key,
@@ -121,6 +128,8 @@ const buildNameplateGroups = (
       avgOrgPct: Math.round(sumOrgPct / n),
       avgHpPct: Math.round(sumHpPct / n),
       avgProgress: progressCount > 0 ? Math.round((sumProgress / progressCount) * 100) : null,
+      avgEntrenchPct: Math.round(sumEntrench / n),
+      isFortifying: hasFortifying,
     })
   }
 
@@ -253,6 +262,11 @@ export const MapOverlays = ({
                 {group.status === 'retreating' && (
                   <span style={{ fontSize: 10, color: '#94a3b8' }}>↩</span>
                 )}
+                {group.avgEntrenchPct >= 100 && (
+                  <span style={{ fontSize: 10, color: '#38bdf8' }} title="Fortified (Defending bonus active)">
+                    🛡
+                  </span>
+                )}
                 {hasUnsupplied && (
                   <span style={{ fontSize: 10, color: '#facc15' }} title="Out of Supply (-25% combat)">
                     ⚠
@@ -273,6 +287,14 @@ export const MapOverlays = ({
               <div className="bar-track" style={{ height: 4 }}>
                 <div className="bar-fill" style={{ width: `${group.avgHpPct}%`, background: '#f59e0b' }} />
               </div>
+              {group.isFortifying && group.avgEntrenchPct < 100 && (
+                <div className="bar-track" style={{ height: 3 }}>
+                  <div
+                    className="bar-fill"
+                    style={{ width: `${Math.max(4, group.avgEntrenchPct)}%`, background: '#38bdf8' }}
+                  />
+                </div>
+              )}
             </div>
           </div>
         )

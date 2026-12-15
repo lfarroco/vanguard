@@ -18,8 +18,9 @@ import {
   ROAD_MOVE_COST,
   saveTemplate,
   setFactionStance,
+  toggleFortifyOrder,
 } from './simulation'
-import { isTemplateFlying, TERRAIN_MODIFIERS } from './units'
+import { computeSquadFortifyBonus, isTemplateFlying, TERRAIN_MODIFIERS } from './units'
 
 describe('halfway combat simulation', () => {
   it('does not start combat before 50% movement, then triggers multi-tick combat at 50%', () => {
@@ -688,5 +689,33 @@ describe('halfway combat simulation', () => {
     expect(urgentAlerts.some((a) => a.id === 'siege' && a.severity === 'red')).toBe(true)
     expect(urgentAlerts.some((a) => a.id === 'incoming' && a.severity === 'red')).toBe(true)
     expect(urgentAlerts.some((a) => a.id === 'truce' && a.severity === 'yellow')).toBe(true)
+  })
+
+  it('entranches squads via fortify order, removes them from idle alerts, and favors infantry over cavalry', () => {
+    let state = createInitialGameState(1042, 'standard', 90)
+    const valSquads = Object.values(state.squads).filter((s) => s.factionId === 'valoria')
+    const vanguard = valSquads.find((s) => s.templateId.includes('vanguard'))!
+    const lancer = valSquads.find((s) => s.templateId.includes('lancer'))!
+
+    for (const sq of valSquads) {
+      state = toggleFortifyOrder(state, sq.id)
+    }
+    expect(state.squads[vanguard.id].status).toBe('fortifying')
+    expect(computeAlerts(state).some((a) => a.id === 'idle')).toBe(false)
+
+    for (let t = 0; t < 18; t++) {
+      state = advanceTick(state)
+    }
+    expect(state.squads[vanguard.id].entrenchProgress).toBe(100)
+    expect(state.squads[lancer.id].entrenchProgress).toBe(100)
+
+    const infantryBonus = computeSquadFortifyBonus(state.squads[vanguard.id].unitCounts, 100)
+    const cavalryBonus = computeSquadFortifyBonus(state.squads[lancer.id].unitCounts, 100)
+    expect(infantryBonus).toBeGreaterThan(cavalryBonus * 2)
+
+    const neighborId = state.provinces[state.squads[vanguard.id].provinceId].neighbors[0]
+    state = issueMoveOrder(state, vanguard.id, neighborId)
+    expect(state.squads[vanguard.id].status).toBe('moving')
+    expect(state.squads[vanguard.id].entrenchProgress).toBe(0)
   })
 })

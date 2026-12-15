@@ -18,6 +18,8 @@ import type {
 } from '../game/types'
 import {
   ALL_UNIT_TYPE_LIST,
+  computeMaxFortifyBonus,
+  computeSquadFortifyBonus,
   computeTemplateStats,
   isTemplateFlying,
   TERRAIN_MODIFIERS,
@@ -39,6 +41,7 @@ type LeftSidebarProps = {
   onFocusPosition: (pos: Vec2) => void
   onSelectSquad: (squadId: string, additive: boolean) => void
   onCancelMove: (squadId: string) => void
+  onToggleFortify: (squadIds: string[]) => void
   onSelectBattle: (battleId: string) => void
   onBuildUpgrade: (provinceId: string, upgradeId: ProvinceUpgradeId) => void
   onQueueRecruitment: (templateId: string, provinceId: string) => void
@@ -60,6 +63,7 @@ export const LeftSidebar = ({
   onFocusPosition,
   onSelectSquad,
   onCancelMove,
+  onToggleFortify,
   onSelectBattle,
   onBuildUpgrade,
   onQueueRecruitment,
@@ -320,7 +324,33 @@ export const LeftSidebar = ({
               </div>
             )}
 
-            {(activeBattleId || (isPlayerSquad && movingSquads.length > 0)) && (
+            {isPlayerSquad && primarySq.status === 'fortifying' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5 }}>
+                  <span style={{ color: '#38bdf8', fontWeight: 700 }}>
+                    {(primarySq.entrenchProgress ?? 0) >= 100
+                      ? `🛡 Fortified (+${Math.round(computeSquadFortifyBonus(primarySq.unitCounts, 100) * 100)}% Def)`
+                      : `🛡 Fortifying… (+${Math.round(computeSquadFortifyBonus(primarySq.unitCounts, primarySq.entrenchProgress ?? 0) * 100)}% / +${Math.round(computeMaxFortifyBonus(primarySq.unitCounts) * 100)}%)`}
+                  </span>
+                  <span style={{ color: '#fef08a' }}>
+                    {Math.round(primarySq.entrenchProgress ?? 0)}%
+                  </span>
+                </div>
+                <div className="bar-track" style={{ height: 5 }}>
+                  <div
+                    className="bar-fill"
+                    style={{
+                      width: `${Math.min(100, primarySq.entrenchProgress ?? 0)}%`,
+                      background: '#38bdf8',
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {(activeBattleId ||
+              (isPlayerSquad &&
+                squads.some((s) => s.status !== 'fighting' && s.status !== 'retreating'))) && (
               <div style={{ display: 'flex', gap: 5, marginTop: 2 }}>
                 {activeBattleId && (
                   <button
@@ -340,6 +370,27 @@ export const LeftSidebar = ({
                     ■ Halt March
                   </button>
                 )}
+                {isPlayerSquad &&
+                  squads.some((s) => s.status !== 'fighting' && s.status !== 'retreating') && (
+                    <Tooltip
+                      title="Defend / Fortify"
+                      body={`Entrench in place (not idle). Builds up to +${Math.round(computeMaxFortifyBonus(primarySq.unitCounts) * 100)}% Defense over 3 days — Infantry & Archers fortify much better than Knights & Mages.`}
+                    >
+                      <button
+                        className={`btn ${squads.every((s) => s.status === 'fortifying') ? 'btn-active' : ''}`}
+                        style={{ flex: 1, padding: '4px 6px', fontSize: 11 }}
+                        onClick={() =>
+                          onToggleFortify(
+                            squads
+                              .filter((s) => s.status !== 'fighting' && s.status !== 'retreating')
+                              .map((s) => s.id),
+                          )
+                        }
+                      >
+                        {squads.every((s) => s.status === 'fortifying') ? '🛡 Unfortify' : '🛡 Fortify'}
+                      </button>
+                    </Tooltip>
+                  )}
               </div>
             )}
           </>

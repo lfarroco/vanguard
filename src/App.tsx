@@ -12,6 +12,7 @@ import {
   queueRecruitment,
   saveTemplate,
   setFactionStance,
+  toggleFortifyOrder,
 } from './game/simulation'
 import type {
   Difficulty,
@@ -59,6 +60,7 @@ export const App = () => {
   const [muted, setMuted] = useState<boolean>(() => isSfxMuted())
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [marchOrderArmed, setMarchOrderArmed] = useState(false)
+  const [playerActionSeq, setPlayerActionSeq] = useState(0)
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<SceneController | null>(null)
@@ -72,7 +74,7 @@ export const App = () => {
 
   const alertBucket =
     gameState.paused || gameState.speed <= 2 ? gameState.tick : Math.floor(gameState.tick / 6)
-  const alertKey = `${gameState.paused ? 'p' : 'r'}:${gameState.speed}:${alertBucket}:${gameState.seed}:${Object.keys(gameState.battles).length}:${gameState.recruitmentQueue.length}`
+  const alertKey = `${gameState.paused ? 'p' : 'r'}:${gameState.speed}:${alertBucket}:${playerActionSeq}:${gameState.seed}:${Object.keys(gameState.battles).length}:${gameState.recruitmentQueue.length}`
   if (alertKey !== lastAlertKeyRef.current) {
     lastAlertKeyRef.current = alertKey
     cachedAlertsRef.current = computeAlerts(gameState)
@@ -124,6 +126,7 @@ export const App = () => {
         }
         return next
       })
+      setPlayerActionSeq((n) => n + 1)
       return
     }
     if (provinceId) playSfx('click')
@@ -150,6 +153,22 @@ export const App = () => {
       }
       return next
     })
+    setPlayerActionSeq((n) => n + 1)
+  }, [])
+
+  const handleToggleFortify = useCallback((squadIds: string[]) => {
+    if (squadIds.length === 0) return
+    playSfx('build')
+    setGameState((prev) => {
+      let next = prev
+      for (const sqId of squadIds) {
+        const sq = next.squads[sqId]
+        if (!sq || sq.factionId !== next.playerFactionId) continue
+        next = toggleFortifyOrder(next, sqId)
+      }
+      return next
+    })
+    setPlayerActionSeq((n) => n + 1)
   }, [])
 
   const mountScene = useCallback(
@@ -290,6 +309,7 @@ export const App = () => {
   const handleQueueRecruitment = (templateId: string, provinceId: string) => {
     playSfx('build')
     setGameState((prev) => queueRecruitment(prev, prev.playerFactionId, templateId, provinceId))
+    setPlayerActionSeq((n) => n + 1)
   }
 
   const handleBuildUpgrade = (provinceId: string, upgradeId: ProvinceUpgradeId) => {
@@ -297,6 +317,7 @@ export const App = () => {
     setGameState((prev) =>
       buildProvinceUpgrade(prev, prev.playerFactionId, provinceId, upgradeId),
     )
+    setPlayerActionSeq((n) => n + 1)
   }
 
   const handleCycleStance = (stance: RealmStance) => {
@@ -417,7 +438,11 @@ export const App = () => {
         onSetMapMode={setMapMode}
         onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
         onSelectSquad={handleSelectSquad}
-        onCancelMove={(sqId) => setGameState((prev) => cancelMoveOrder(prev, sqId))}
+        onCancelMove={(sqId) => {
+          setGameState((prev) => cancelMoveOrder(prev, sqId))
+          setPlayerActionSeq((n) => n + 1)
+        }}
+        onToggleFortify={handleToggleFortify}
         onSelectBattle={handleSelectBattle}
         onBuildUpgrade={handleBuildUpgrade}
         onQueueRecruitment={handleQueueRecruitment}
@@ -445,9 +470,22 @@ export const App = () => {
             style={{ padding: '5px 10px', fontSize: 11.5 }}
             onClick={() => setMarchOrderArmed((prev) => !prev)}
           >
-            {marchOrderArmed ? 'Tap a Province…' : '⚔ March Order'}
+            {marchOrderArmed ? 'Tap a Province…' : '⚔ March'}
           </button>
-          <span style={{ fontSize: 10, color: '#c4b8a1' }}>or long-press tile</span>
+          <button
+            className="btn"
+            style={{ padding: '5px 9px', fontSize: 11.5 }}
+            onClick={() =>
+              handleToggleFortify(
+                selectedSquadIds.filter((id) => {
+                  const sq = gameState.squads[id]
+                  return sq && sq.factionId === gameState.playerFactionId
+                }),
+              )
+            }
+          >
+            🛡 Fortify
+          </button>
         </div>
       )}
 

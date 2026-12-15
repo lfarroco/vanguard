@@ -381,6 +381,7 @@ export const createSquadFromTemplate = (
     status: 'idle',
     movement: null,
     battleId: null,
+    entrenchProgress: 0,
     unitCounts: { ...stats.counts },
   }
 }

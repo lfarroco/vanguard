@@ -97,6 +97,8 @@ const pushEvent = (
   return [next, ...events].slice(0, 30)
 }
 
+export const FORTIFY_TICKS = 18
+
 export const issueMoveOrder = (
   state: GameState,
   squadId: string,
@@ -136,6 +138,7 @@ export const issueMoveOrder = (
   const nextSquad: Squad = {
     ...sq,
     status: 'moving',
+    entrenchProgress: 0,
     movement: {
       fromProvinceId: sq.provinceId,
       toProvinceId: firstHop,
@@ -149,6 +152,39 @@ export const issueMoveOrder = (
   return {
     ...state,
     squads: { ...state.squads, [squadId]: nextSquad },
+  }
+}
+
+export const toggleFortifyOrder = (state: GameState, squadId: string): GameState => {
+  const sq = state.squads[squadId]
+  if (!sq || sq.factionId === 'neutral') return state
+  if (sq.status === 'fighting' || sq.status === 'retreating') return state
+
+  if (sq.status === 'fortifying') {
+    return {
+      ...state,
+      squads: {
+        ...state.squads,
+        [squadId]: {
+          ...sq,
+          status: 'idle',
+          entrenchProgress: 0,
+        },
+      },
+    }
+  }
+
+  return {
+    ...state,
+    squads: {
+      ...state.squads,
+      [squadId]: {
+        ...sq,
+        status: 'fortifying',
+        movement: null,
+        entrenchProgress: sq.status === 'idle' ? (sq.entrenchProgress ?? 0) : 0,
+      },
+    },
   }
 }
 
@@ -333,6 +369,7 @@ const handleBrokenDefender = (
     hp: applyRetreatStrengthLoss(sq.hp),
     status: 'retreating',
     battleId: null,
+    entrenchProgress: 0,
     movement: {
       fromProvinceId: sq.provinceId,
       toProvinceId: retreatTargetId,
@@ -549,7 +586,7 @@ export const advanceTick = (state: GameState): GameState => {
       continue
     }
 
-    if (sq.status !== 'idle') continue
+    if (sq.status !== 'idle' && sq.status !== 'fortifying') continue
     const faction = factions[sq.factionId]
     const stance = STANCE_DEFINITIONS[faction.stance]
     const isSupplied = suppliedByFaction[sq.factionId].has(sq.provinceId)
@@ -558,6 +595,7 @@ export const advanceTick = (state: GameState): GameState => {
 
     let nextOrg = sq.org
     let nextHp = sq.hp
+    let nextEntrench = sq.entrenchProgress ?? 0
     if (nextOrg < sq.maxOrg) {
       const orgGain = 2.4 * stance.orgRecoveryMult * spireBonus * supplyOrgMult
       nextOrg = Math.min(sq.maxOrg, Number((nextOrg + orgGain).toFixed(1)))
@@ -567,8 +605,11 @@ export const advanceTick = (state: GameState): GameState => {
       nextHp = Number((nextHp + heal).toFixed(1))
       factions[sq.factionId] = { ...faction, manpower: Math.max(0, faction.manpower - 3) }
     }
-    if (nextOrg !== sq.org || nextHp !== sq.hp) {
-      squads[sqId] = { ...sq, org: nextOrg, hp: nextHp }
+    if (sq.status === 'fortifying' && nextEntrench < 100) {
+      nextEntrench = Math.min(100, Number((nextEntrench + 100 / FORTIFY_TICKS).toFixed(1)))
+    }
+    if (nextOrg !== sq.org || nextHp !== sq.hp || nextEntrench !== (sq.entrenchProgress ?? 0)) {
+      squads[sqId] = { ...sq, org: nextOrg, hp: nextHp, entrenchProgress: nextEntrench }
     }
   }
 
@@ -669,7 +710,8 @@ export const advanceTick = (state: GameState): GameState => {
       for (const defId of stillActiveDefenders) {
         const sq = squads[defId]
         if (!sq) continue
-        squads[defId] = { ...sq, status: 'idle', battleId: null }
+        const keepFortified = (sq.entrenchProgress ?? 0) > 0
+        squads[defId] = { ...sq, status: keepFortified ? 'fortifying' : 'idle', battleId: null }
       }
       for (const atkId of stillActiveAttackers) {
         const sq = squads[atkId]

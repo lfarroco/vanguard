@@ -511,6 +511,42 @@ export const TERRAIN_MODIFIERS: Record<
   },
 }
 
+export const UNIT_FORTIFY_BONUS: Record<UnitTypeId, number> = {
+  footmen: 0.4,
+  archers: 0.35,
+  paladins: 0.3,
+  siege: 0.2,
+  knights: 0.12,
+  mages: 0.1,
+  gryphons: 0.05,
+  bandits: 0.1,
+  ogres: 0.1,
+  golems: 0.15,
+  dragon: 0.05,
+}
+
+export const computeMaxFortifyBonus = (unitCounts: Record<UnitTypeId, number>): number => {
+  let totalUnits = 0
+  let weightedSum = 0
+  for (const u of ALL_UNIT_TYPE_LIST) {
+    const count = unitCounts[u] ?? 0
+    if (count <= 0) continue
+    totalUnits += count
+    weightedSum += count * UNIT_FORTIFY_BONUS[u]
+  }
+  if (totalUnits === 0) return 0
+  return Number((weightedSum / totalUnits).toFixed(3))
+}
+
+export const computeSquadFortifyBonus = (
+  unitCounts: Record<UnitTypeId, number>,
+  entrenchProgress = 0,
+): number => {
+  const ratio = Math.max(0, Math.min(1, entrenchProgress / 100))
+  if (ratio <= 0) return 0
+  return Number((computeMaxFortifyBonus(unitCounts) * ratio).toFixed(3))
+}
+
 export const isTemplateFlying = (template: FormationTemplate | undefined): boolean => {
   if (!template) return false
   const filled = template.slots.filter((s) => s.unitType !== null)

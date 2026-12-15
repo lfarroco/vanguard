@@ -114,7 +114,7 @@ export type Province = {
   campReward: CampReward | null
 }
 
-export type SquadStatus = 'idle' | 'moving' | 'fighting' | 'retreating' | 'sieging'
+export type SquadStatus = 'idle' | 'moving' | 'fighting' | 'retreating' | 'sieging' | 'fortifying'
 
 export type SquadMovement = {
   fromProvinceId: string
@@ -138,6 +138,7 @@ export type Squad = {
   status: SquadStatus
   movement: SquadMovement | null
   battleId: string | null
+  entrenchProgress?: number
   unitCounts: Record<UnitTypeId, number>
 }
 

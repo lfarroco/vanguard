@@ -11,7 +11,12 @@ import type {
   Squad,
   Vec2,
 } from './types'
-import { computeTemplateStats, STANCE_DEFINITIONS, TERRAIN_MODIFIERS } from './units'
+import {
+  computeSquadFortifyBonus,
+  computeTemplateStats,
+  STANCE_DEFINITIONS,
+  TERRAIN_MODIFIERS,
+} from './units'
 
 const PHASES: CombatPhase[] = ['skirmish', 'charge', 'arcane', 'melee']
 
@@ -190,7 +195,17 @@ export const resolveBattleTick = (
 
   const fortDefBonus = targetProv.hasFort ? 0.2 : 0
   const fortAtkPenalty = targetProv.hasFort ? 0.12 : 0
-  const totalDefBonus = terrainMod.defenseBonus + fortDefBonus
+  const activeDefList = battle.defenderSquadIds
+    .map((id) => squads[id])
+    .filter((s) => s && s.hp > 0 && s.org > 0)
+  const avgEntrenchBonus =
+    activeDefList.length > 0
+      ? activeDefList.reduce(
+          (sum, s) => sum + computeSquadFortifyBonus(s.unitCounts, s.entrenchProgress ?? 0),
+          0,
+        ) / activeDefList.length
+      : 0
+  const totalDefBonus = terrainMod.defenseBonus + fortDefBonus + avgEntrenchBonus
   const totalAtkPenalty = terrainMod.attackerPenalty + fortAtkPenalty
   const isFortified = terrainMod.isFortified || targetProv.hasFort
   const siegeBreachRatio = isFortified ? Math.min(0.85, atkPower.siege * 0.024) : 0
@@ -391,7 +406,14 @@ export const estimateCombatOutcome = (
   const terrainMod = TERRAIN_MODIFIERS[targetProv.terrain]
   const fortDefBonus = targetProv.hasFort ? 0.2 : 0
   const fortAtkPenalty = targetProv.hasFort ? 0.12 : 0
-  const totalDefBonus = terrainMod.defenseBonus + fortDefBonus
+  const avgEntrenchBonus =
+    defenders.length > 0
+      ? defenders.reduce(
+          (sum, s) => sum + computeSquadFortifyBonus(s.unitCounts, s.entrenchProgress ?? 0),
+          0,
+        ) / defenders.length
+      : 0
+  const totalDefBonus = terrainMod.defenseBonus + fortDefBonus + avgEntrenchBonus
   const totalAtkPenalty = terrainMod.attackerPenalty + fortAtkPenalty
   const isFortified = terrainMod.isFortified || targetProv.hasFort
   const siegeBreachRatio = isFortified ? Math.min(0.85, atkPower.siege * 0.024) : 0
