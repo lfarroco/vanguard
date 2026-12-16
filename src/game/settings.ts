@@ -1,7 +1,8 @@
-import type { GameSettings, GameState } from './types'
+import type { GameSettings, GameState, MapId } from './types'
 
 const SETTINGS_KEY = 'vanguard_settings_v1'
 const SAVE_KEY = 'vanguard_autosave_v1'
+const COMPLETED_MAPS_KEY = 'vanguard_completed_maps_v1'
 
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
   recruitTimeMult: 1.0,
@@ -64,6 +65,7 @@ export const loadSavedCampaign = (): GameState | null => {
     }
     return {
       ...(parsed as GameState),
+      mapId: parsed.mapId ?? 'crownreach',
       paused: true,
       settings: normalizeGameSettings(parsed.settings),
     }
@@ -79,4 +81,30 @@ export const clearSavedCampaign = (): void => {
   } catch {
     return
   }
+}
+
+export const loadCompletedMaps = (): MapId[] => {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = window.localStorage.getItem(COMPLETED_MAPS_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as MapId[]) : []
+  } catch {
+    return []
+  }
+}
+
+export const markMapCompleted = (mapId: MapId): MapId[] => {
+  const existing = loadCompletedMaps()
+  if (existing.includes(mapId)) return existing
+  const next = [...existing, mapId]
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(COMPLETED_MAPS_KEY, JSON.stringify(next))
+    } catch {
+      return next
+    }
+  }
+  return next
 }

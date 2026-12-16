@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import type { Difficulty } from '../game/types'
+import { MAP_DEFINITIONS } from '../game/mapGen'
+import type { Difficulty, MapId } from '../game/types'
 
 type SetupModalProps = {
   currentDifficulty: Difficulty
+  currentMapId: MapId
   currentSeed: number
-  onStartCampaign: (seed: number, difficulty: Difficulty) => void
+  completedMaps: MapId[]
+  onStartCampaign: (seed: number, difficulty: Difficulty, mapId: MapId) => void
   onOpenOptions: () => void
   onReturnToTitle: () => void
   onClose: () => void
@@ -18,13 +21,16 @@ const DIFFICULTIES: Array<{ id: Difficulty; label: string; desc: string }> = [
 
 export const SetupModal = ({
   currentDifficulty,
+  currentMapId,
   currentSeed,
+  completedMaps,
   onStartCampaign,
   onOpenOptions,
   onReturnToTitle,
   onClose,
 }: SetupModalProps) => {
   const [difficulty, setDifficulty] = useState<Difficulty>(currentDifficulty)
+  const [mapId, setMapId] = useState<MapId>(currentMapId)
   const [seed, setSeed] = useState<number>(currentSeed)
 
   return (
@@ -38,7 +44,49 @@ export const SetupModal = ({
         </button>
       </div>
 
-      <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 14, overflowY: 'auto' }}>
+      <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto' }}>
+        <div>
+          <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 6 }}>Select Realm Map</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {MAP_DEFINITIONS.map((m) => {
+              const won = completedMaps.includes(m.id)
+              return (
+                <button
+                  key={m.id}
+                  className={`btn ${mapId === m.id ? 'btn-active' : ''}`}
+                  style={{
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    padding: '7px 10px',
+                    gap: 2,
+                    textAlign: 'left',
+                  }}
+                  onClick={() => {
+                    setMapId(m.id)
+                    setSeed(m.defaultSeed)
+                  }}
+                >
+                  <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                    <strong style={{ fontSize: 12 }}>
+                      {won && (
+                        <span
+                          style={{ color: mapId === m.id ? '#78350f' : '#facc15', marginRight: 5 }}
+                          title="Conquered"
+                        >
+                          ♛
+                        </span>
+                      )}
+                      {m.name}
+                    </strong>
+                    <span style={{ fontSize: 9.5, opacity: 0.8 }}>{m.subtitle}</span>
+                  </div>
+                  <span style={{ fontSize: 10.5, opacity: 0.85 }}>{m.desc}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
         <div>
           <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 6 }}>Difficulty</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -90,7 +138,7 @@ export const SetupModal = ({
         <button
           className="btn btn-gold"
           style={{ width: '100%', padding: '9px' }}
-          onClick={() => onStartCampaign(seed, difficulty)}
+          onClick={() => onStartCampaign(seed, difficulty, mapId)}
         >
           ⚔ Launch Campaign
         </button>

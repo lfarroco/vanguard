@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { planAiActions } from './ai'
 import { computeAlerts } from './alerts'
 import { estimateCombatOutcome } from './combat'
-import { createDemoGameState, createInitialGameState, DEFAULT_TRUCE_TICKS } from './mapGen'
+import {
+  createDemoGameState,
+  createInitialGameState,
+  DEFAULT_TRUCE_TICKS,
+  MAP_DEFINITIONS,
+} from './mapGen'
 import {
   advanceTick,
   buildProvinceUpgrade,
@@ -886,5 +891,24 @@ describe('halfway combat simulation', () => {
       (s) => s.factionId === 'ironhold' && s.status !== 'idle',
     )
     expect(movingVal || movingIron).toBe(true)
+  })
+
+  it('generates all 3 selectable maps with valid roads and passable paths between capitals', () => {
+    expect(MAP_DEFINITIONS).toHaveLength(3)
+    const peakCounts: Record<string, number> = {}
+    for (const def of MAP_DEFINITIONS) {
+      const st = createInitialGameState(def.defaultSeed, 'standard', 0, undefined, def.id)
+      expect(st.mapId).toBe(def.id)
+      const valCap = Object.values(st.provinces).find((p) => p.ownerId === 'valoria' && p.isCapital)!
+      const ironCap = Object.values(st.provinces).find((p) => p.ownerId === 'ironhold' && p.isCapital)!
+      expect(valCap).toBeDefined()
+      expect(ironCap).toBeDefined()
+      const groundPath = findProvincePath(valCap.id, ironCap.id, st.provinces, st.roadEdges, false)
+      expect(groundPath.length).toBeGreaterThan(2)
+      expect(st.roadEdges.length).toBeGreaterThan(4)
+      peakCounts[def.id] = Object.values(st.provinces).filter((p) => p.terrain === 'peaks').length
+    }
+    expect(peakCounts.twin_peaks).toBeGreaterThan(peakCounts.crownreach)
+    expect(peakCounts.shattered_fen).toBe(0)
   })
 })

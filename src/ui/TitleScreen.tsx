@@ -1,13 +1,15 @@
 import { useState } from 'react'
-import type { Difficulty, GameSettings, GameState } from '../game/types'
+import { MAP_DEFINITIONS } from '../game/mapGen'
+import type { Difficulty, GameSettings, GameState, MapId } from '../game/types'
 import { OptionsModal } from './OptionsModal'
 
 type TitleScreenProps = {
   savedCampaign: GameState | null
+  completedMaps: MapId[]
   settings: GameSettings
   demoTick: number
   onContinue: () => void
-  onStartNewGame: (seed: number, difficulty: Difficulty) => void
+  onStartNewGame: (seed: number, difficulty: Difficulty, mapId: MapId) => void
   onChangeSettings: (next: GameSettings) => void
 }
 
@@ -19,6 +21,7 @@ const DIFFICULTIES: Array<{ id: Difficulty; label: string; desc: string }> = [
 
 export const TitleScreen = ({
   savedCampaign,
+  completedMaps,
   settings,
   demoTick,
   onContinue,
@@ -27,7 +30,8 @@ export const TitleScreen = ({
 }: TitleScreenProps) => {
   const [view, setView] = useState<'main' | 'new' | 'options'>('main')
   const [difficulty, setDifficulty] = useState<Difficulty>('standard')
-  const [seed, setSeed] = useState<number>(1042)
+  const [mapId, setMapId] = useState<MapId>('crownreach')
+  const [seed, setSeed] = useState<number>(MAP_DEFINITIONS[0].defaultSeed)
 
   const savedDay = savedCampaign ? Math.floor((savedCampaign.tick * 4) / 24) + 1 : 1
   const demoDay = Math.floor((demoTick * 4) / 24) + 1
@@ -48,7 +52,7 @@ export const TitleScreen = ({
       ) : view === 'new' ? (
         <div
           className="panel title-card"
-          style={{ width: 'min(420px, 92vw)', position: 'relative', zIndex: 2 }}
+          style={{ width: 'min(450px, 92vw)', maxHeight: '88vh', display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 2 }}
         >
           <div className="panel-header">
             <div className="font-display" style={{ fontSize: 16, fontWeight: 700, color: '#fef08a' }}>
@@ -58,25 +62,70 @@ export const TitleScreen = ({
               ← Back
             </button>
           </div>
-          <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {DIFFICULTIES.map((d) => (
-                <button
-                  key={d.id}
-                  className={`btn ${difficulty === d.id ? 'btn-active' : ''}`}
-                  style={{
-                    flexDirection: 'column',
-                    alignItems: 'flex-start',
-                    padding: '8px 10px',
-                    gap: 2,
-                    textAlign: 'left',
-                  }}
-                  onClick={() => setDifficulty(d.id)}
-                >
-                  <strong style={{ fontSize: 12.5 }}>{d.label}</strong>
-                  <span style={{ fontSize: 11, opacity: 0.85 }}>{d.desc}</span>
-                </button>
-              ))}
+          <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto' }}>
+            <div>
+              <div style={{ fontSize: 11, color: '#c4b8a1', marginBottom: 5 }}>Select Realm Map</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {MAP_DEFINITIONS.map((m) => {
+                  const won = completedMaps.includes(m.id)
+                  return (
+                    <button
+                      key={m.id}
+                      className={`btn ${mapId === m.id ? 'btn-active' : ''}`}
+                      style={{
+                        flexDirection: 'column',
+                        alignItems: 'flex-start',
+                        padding: '8px 10px',
+                        gap: 2,
+                        textAlign: 'left',
+                      }}
+                      onClick={() => {
+                        setMapId(m.id)
+                        setSeed(m.defaultSeed)
+                      }}
+                    >
+                      <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                        <strong style={{ fontSize: 12.5 }}>
+                          {won && (
+                            <span
+                              style={{ color: mapId === m.id ? '#78350f' : '#facc15', marginRight: 5 }}
+                              title="Conquered"
+                            >
+                              ♛
+                            </span>
+                          )}
+                          {m.name}
+                        </strong>
+                        <span style={{ fontSize: 10, opacity: 0.8 }}>{m.subtitle}</span>
+                      </div>
+                      <span style={{ fontSize: 10.5, opacity: 0.85 }}>{m.desc}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 11, color: '#c4b8a1', marginBottom: 5 }}>Difficulty</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {DIFFICULTIES.map((d) => (
+                  <button
+                    key={d.id}
+                    className={`btn ${difficulty === d.id ? 'btn-active' : ''}`}
+                    style={{
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      padding: '7px 10px',
+                      gap: 2,
+                      textAlign: 'left',
+                    }}
+                    onClick={() => setDifficulty(d.id)}
+                  >
+                    <strong style={{ fontSize: 12 }}>{d.label}</strong>
+                    <span style={{ fontSize: 10.5, opacity: 0.85 }}>{d.desc}</span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div>
@@ -107,7 +156,7 @@ export const TitleScreen = ({
             <button
               className="btn btn-gold"
               style={{ width: '100%', padding: '10px', fontSize: 14 }}
-              onClick={() => onStartNewGame(seed, difficulty)}
+              onClick={() => onStartNewGame(seed, difficulty, mapId)}
             >
               ⚔ Begin Campaign
             </button>

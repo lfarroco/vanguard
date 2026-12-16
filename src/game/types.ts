@@ -31,6 +31,8 @@ export type RealmStance = 'balanced' | 'vanguard' | 'bulwark' | 'arcane'
 
 export type Difficulty = 'skirmish' | 'standard' | 'brutal'
 
+export type MapId = 'crownreach' | 'twin_peaks' | 'shattered_fen'
+
 export type ProvinceUpgradeId = 'fort' | 'market' | 'spire'
 
 export type FormationRow = 'front' | 'flank' | 'back'
@@ -230,6 +232,7 @@ export type GameState = {
   paused: boolean
   speed: 1 | 2 | 3 | 5
   difficulty: Difficulty
+  mapId: MapId
   seed: number
   settings: GameSettings
   playerFactionId: FactionId

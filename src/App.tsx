@@ -3,8 +3,10 @@ import { isSfxMuted, playSfx, setSfxMuted } from './audio/sfx'
 import { computeAlerts, type GameAlert } from './game/alerts'
 import { createDemoGameState, createInitialGameState } from './game/mapGen'
 import {
+  loadCompletedMaps,
   loadGameSettings,
   loadSavedCampaign,
+  markMapCompleted,
   saveCampaign,
   saveGameSettings,
 } from './game/settings'
@@ -27,6 +29,7 @@ import type {
   Difficulty,
   GameSettings,
   GameState,
+  MapId,
   MapMode,
   ProvinceUpgradeId,
   RealmStance,
@@ -62,6 +65,7 @@ export const App = () => {
   const [screen, setScreen] = useState<'title' | 'game'>('title')
   const [settings, setSettings] = useState<GameSettings>(() => loadGameSettings())
   const [savedCampaign, setSavedCampaign] = useState<GameState | null>(() => loadSavedCampaign())
+  const [completedMaps, setCompletedMaps] = useState<MapId[]>(() => loadCompletedMaps())
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [gameState, setGameState] = useState<GameState>(() => createDemoGameState(2048))
   const [selectedProvinceId, setSelectedProvinceId] = useState<string | null>(null)
@@ -294,6 +298,9 @@ export const App = () => {
 
   useEffect(() => {
     if (screen !== 'game') return
+    if (gameState.winnerFactionId === gameState.playerFactionId) {
+      setCompletedMaps(markMapCompleted(gameState.mapId))
+    }
     if (gameState.tick > 0 && (gameState.paused || gameState.tick % 12 === 0)) {
       saveCampaign(gameState)
       setSavedCampaign(gameState)
@@ -472,9 +479,13 @@ export const App = () => {
     }
   }
 
-  const handleStartCampaign = (seed: number, difficulty: Difficulty) => {
+  const handleStartCampaign = (
+    seed: number,
+    difficulty: Difficulty,
+    mapId: MapId = 'crownreach',
+  ) => {
     playSfx('conquest')
-    const fresh = createInitialGameState(seed, difficulty, undefined, settings)
+    const fresh = createInitialGameState(seed, difficulty, undefined, settings, mapId)
     lastEventIdRef.current = fresh.events[0]?.id ?? ''
     setGameState(fresh)
     saveCampaign(fresh)
@@ -528,6 +539,7 @@ export const App = () => {
       {screen === 'title' ? (
         <TitleScreen
           savedCampaign={savedCampaign}
+          completedMaps={completedMaps}
           settings={settings}
           demoTick={gameState.tick}
           onContinue={handleContinueCampaign}
@@ -711,7 +723,9 @@ export const App = () => {
       {activeDrawer === 'setup' && (
         <SetupModal
           currentDifficulty={gameState.difficulty}
+          currentMapId={gameState.mapId}
           currentSeed={gameState.seed}
+          completedMaps={completedMaps}
           onStartCampaign={handleStartCampaign}
           onOpenOptions={() => {
             setActiveDrawer(null)

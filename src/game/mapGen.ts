@@ -5,6 +5,7 @@ import type {
   FactionId,
   GameSettings,
   GameState,
+  MapId,
   Province,
   Squad,
   TerrainType,
@@ -257,13 +258,110 @@ export const createInitialFactions = (): Record<FactionId, Faction> => ({
   },
 })
 
-export const generateProvinces = (seed = 1042): Record<string, Province> => {
+export type MapDefinition = {
+  id: MapId
+  name: string
+  subtitle: string
+  desc: string
+  defaultSeed: number
+}
+
+export const MAP_DEFINITIONS: MapDefinition[] = [
+  {
+    id: 'crownreach',
+    name: 'Crownreach Heartland',
+    subtitle: 'Balanced · Classic',
+    desc: 'Open plains and woodlands converging on the Dragon-guarded Citadel of Crownreach.',
+    defaultSeed: 1042,
+  },
+  {
+    id: 'twin_peaks',
+    name: 'Twin Peaks Divide',
+    subtitle: 'Mountain Passes · Chokepoints',
+    desc: 'An alpine ridge splits the realm into northern & southern passes. Favors forts, defense, and Gryphon flanks.',
+    defaultSeed: 3108,
+  },
+  {
+    id: 'shattered_fen',
+    name: 'Shattered Fenlands',
+    subtitle: 'High Mana · Open Flanks',
+    desc: 'Broad plains and arcane marshes with no central peaks. Fast cavalry raids, rich mana, and multi-front wars.',
+    defaultSeed: 5274,
+  },
+]
+
+const TWIN_PEAKS_MIDDLE_SEEDS: MiddleSiteSeed[] = [
+  { name: 'Southgate', z: 15.8, terrain: 'citadel', isControlPoint: true, camp: 'golems' },
+  { name: 'Ironspine South', z: 10.2, terrain: 'peaks', isControlPoint: false, camp: null },
+  { name: 'Highpass', z: 4.8, terrain: 'mountains', isControlPoint: false, camp: 'ogres' },
+  { name: 'Wyrmcrag', z: -0.4, terrain: 'citadel', isControlPoint: true, camp: 'dragon' },
+  { name: 'Frostwall', z: -5.8, terrain: 'peaks', isControlPoint: false, camp: null },
+  { name: 'Northgate', z: -11.4, terrain: 'citadel', isControlPoint: true, camp: 'golems' },
+  { name: 'Glacier Crest', z: -16.2, terrain: 'peaks', isControlPoint: false, camp: null },
+]
+
+const SHATTERED_FEN_MIDDLE_SEEDS: MiddleSiteSeed[] = [
+  { name: 'Sunhaven', z: 15.6, terrain: 'citadel', isControlPoint: true, camp: 'ogres' },
+  { name: 'Reedmere', z: 10.4, terrain: 'marsh', isControlPoint: false, camp: null },
+  { name: 'Mistfen', z: 5.0, terrain: 'marsh', isControlPoint: false, camp: 'golems' },
+  { name: 'Sunken Spire', z: -0.4, terrain: 'citadel', isControlPoint: true, camp: 'dragon' },
+  { name: 'Willowbog', z: -5.8, terrain: 'marsh', isControlPoint: false, camp: 'golems' },
+  { name: 'Galeplain', z: -11.2, terrain: 'plains', isControlPoint: false, camp: null },
+  { name: 'Mirekeep', z: -16.0, terrain: 'citadel', isControlPoint: true, camp: 'ogres' },
+]
+
+const adaptSideSeedsForMap = (mapId: MapId): MirroredSideSeed[] => {
+  if (mapId === 'crownreach') return MIRRORED_SIDE_SEEDS
+  if (mapId === 'twin_peaks') {
+    return MIRRORED_SIDE_SEEDS.map((s) => {
+      if (s.isCapital || s.isControlPoint) return s
+      if (s.terrain === 'plains' && Math.abs(s.x) < 15) {
+        return { ...s, terrain: 'hills' }
+      }
+      if (s.terrain === 'marsh') {
+        return { ...s, terrain: 'mountains' }
+      }
+      return s
+    })
+  }
+  return MIRRORED_SIDE_SEEDS.map((s) => {
+    if (s.isCapital || s.isControlPoint) return s
+    if (s.terrain === 'peaks') {
+      return { ...s, terrain: 'marsh' }
+    }
+    if (s.terrain === 'mountains') {
+      return { ...s, terrain: 'marsh' }
+    }
+    if (s.terrain === 'hills' && Math.abs(s.x) < 10) {
+      return { ...s, terrain: 'plains' }
+    }
+    return s
+  })
+}
+
+export const generateProvinces = (
+  seed = 1042,
+  mapId: MapId = 'crownreach',
+): Record<string, Province> => {
   const rng = createSeededRandom(seed)
-  const bounds = createIslandBounds(28.0, 18.6, 20, rng)
+  const bounds =
+    mapId === 'twin_peaks'
+      ? createIslandBounds(27.5, 19.2, 20, rng)
+      : mapId === 'shattered_fen'
+        ? createIslandBounds(28.8, 18.4, 20, rng)
+        : createIslandBounds(28.0, 18.6, 20, rng)
+
+  const sideSeeds = adaptSideSeedsForMap(mapId)
+  const midSeeds =
+    mapId === 'twin_peaks'
+      ? TWIN_PEAKS_MIDDLE_SEEDS
+      : mapId === 'shattered_fen'
+        ? SHATTERED_FEN_MIDDLE_SEEDS
+        : MIDDLE_SITE_SEEDS
 
   const leftSites: SiteSeed[] = []
   const rightSites: SiteSeed[] = []
-  for (const s of MIRRORED_SIDE_SEEDS) {
+  for (const s of sideSeeds) {
     const jx = (rng() - 0.5) * 0.9
     const jz = (rng() - 0.5) * 0.8
     const lx = s.x + jx
@@ -290,7 +388,7 @@ export const generateProvinces = (seed = 1042): Record<string, Province> => {
     })
   }
 
-  const middleSites: SiteSeed[] = MIDDLE_SITE_SEEDS.map((s) => ({
+  const middleSites: SiteSeed[] = midSeeds.map((s) => ({
     name: s.name,
     x: 0,
     z: s.z + (rng() - 0.5) * 0.7,
@@ -541,11 +639,12 @@ export const createInitialGameState = (
   difficulty: Difficulty = 'standard',
   truceEndTick?: number,
   settingsOverride?: Partial<GameSettings>,
+  mapId: MapId = 'crownreach',
 ): GameState => {
   const settings = normalizeGameSettings(settingsOverride ?? DEFAULT_GAME_SETTINGS)
   const resolvedTruceEndTick = truceEndTick ?? settings.truceDays * 6
   const factions = createInitialFactions()
-  const provinces = generateProvinces(seed)
+  const provinces = generateProvinces(seed, mapId)
   const roadEdges = generateCityRoads(provinces)
   const squads: Record<string, Squad> = {}
   let nextEntityId = 1
@@ -588,6 +687,7 @@ export const createInitialGameState = (
     paused: true,
     speed: 2,
     difficulty,
+    mapId,
     seed,
     settings,
     playerFactionId: 'valoria',
@@ -619,8 +719,8 @@ export const createInitialGameState = (
   }
 }
 
-export const createDemoGameState = (seed = 2048): GameState => {
-  const base = createInitialGameState(seed, 'standard', 0)
+export const createDemoGameState = (seed = 2048, mapId: MapId = 'crownreach'): GameState => {
+  const base = createInitialGameState(seed, 'standard', 0, undefined, mapId)
   return {
     ...base,
     paused: false,
