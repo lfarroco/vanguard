@@ -78,8 +78,8 @@ export const stanceIconId = (stance: RealmStance): GameIconId => {
 }
 
 export const squadIconId = (sq: Squad): GameIconId => {
-  const hero = sq.members.find((m) => m.isHero)
-  if (hero) return hero.unitType
+  const leader = sq.leaderId ? sq.members.find((m) => m.id === sq.leaderId) : null
+  if (leader) return leader.unitType
   const priority: UnitTypeId[] = [
     'dragon',
     'golems',

@@ -80,9 +80,9 @@ describe('simulation combat, siege, and movement edge cases', () => {
       ...neutralBase,
       id: 'sq-n',
       members: [
-        createUnitMember('nb-1', 'bandits', false),
-        createUnitMember('nb-2', 'bandits', false),
-        createUnitMember('nb-3', 'bandits', false),
+        createUnitMember('nb-1', 'bandits', 0),
+        createUnitMember('nb-2', 'bandits', 0),
+        createUnitMember('nb-3', 'bandits', 0),
       ],
       provinceId: center.id,
       hp: 180,

@@ -3,7 +3,6 @@ import {
   computeSquadUpkeep,
   isSquadFlying,
   MAX_GROUP_SIZE,
-  MAX_HEROES,
   TERRAIN_MODIFIERS,
   UNIT_TYPE_LIST,
   UNIT_TYPES,
@@ -13,7 +12,7 @@ import {
 export type AiAction =
   | { type: 'move'; squadId: string; targetProvinceId: string }
   | { type: 'recruit'; factionId: FactionId; unitType: UnitTypeId; provinceId: string }
-  | { type: 'promote'; squadId: string; memberId: string }
+  | { type: 'formGroup'; factionId: FactionId; provinceId: string }
   | { type: 'join'; soloSquadId: string; targetGroupId: string }
   | { type: 'upgrade'; factionId: FactionId; provinceId: string; upgradeId: ProvinceUpgradeId }
   | { type: 'stance'; factionId: FactionId; stance: RealmStance }
@@ -112,30 +111,6 @@ export const planAiActions = (state: GameState): AiAction[] => {
     )
     const activeOrders = state.recruitmentQueue.filter((r) => r.factionId === factionId)
 
-    const activeHeroGroups = factionSquads.filter((s) => s.isGroup)
-    const maxHeroGroups = Math.min(
-      MAX_HEROES,
-      state.difficulty === 'brutal' ? 4 : state.difficulty === 'standard' ? 3 : 2,
-    )
-    const avgGroupSize =
-      activeHeroGroups.length > 0
-        ? activeHeroGroups.reduce((sum, g) => sum + g.members.length, 0) / activeHeroGroups.length
-        : MAX_GROUP_SIZE
-
-    if (activeHeroGroups.length < maxHeroGroups && avgGroupSize >= 3.5) {
-      let promotedThisTick = false
-      for (const sq of factionSquads) {
-        if (promotedThisTick) break
-        if (sq.status === 'fighting' || sq.status === 'retreating') continue
-        if (sq.isGroup && sq.members.length < 4) continue
-        const promotable = sq.members.find((m) => !m.isHero && m.xp >= m.maxXp)
-        if (promotable) {
-          actions.push({ type: 'promote', squadId: sq.id, memberId: promotable.id })
-          promotedThisTick = true
-        }
-      }
-    }
-
     const groupsByProv = new Map<string, Squad[]>()
     for (const sq of factionSquads) {
       if (!sq.isGroup || sq.status === 'fighting' || sq.status === 'retreating') continue
@@ -144,6 +119,7 @@ export const planAiActions = (state: GameState): AiAction[] => {
       groupsByProv.set(sq.provinceId, list)
     }
     const mergedSoloIds = new Set<string>()
+    const remainingSolosByProv = new Map<string, Squad[]>()
     for (const sq of factionSquads) {
       if (sq.isGroup || sq.status !== 'idle') continue
       const candidateGroups = groupsByProv.get(sq.provinceId) ?? []
@@ -153,6 +129,16 @@ export const planAiActions = (state: GameState): AiAction[] => {
       if (targetGroup) {
         actions.push({ type: 'join', soloSquadId: sq.id, targetGroupId: targetGroup.id })
         mergedSoloIds.add(sq.id)
+      } else {
+        const list = remainingSolosByProv.get(sq.provinceId) ?? []
+        list.push(sq)
+        remainingSolosByProv.set(sq.provinceId, list)
+      }
+    }
+    for (const [provId, solos] of remainingSolosByProv.entries()) {
+      if (solos.length >= 2) {
+        actions.push({ type: 'formGroup', factionId, provinceId: provId })
+        for (const s of solos) mergedSoloIds.add(s.id)
       }
     }
 
@@ -173,7 +159,7 @@ export const planAiActions = (state: GameState): AiAction[] => {
     const busyHubIds = new Set(activeOrders.map((r) => r.provinceId))
     const freeHubs = recruitHubs.filter((h) => !busyHubIds.has(h.id))
 
-    const goldIncome = ownedProvs.reduce((sum, p) => sum + p.goldIncome + (p.hasMarket ? 6 : 0), 0)
+    const goldIncome = ownedProvs.reduce((sum, p) => sum + p.goldIncome + (p.hasMarket ? 4 : 0), 0)
     const currentUpkeep = factionSquads.reduce(
       (sum, s) => sum + computeSquadUpkeep(s.members).gold,
       0,

@@ -209,21 +209,19 @@ body,
 
 .groups-bar {
   position: fixed;
-  bottom: 10px;
+  bottom: 8px;
   left: 288px;
   right: 12px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 8px;
+  padding-bottom: 4px;
   z-index: 28;
-  pointer-events: none;
+  pointer-events: auto;
   overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.groups-bar::-webkit-scrollbar {
-  display: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(201, 162, 75, 0.55) rgba(12, 11, 10, 0.45);
 }
 
 .group-card {

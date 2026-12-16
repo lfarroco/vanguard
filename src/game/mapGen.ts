@@ -15,6 +15,7 @@ import {
   computeSquadStats,
   createUnitMember,
   NEUTRAL_CAMP_ROSTERS,
+  pickGroupLeader,
   TERRAIN_MODIFIERS,
 } from './units'
 
@@ -156,29 +157,29 @@ const MIRRORED_SIDE_SEEDS: MirroredSideSeed[] = [
 
   { leftName: 'Sunspire', rightName: 'Cinderplains', x: -17.4, z: 0.0, terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
   { leftName: 'Oakhaven', rightName: 'Starleaf', x: -16.8, z: 6.2, terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { leftName: 'Dreadmoor', rightName: 'Ashwatch', x: -16.8, z: -6.2, terrain: 'marsh', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { leftName: 'Dreadmoor', rightName: 'Ashwatch', x: -16.8, z: -6.2, terrain: 'marsh', isCapital: false, isControlPoint: false, camp: null },
   { leftName: 'Stonereach', rightName: 'Goldshore', x: -16.4, z: 12.2, terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'bandits' },
-  { leftName: 'Wolfcrag', rightName: 'Redcliff', x: -16.4, z: -12.2, terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { leftName: 'Wolfcrag', rightName: 'Redcliff', x: -16.4, z: -12.2, terrain: 'mountains', isCapital: false, isControlPoint: false, camp: null },
 
-  { leftName: 'Pinehaven', rightName: 'Saltmarsh', x: -11.4, z: 16.2, terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { leftName: 'Pinehaven', rightName: 'Saltmarsh', x: -11.4, z: 16.2, terrain: 'forest', isCapital: false, isControlPoint: false, camp: null },
   { leftName: 'Silverkeep', rightName: 'Thornwood', x: -11.4, z: 11.8, terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
-  { leftName: 'Silverbrook', rightName: 'Willowfen', x: -11.6, z: 6.0, terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { leftName: 'Amberfield', rightName: 'Ashfields', x: -11.8, z: 0.0, terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'bandits' },
+  { leftName: 'Silverbrook', rightName: 'Willowfen', x: -11.6, z: 6.0, terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
+  { leftName: 'Amberfield', rightName: 'Ashfields', x: -11.8, z: 0.0, terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
   { leftName: 'Ashenford', rightName: 'Nighthollow', x: -11.6, z: -6.0, terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
   { leftName: 'Ironcrag', rightName: 'Dreadspire', x: -11.4, z: -11.8, terrain: 'citadel', isCapital: false, isControlPoint: true, camp: 'golems' },
-  { leftName: 'Coldpeak', rightName: 'Blackcrag', x: -11.4, z: -16.0, terrain: 'mountains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { leftName: 'Coldpeak', rightName: 'Blackcrag', x: -11.4, z: -16.0, terrain: 'mountains', isCapital: false, isControlPoint: false, camp: null },
 
   { leftName: 'Westmarch', rightName: 'Amberbay', x: -6.0, z: 13.0, terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { leftName: 'Gilded Vale', rightName: 'Emerald Glade', x: -6.0, z: 7.2, terrain: 'forest', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { leftName: 'Brightwater', rightName: 'Mossridge', x: -6.0, z: 1.8, terrain: 'plains', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { leftName: 'Gilded Vale', rightName: 'Emerald Glade', x: -6.0, z: 7.2, terrain: 'forest', isCapital: false, isControlPoint: false, camp: null },
+  { leftName: 'Brightwater', rightName: 'Mossridge', x: -6.0, z: 1.8, terrain: 'plains', isCapital: false, isControlPoint: false, camp: null },
   { leftName: 'Hammerfall', rightName: 'Voidspire', x: -6.0, z: -3.8, terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
-  { leftName: 'Northwatch', rightName: 'Stormpass', x: -6.0, z: -9.6, terrain: 'hills', isCapital: false, isControlPoint: false, camp: 'ogres' },
+  { leftName: 'Northwatch', rightName: 'Stormpass', x: -6.0, z: -9.6, terrain: 'hills', isCapital: false, isControlPoint: false, camp: null },
   { leftName: 'Frostpeak', rightName: 'Shadowmere', x: -6.0, z: -15.2, terrain: 'peaks', isCapital: false, isControlPoint: false, camp: null },
 ]
 
 const MIDDLE_SITE_SEEDS: MiddleSiteSeed[] = [
-  { name: 'Southwatch', z: 16.4, terrain: 'hills', isControlPoint: false, camp: 'ogres' },
-  { name: 'Suncoast', z: 12.8, terrain: 'plains', isControlPoint: false, camp: 'ogres' },
+  { name: 'Southwatch', z: 16.4, terrain: 'hills', isControlPoint: false, camp: null },
+  { name: 'Suncoast', z: 12.8, terrain: 'plains', isControlPoint: false, camp: null },
   { name: 'Titans Spine', z: 9.0, terrain: 'peaks', isControlPoint: false, camp: null },
   { name: 'Briarheart', z: 4.6, terrain: 'forest', isControlPoint: false, camp: 'golems' },
   { name: 'Crownreach', z: -0.8, terrain: 'citadel', isControlPoint: true, camp: 'dragon' },
@@ -206,7 +207,7 @@ const TERRAIN_ECONOMY: Record<
   mountains: { gold: 3, mana: 4, manpower: 1 },
   peaks: { gold: 0, mana: 1, manpower: 0 },
   marsh: { gold: 3, mana: 4, manpower: 2 },
-  citadel: { gold: 12, mana: 5, manpower: 7 },
+  citadel: { gold: 14, mana: 5, manpower: 7 },
 }
 
 export const createInitialFactions = (): Record<FactionId, Faction> => ({
@@ -370,15 +371,15 @@ export const createSquadFromMembers = (
   isGroup: boolean,
 ): Squad => {
   const stats = computeSquadStats(members)
-  const hero = members.find((m) => m.isHero) ?? null
+  const leader = pickGroupLeader(members)
   return {
     id,
     name,
     factionId,
     provinceId,
     members,
-    leaderId: hero ? hero.id : null,
-    isGroup: isGroup && hero !== null,
+    leaderId: leader ? leader.id : null,
+    isGroup: isGroup && (members.length >= 2 || leader !== null),
     hp: stats.maxHp,
     maxHp: stats.maxHp,
     org: stats.maxOrg,
@@ -553,15 +554,15 @@ export const createInitialGameState = (
     const groupName = isIronhold ? "Malakor's Host" : "Roland's Vanguard"
 
     const heroMembers: UnitMember[] = [
-      createUnitMember(`unit-${nextEntityId++}`, 'paladins', true, heroName, isIronhold ? 'Iron Sovereign' : 'Crown Champion'),
-      createUnitMember(`unit-${nextEntityId++}`, 'footmen', false),
-      createUnitMember(`unit-${nextEntityId++}`, 'footmen', false),
-      createUnitMember(`unit-${nextEntityId++}`, 'archers', false),
+      createUnitMember(`unit-${nextEntityId++}`, 'paladins', 2, heroName, isIronhold ? 'Iron Sovereign' : 'Crown Champion'),
+      createUnitMember(`unit-${nextEntityId++}`, 'footmen', 0),
+      createUnitMember(`unit-${nextEntityId++}`, 'footmen', 0),
+      createUnitMember(`unit-${nextEntityId++}`, 'archers', 0),
     ]
     const groupId = `sq-${nextEntityId++}`
     squads[groupId] = createSquadFromMembers(groupId, groupName, factionId, capital.id, heroMembers, true)
 
-    const scoutMember = createUnitMember(`unit-${nextEntityId++}`, 'knights', false)
+    const scoutMember = createUnitMember(`unit-${nextEntityId++}`, 'knights', 0)
     const scoutId = `sq-${nextEntityId++}`
     squads[scoutId] = createSquadFromMembers(scoutId, 'Knights', factionId, capital.id, [scoutMember], false)
   }
@@ -570,7 +571,7 @@ export const createInitialGameState = (
     if (prov.ownerId !== 'neutral' || !prov.campReward) continue
     const roster = NEUTRAL_CAMP_ROSTERS[prov.campReward.tier]
     if (!roster) continue
-    const members = roster.units.map((u) => createUnitMember(`unit-${nextEntityId++}`, u, false))
+    const members = roster.units.map((u) => createUnitMember(`unit-${nextEntityId++}`, u, 0))
     const sqId = `sq-${nextEntityId++}`
     squads[sqId] = createSquadFromMembers(sqId, roster.name, 'neutral', prov.id, members, false)
   }
@@ -593,7 +594,7 @@ export const createInitialGameState = (
       {
         id: 'evt-0',
         tick: 0,
-        text: `Truce active for ${Math.round((truceEndTick * 4) / 24)} days! Lead Roland's Vanguard, recruit units, and promote XP-full veterans into Heroes to form new Groups.`,
+        text: `Truce active for ${Math.round((truceEndTick * 4) / 24)} days! Lead Roland's Vanguard, recruit units, and earn ★–★★★ veterancy in combat.`,
         kind: 'recruit',
       },
     ],

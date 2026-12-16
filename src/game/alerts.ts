@@ -5,7 +5,7 @@ import {
   getProvinceSupplyLimit,
 } from './pathing'
 import type { GameState } from './types'
-import { MAX_HEROES, UNIT_TYPE_LIST, UNIT_TYPES, UPGRADE_DEFINITIONS } from './units'
+import { UNIT_TYPE_LIST, UNIT_TYPES, UPGRADE_DEFINITIONS } from './units'
 
 export type AlertSeverity = 'red' | 'yellow' | 'green'
 
@@ -17,7 +17,6 @@ export type AlertKind =
   | 'truce'
   | 'idle'
   | 'supply'
-  | 'promote'
   | 'recruit'
   | 'upgrade'
 
@@ -159,28 +158,6 @@ export const computeAlerts = (state: GameState): GameAlert[] => {
       count: unsuppliedSquads.length,
       squadIds: unsuppliedSquads.map((s) => s.id),
       provinceId: unsuppliedSquads[0].provinceId,
-    })
-  }
-
-  let heroCount = 0
-  for (const sq of playerSquads) {
-    for (const m of sq.members) {
-      if (m.isHero) heroCount += 1
-    }
-  }
-  const promotableSquads =
-    heroCount < MAX_HEROES
-      ? playerSquads.filter((sq) => sq.members.some((m) => !m.isHero && m.xp >= m.maxXp))
-      : []
-  if (promotableSquads.length > 0) {
-    alerts.push({
-      id: 'promote',
-      severity: 'green',
-      title: 'Hero Promotion Ready!',
-      body: `${promotableSquads.length} squad${promotableSquads.length === 1 ? '' : 's'} ha${promotableSquads.length === 1 ? 's' : 've'} a veteran at max XP ready to promote into a Hero (${heroCount}/${MAX_HEROES})!`,
-      count: promotableSquads.length,
-      squadIds: [promotableSquads[0].id],
-      provinceId: promotableSquads[0].provinceId,
     })
   }
 

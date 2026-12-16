@@ -7,11 +7,11 @@ import {
   buildProvinceUpgrade,
   cancelMoveOrder,
   detachMemberFromGroup,
+  formGroupFromFreeUnits,
   gatherFreeUnitsIntoGroup,
   getSquadWorldPosition,
   issueMoveOrder,
   joinGroup,
-  promoteUnitToHero,
   queueRecruitment,
   setFactionStance,
   toggleFortifyOrder,
@@ -323,9 +323,9 @@ export const App = () => {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  const handlePromoteMember = (squadId: string, memberId: string) => {
-    playSfx('conquest')
-    setGameState((prev) => promoteUnitToHero(prev, squadId, memberId))
+  const handleFormGroup = (provinceId: string) => {
+    playSfx('build')
+    setGameState((prev) => formGroupFromFreeUnits(prev, prev.playerFactionId, provinceId))
     setPlayerActionSeq((n) => n + 1)
   }
 
@@ -472,7 +472,7 @@ export const App = () => {
           setPlayerActionSeq((n) => n + 1)
         }}
         onSelectBattle={handleSelectBattle}
-        onPromoteMember={handlePromoteMember}
+        onFormGroup={handleFormGroup}
         onJoinGroup={handleJoinGroup}
         onGatherIntoGroup={handleGatherIntoGroup}
         onBuildUpgrade={handleBuildUpgrade}
@@ -518,7 +518,7 @@ export const App = () => {
           setPlayerActionSeq((n) => n + 1)
         }}
         onToggleFortify={handleToggleFortify}
-        onPromoteMember={handlePromoteMember}
+        onFormGroup={handleFormGroup}
         onJoinGroup={handleJoinGroup}
         onGatherIntoGroup={handleGatherIntoGroup}
         onDetachMember={handleDetachMember}

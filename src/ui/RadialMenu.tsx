@@ -2,12 +2,11 @@ import { useEffect, useState } from 'react'
 import {
   canRecruitInProvince,
   computeVisibleProvinces,
-  countFactionHeroes,
 } from '../game/simulation'
 import type { GameState, ProvinceUpgradeId, UnitTypeId } from '../game/types'
 import {
   MAX_GROUP_SIZE,
-  MAX_HEROES,
+  MIN_LEADER_STARS,
   TERRAIN_MODIFIERS,
   UNIT_TYPE_LIST,
   UNIT_TYPES,
@@ -38,7 +37,7 @@ type RadialMenuProps = {
   onToggleFortify: (squadIds: string[]) => void
   onCancelMove: (squadIds: string[]) => void
   onSelectBattle: (battleId: string) => void
-  onPromoteMember: (squadId: string, memberId: string) => void
+  onFormGroup: (provinceId: string) => void
   onJoinGroup: (soloSquadId: string, targetGroupId: string) => void
   onGatherIntoGroup: (groupId: string) => void
   onBuildUpgrade: (provinceId: string, upgradeId: ProvinceUpgradeId) => void
@@ -56,7 +55,7 @@ export const RadialMenu = ({
   onToggleFortify,
   onCancelMove,
   onSelectBattle,
-  onPromoteMember,
+  onFormGroup,
   onJoinGroup,
   onGatherIntoGroup,
   onBuildUpgrade,
@@ -137,19 +136,6 @@ export const RadialMenu = ({
     }
 
     if (selectedSquads.length === 1 && movableIds.length === 1) {
-      const heroCount = countFactionHeroes(state, state.playerFactionId)
-      const promotable = primary.members.find((m) => !m.isHero && m.xp >= m.maxXp)
-      if (promotable && heroCount < MAX_HEROES) {
-        actions.push({
-          key: 'promote',
-          label: '★ Hero',
-          sublabel: `${heroCount}/${MAX_HEROES}`,
-          icon: 'paladins',
-          gold: true,
-          onClick: () => onPromoteMember(primary.id, promotable.id),
-        })
-      }
-
       if (primary.isGroup && primary.members.length < MAX_GROUP_SIZE) {
         const freeNearby = Object.values(state.squads).filter(
           (s) =>
@@ -174,6 +160,26 @@ export const RadialMenu = ({
       }
 
       if (!primary.isGroup) {
+        const freeInProv = Object.values(state.squads).filter(
+          (s) =>
+            s.factionId === state.playerFactionId &&
+            !s.isGroup &&
+            s.provinceId === primary.provinceId &&
+            s.status !== 'fighting' &&
+            s.status !== 'retreating',
+        )
+        const canFormNewGroup =
+          freeInProv.length >= 2 || (primary.members[0]?.stars ?? 0) >= MIN_LEADER_STARS
+        if (canFormNewGroup) {
+          actions.push({
+            key: 'form-group',
+            label: '+ New Grp',
+            sublabel: `${Math.min(MAX_GROUP_SIZE, freeInProv.length)}u`,
+            icon: 'paladins',
+            gold: true,
+            onClick: () => onFormGroup(primary.provinceId),
+          })
+        }
         const joinTarget = Object.values(state.squads).find(
           (g) =>
             g.id !== primary.id &&

@@ -11,15 +11,14 @@ import {
   computeEdgeMoveCost,
   computeSuppliedProvinces,
   computeVisibleProvinces,
-  countFactionHeroes,
   detachMemberFromGroup,
   findProvincePath,
+  formGroupFromFreeUnits,
   gatherFreeUnitsIntoGroup,
   getProvinceSupplyLimit,
   HALFWAY_THRESHOLD,
   issueMoveOrder,
   joinGroup,
-  promoteUnitToHero,
   queueRecruitment,
   ROAD_MOVE_COST,
   setFactionStance,
@@ -28,11 +27,13 @@ import {
 } from './simulation'
 import {
   computeSquadFortifyBonus,
+  computeStarsForXp,
   createUnitMember,
-  HERO_XP_THRESHOLD,
   isSquadFlying,
   MAX_GROUP_SIZE,
-  MAX_HEROES,
+  MIN_LEADER_STARS,
+  pickGroupLeader,
+  STAR_XP_THRESHOLDS,
   TERRAIN_MODIFIERS,
 } from './units'
 
@@ -325,7 +326,7 @@ describe('halfway combat simulation', () => {
   it('supports flying Gryphon Riders, supply cut-offs, province upgrades, stances, and 120-tick stability', () => {
     let state = createInitialGameState(1042, 'standard')
 
-    const skywingMembers = [createUnitMember('g1', 'gryphons', false)]
+    const skywingMembers = [createUnitMember('g1', 'gryphons', 0)]
     expect(isSquadFlying(skywingMembers)).toBe(true)
 
     const valoriaProv = Object.values(state.provinces).find(
@@ -480,27 +481,36 @@ describe('halfway combat simulation', () => {
     expect(state.squads[heroGroup.id].hp).toBeLessThan(heroGroup.maxHp)
   })
 
-  it('recruits individual units, joins/detaches from Hero groups, and promotes XP-full veterans into new Heroes', () => {
+  it('recruits individual units, joins/detaches/forms Groups, and auto-elects strongest 2-star+ leader', () => {
     let state = createInitialGameState(1042)
     const valenhold = Object.values(state.provinces).find((p) => p.ownerId === 'valoria' && p.isCapital)!
     const heroGroup = Object.values(state.squads).find((s) => s.factionId === 'valoria' && s.isGroup)!
     const soloKnight = Object.values(state.squads).find((s) => s.factionId === 'valoria' && !s.isGroup)!
     expect(heroGroup.leaderId).not.toBeNull()
-    expect(heroGroup.members.some((m) => m.isHero)).toBe(true)
+    expect(heroGroup.members.some((m) => m.stars >= MIN_LEADER_STARS)).toBe(true)
+
+    const blockedSingle = formGroupFromFreeUnits(state, 'valoria', valenhold.id)
+    expect(Object.values(blockedSingle.squads).filter((s) => s.factionId === 'valoria' && s.isGroup)).toHaveLength(1)
 
     const initialMemberCount = heroGroup.members.length
     state = joinGroup(state, soloKnight.id, heroGroup.id)
     expect(state.squads[soloKnight.id]).toBeUndefined()
     expect(state.squads[heroGroup.id].members.length).toBe(initialMemberCount + 1)
 
-    const detachable = state.squads[heroGroup.id].members.find((m) => !m.isHero)!
+    const detachable = state.squads[heroGroup.id].members.find((m) => m.stars < MIN_LEADER_STARS)!
     state = detachMemberFromGroup(state, heroGroup.id, detachable.id)
     expect(state.squads[heroGroup.id].members.length).toBe(initialMemberCount)
 
     const detachedSq = Object.values(state.squads).find(
       (s) => s.factionId === 'valoria' && !s.isGroup,
     )!
-    const veteranMember = { ...detachedSq.members[0], xp: HERO_XP_THRESHOLD }
+    const veteranMember = {
+      ...detachedSq.members[0],
+      name: 'Sir Aldric',
+      xp: STAR_XP_THRESHOLDS[2],
+      maxXp: STAR_XP_THRESHOLDS[3],
+      stars: 2 as const,
+    }
     state = {
       ...state,
       squads: {
@@ -508,14 +518,14 @@ describe('halfway combat simulation', () => {
         [detachedSq.id]: { ...detachedSq, members: [veteranMember] },
       },
     }
-    expect(computeAlerts(state).some((a) => a.id === 'promote')).toBe(true)
 
-    state = promoteUnitToHero(state, detachedSq.id, veteranMember.id)
-    const promotedGroup = state.squads[detachedSq.id]
-    expect(promotedGroup.isGroup).toBe(true)
-    expect(promotedGroup.leaderId).toBe(veteranMember.id)
-    expect(promotedGroup.members[0].isHero).toBe(true)
-    expect(promotedGroup.maxHp).toBeGreaterThan(detachedSq.maxHp)
+    state = formGroupFromFreeUnits(state, 'valoria', valenhold.id)
+    const formedGroup = Object.values(state.squads).find(
+      (s) => s.factionId === 'valoria' && s.isGroup && s.id !== heroGroup.id,
+    )!
+    expect(formedGroup).toBeDefined()
+    expect(formedGroup.leaderId).toBe(veteranMember.id)
+    expect(formedGroup.name).toContain('Sir Aldric')
 
     const beforeQueueLen = state.recruitmentQueue.length
     state = queueRecruitment(state, 'valoria', 'footmen', valenhold.id)
@@ -527,12 +537,12 @@ describe('halfway combat simulation', () => {
     expect(state.recruitmentQueue[beforeQueueLen].ticksRemaining).toBe(firstTicksBefore - 1)
     expect(state.recruitmentQueue[beforeQueueLen + 1].ticksRemaining).toBe(secondTicksBefore)
 
-    const transferable = state.squads[heroGroup.id].members.find((m) => !m.isHero)!
+    const transferable = state.squads[heroGroup.id].members.find((m) => m.id !== heroGroup.leaderId)!
     const countBeforeFrom = state.squads[heroGroup.id].members.length
-    const countBeforeTo = state.squads[promotedGroup.id].members.length
-    state = transferMemberBetweenGroups(state, heroGroup.id, transferable.id, promotedGroup.id)
+    const countBeforeTo = state.squads[formedGroup.id].members.length
+    state = transferMemberBetweenGroups(state, heroGroup.id, transferable.id, formedGroup.id)
     expect(state.squads[heroGroup.id].members.length).toBe(countBeforeFrom - 1)
-    expect(state.squads[promotedGroup.id].members.length).toBe(countBeforeTo + 1)
+    expect(state.squads[formedGroup.id].members.length).toBe(countBeforeTo + 1)
   })
 
   it('reveals controlled provinces and immediate neighbors under Fog of War while shrouding distant enemy territory', () => {
@@ -812,7 +822,7 @@ describe('halfway combat simulation', () => {
     expect(recall).toBeDefined()
   })
 
-  it('enforces MAX_HEROES cap, gathers free units into a Hero Group, regenerates neutral camps, and slows shaken morale recovery', () => {
+  it('gathers free units, enforces 2-star leader eligibility, regenerates neutral camps, and slows shaken morale recovery', () => {
     let state = createInitialGameState(1042, 'standard', 0)
     const valGroup = Object.values(state.squads).find(
       (s) => s.factionId === 'valoria' && s.isGroup,
@@ -821,24 +831,17 @@ describe('halfway combat simulation', () => {
     state = gatherFreeUnitsIntoGroup(state, valGroup.id)
     expect(state.squads[valGroup.id].members.length).toBe(Math.min(MAX_GROUP_SIZE, beforeCount + 1))
 
-    const groupWithVeterans = state.squads[valGroup.id]
-    state = {
-      ...state,
-      squads: {
-        ...state.squads,
-        [valGroup.id]: {
-          ...groupWithVeterans,
-          members: groupWithVeterans.members.map((m) =>
-            m.isHero ? m : { ...m, xp: HERO_XP_THRESHOLD },
-          ),
-        },
-      },
-    }
-
-    for (const m of state.squads[valGroup.id].members.filter((u) => !u.isHero)) {
-      state = promoteUnitToHero(state, valGroup.id, m.id)
-    }
-    expect(countFactionHeroes(state, 'valoria')).toBe(MAX_HEROES)
+    expect(computeStarsForXp(0)).toBe(0)
+    expect(computeStarsForXp(STAR_XP_THRESHOLDS[1])).toBe(1)
+    expect(computeStarsForXp(STAR_XP_THRESHOLDS[2])).toBe(2)
+    expect(computeStarsForXp(STAR_XP_THRESHOLDS[3])).toBe(3)
+    expect(pickGroupLeader([createUnitMember('u1', 'footmen', 1)])).toBeNull()
+    expect(
+      pickGroupLeader([
+        createUnitMember('u1', 'footmen', 2, 'Sir Aldric'),
+        createUnitMember('u2', 'paladins', 3, 'Lady Seraphina'),
+      ])?.id,
+    ).toBe('u2')
 
     const neutralSq = Object.values(state.squads).find((s) => s.factionId === 'neutral')!
     const woundedNeutralHp = Math.round(neutralSq.maxHp * 0.5)
@@ -856,6 +859,6 @@ describe('halfway combat simulation', () => {
     const next = advanceTick(state)
     expect(next.squads[neutralSq.id].hp).toBeGreaterThan(woundedNeutralHp)
     expect(next.squads[neutralSq.id].org).toBeGreaterThan(woundedNeutralOrg)
-    expect(next.squads[shakenHeroSq.id].org - 5).toBeLessThan(1.0)
+    expect(next.squads[shakenHeroSq.id].org - 5).toBeLessThan(1.2)
   })
 })

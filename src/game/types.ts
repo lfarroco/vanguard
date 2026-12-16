@@ -62,8 +62,8 @@ export type UnitMember = {
   unitType: UnitTypeId
   xp: number
   maxXp: number
-  isHero: boolean
-  heroTitle?: string
+  stars: 0 | 1 | 2 | 3
+  title?: string
 }
 
 export type SquadStats = {

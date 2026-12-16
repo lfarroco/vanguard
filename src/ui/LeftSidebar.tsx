@@ -5,7 +5,6 @@ import {
   computeAttritionRate,
   computeSuppliedProvinces,
   computeVisibleProvinces,
-  countFactionHeroes,
   getProvinceSupplyLimit,
   HALFWAY_THRESHOLD,
 } from '../game/simulation'
@@ -22,9 +21,11 @@ import {
   computeMaxFortifyBonus,
   computeSquadFortifyBonus,
   computeSquadStats,
+  formatStars,
   isSquadFlying,
   MAX_GROUP_SIZE,
-  MAX_HEROES,
+  MIN_LEADER_STARS,
+  pickGroupLeader,
   TERRAIN_MODIFIERS,
   UNIT_TYPE_LIST,
   UNIT_TYPES,
@@ -46,7 +47,7 @@ type LeftSidebarProps = {
   onSelectSquad: (squadId: string, additive: boolean) => void
   onCancelMove: (squadId: string) => void
   onToggleFortify: (squadIds: string[]) => void
-  onPromoteMember: (squadId: string, memberId: string) => void
+  onFormGroup: (provinceId: string) => void
   onJoinGroup: (soloSquadId: string, targetGroupId: string) => void
   onGatherIntoGroup: (groupId: string) => void
   onDetachMember: (groupId: string, memberId: string) => void
@@ -73,7 +74,7 @@ export const LeftSidebar = ({
   onSelectSquad,
   onCancelMove,
   onToggleFortify,
-  onPromoteMember,
+  onFormGroup,
   onJoinGroup,
   onGatherIntoGroup,
   onDetachMember,
@@ -113,8 +114,6 @@ export const LeftSidebar = ({
   }
 
   const player = state.factions[state.playerFactionId]
-  const playerHeroCount = countFactionHeroes(state, state.playerFactionId)
-  const underHeroCap = playerHeroCount < MAX_HEROES
   const squads = selectedSquadIds.map((id) => state.squads[id]).filter(Boolean)
   const selectedProv = selectedProvinceId ? state.provinces[selectedProvinceId] : null
   const capitalProv = Object.values(state.provinces).find(
@@ -368,18 +367,12 @@ export const LeftSidebar = ({
                   {primarySq.isGroup ? `Group Roster (${primarySq.members.length}/${MAX_GROUP_SIZE})` : 'Unit'}
                 </div>
                 {primarySq.members.map((m) => {
-                  const xpPct = Math.round((m.xp / Math.max(1, m.maxXp)) * 100)
-                  const canPromote =
-                    isPlayerSquad &&
-                    underHeroCap &&
-                    !m.isHero &&
-                    m.xp >= m.maxXp &&
-                    primarySq.status !== 'fighting' &&
-                    primarySq.status !== 'retreating'
+                  const isLeader = primarySq.leaderId === m.id
+                  const isMaxStars = m.stars >= 3
+                  const xpPct = isMaxStars ? 100 : Math.round((m.xp / Math.max(1, m.maxXp)) * 100)
                   const canDetach =
                     isPlayerSquad &&
                     primarySq.isGroup &&
-                    !m.isHero &&
                     primarySq.members.length > 1 &&
                     primarySq.status !== 'fighting' &&
                     primarySq.status !== 'retreating'
@@ -392,53 +385,39 @@ export const LeftSidebar = ({
                         gap: 6,
                         padding: '4px 6px',
                         borderRadius: 4,
-                        background: m.isHero ? 'rgba(180, 130, 30, 0.16)' : '#1a1815',
-                        border: `1px solid ${m.isHero ? '#c9a24b' : `${UNIT_TYPES[m.unitType].color}55`}`,
+                        background: isLeader ? 'rgba(180, 130, 30, 0.16)' : '#1a1815',
+                        border: `1px solid ${isLeader ? '#c9a24b' : `${UNIT_TYPES[m.unitType].color}55`}`,
                       }}
                     >
                       <GameIcon id={m.unitType} size={22} rounded={3} />
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, fontWeight: 700 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, fontWeight: 700, gap: 4 }}>
                           <span
                             style={{
-                              color: m.isHero ? '#fef08a' : '#e2e8f0',
+                              color: isLeader ? '#fef08a' : '#e2e8f0',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
                               whiteSpace: 'nowrap',
                             }}
                           >
-                            {m.isHero ? `♛ ${m.name}` : m.name}
+                            {isLeader ? `♛ ${m.name}` : m.name}
                           </span>
-                          {m.isHero ? (
-                            <span style={{ color: '#facc15', fontSize: 9.5 }}>HERO</span>
-                          ) : (
-                            <span style={{ color: canPromote ? '#facc15' : '#94a3b8', fontSize: 9.5 }}>
-                              {m.xp}/{m.maxXp} XP
-                            </span>
-                          )}
+                          <span style={{ color: m.stars > 0 ? '#facc15' : '#94a3b8', fontSize: 9.5, flexShrink: 0 }}>
+                            {m.stars > 0 ? `${formatStars(m.stars)} ` : ''}
+                            {isMaxStars ? 'MAX' : `${m.xp}/${m.maxXp}`}
+                          </span>
                         </div>
-                        {!m.isHero && (
-                          <div className="bar-track" style={{ height: 3, marginTop: 2 }}>
-                            <div
-                              className="bar-fill"
-                              style={{
-                                width: `${xpPct}%`,
-                                background: canPromote ? '#facc15' : '#a855f7',
-                              }}
-                            />
-                          </div>
-                        )}
+                        <div className="bar-track" style={{ height: 3, marginTop: 2 }}>
+                          <div
+                            className="bar-fill"
+                            style={{
+                              width: `${xpPct}%`,
+                              background: isMaxStars ? '#facc15' : '#a855f7',
+                            }}
+                          />
+                        </div>
                       </div>
-                      {canPromote && (
-                        <button
-                          className="btn btn-gold"
-                          style={{ padding: '2px 6px', fontSize: 9.5 }}
-                          onClick={() => onPromoteMember(primarySq.id, m.id)}
-                        >
-                          ★ Hero
-                        </button>
-                      )}
-                      {!canPromote && canDetach && (
+                      {canDetach && (
                         <button
                           className="btn"
                           style={{ padding: '2px 5px', fontSize: 9.5 }}
@@ -798,8 +777,30 @@ export const LeftSidebar = ({
                             border: `1px dashed ${dropZoneId === 'free' ? '#facc15' : '#574a35'}`,
                           }}
                         >
-                          <div style={{ fontSize: 9.5, color: '#c4b8a1', fontWeight: 700, textAlign: 'center', letterSpacing: '0.04em' }}>
-                            == Free units ==
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                            <span style={{ fontSize: 9.5, color: '#c4b8a1', fontWeight: 700, letterSpacing: '0.04em' }}>
+                              == Free units ==
+                            </span>
+                            {(() => {
+                              const movableFree = friendlyFree.filter(
+                                (s) => s.status !== 'fighting' && s.status !== 'retreating',
+                              )
+                              const canForm =
+                                movableFree.length >= 2 ||
+                                movableFree.some(
+                                  (s) => (s.members[0]?.stars ?? 0) >= MIN_LEADER_STARS,
+                                )
+                              if (!canForm) return null
+                              return (
+                                <button
+                                  className="btn btn-gold"
+                                  style={{ padding: '1px 6px', fontSize: 9 }}
+                                  onClick={() => onFormGroup(selectedProv.id)}
+                                >
+                                  + New Group
+                                </button>
+                              )
+                            })()}
                           </div>
                           {friendlyFree.length === 0 ? (
                             <div style={{ fontSize: 9.5, color: '#64748b', textAlign: 'center', padding: '2px 0' }}>
@@ -809,8 +810,6 @@ export const LeftSidebar = ({
                             friendlyFree.map((sq) => {
                               const m = sq.members[0]
                               const canMove = sq.status !== 'fighting' && sq.status !== 'retreating'
-                              const canPromote =
-                                canMove && underHeroCap && m && !m.isHero && m.xp >= m.maxXp
                               const firstOpenGroup = canMove
                                 ? friendlyGroups.find(
                                     (g) =>
@@ -863,22 +862,9 @@ export const LeftSidebar = ({
                                         + Grp
                                       </button>
                                     )}
-                                    {canPromote && m ? (
-                                      <button
-                                        className="btn btn-gold"
-                                        style={{ padding: '1px 5px', fontSize: 9 }}
-                                        onClick={(e) => {
-                                          e.stopPropagation()
-                                          onPromoteMember(sq.id, m.id)
-                                        }}
-                                      >
-                                        ★ Hero
-                                      </button>
-                                    ) : (
-                                      <span style={{ fontSize: 9.5, color: '#94a3b8' }}>
-                                        {m ? `${m.xp}/${m.maxXp}xp` : ''}
-                                      </span>
-                                    )}
+                                    <span style={{ fontSize: 9.5, color: m && m.stars > 0 ? '#facc15' : '#94a3b8' }}>
+                                      {m ? (m.stars >= 3 ? '★★★' : `${formatStars(m.stars)} ${m.xp}/${m.maxXp}`) : ''}
+                                    </span>
                                   </span>
                                 </div>
                               )
@@ -888,8 +874,13 @@ export const LeftSidebar = ({
                       )}
 
                       {friendlyGroups.map((grp) => {
-                        const hero = grp.members.find((m) => m.isHero)
-                        const regulars = grp.members.filter((m) => !m.isHero)
+                        const leader = pickGroupLeader(grp.members)
+                        const sortedMembers = [...grp.members].sort((a, b) => {
+                          if (a.id === leader?.id) return -1
+                          if (b.id === leader?.id) return 1
+                          if (b.stars !== a.stars) return b.stars - a.stars
+                          return b.xp - a.xp
+                        })
                         const canAccept =
                           grp.status !== 'fighting' &&
                           grp.status !== 'retreating' &&
@@ -931,11 +922,13 @@ export const LeftSidebar = ({
                                 }}
                                 onClick={(e) => onSelectSquad(grp.id, e.shiftKey)}
                               >
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#fef08a', fontWeight: 700 }}>
-                                  <GameIcon id={hero ? hero.unitType : squadIconId(grp)} size={16} />
-                                  {hero ? hero.name : grp.name} ★
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#fef08a', fontWeight: 700, minWidth: 0 }}>
+                                  <GameIcon id={leader ? leader.unitType : squadIconId(grp)} size={16} />
+                                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {leader ? `${leader.name} ${formatStars(leader.stars)}` : grp.name}
+                                  </span>
                                 </span>
-                                <span style={{ color: '#facc15', fontSize: 9.5 }}>
+                                <span style={{ color: '#facc15', fontSize: 9.5, flexShrink: 0 }}>
                                   {grp.members.length}/{MAX_GROUP_SIZE}
                                 </span>
                               </button>
@@ -956,9 +949,12 @@ export const LeftSidebar = ({
                                 )}
                             </div>
 
-                            {regulars.map((m) => {
-                              const canDrag = grp.status !== 'fighting' && grp.status !== 'retreating'
-                              const canPromote = canDrag && underHeroCap && m.xp >= m.maxXp
+                            {sortedMembers.map((m) => {
+                              const isLeader = leader?.id === m.id
+                              const canDrag =
+                                grp.status !== 'fighting' &&
+                                grp.status !== 'retreating' &&
+                                grp.members.length > 1
                               return (
                                 <div
                                   key={m.id}
@@ -978,30 +974,22 @@ export const LeftSidebar = ({
                                     marginLeft: 8,
                                     padding: '2px 6px',
                                     borderRadius: 3,
-                                    background: '#171512',
-                                    border: '1px solid #3f3628',
+                                    background: isLeader ? 'rgba(180, 130, 30, 0.14)' : '#171512',
+                                    border: `1px solid ${isLeader ? '#9c7a3c' : '#3f3628'}`,
                                     cursor: canDrag ? 'grab' : 'default',
                                     fontSize: 10,
                                   }}
                                 >
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
                                     <GameIcon id={m.unitType} size={15} />
-                                    <span style={{ color: '#e2e8f0' }}>{m.name}</span>
+                                    <span style={{ color: isLeader ? '#fef08a' : '#e2e8f0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                      {isLeader ? `♛ ${m.name}` : m.name}
+                                    </span>
                                   </span>
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                                    {canPromote ? (
-                                      <button
-                                        className="btn btn-gold"
-                                        style={{ padding: '1px 5px', fontSize: 9 }}
-                                        onClick={() => onPromoteMember(grp.id, m.id)}
-                                      >
-                                        ★ Hero
-                                      </button>
-                                    ) : (
-                                      <span style={{ fontSize: 9, color: '#94a3b8' }}>
-                                        {m.xp}/{m.maxXp}xp
-                                      </span>
-                                    )}
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                                    <span style={{ fontSize: 9, color: m.stars > 0 ? '#facc15' : '#94a3b8' }}>
+                                      {m.stars >= 3 ? '★★★' : `${formatStars(m.stars)} ${m.xp}/${m.maxXp}`}
+                                    </span>
                                     {canDrag && (
                                       <button
                                         className="btn"

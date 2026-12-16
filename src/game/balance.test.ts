@@ -24,8 +24,8 @@ const simMatchup = (
       ownerId: 'ironhold' as const,
     },
   }
-  const atkMembers = atkUnits.map((u, i) => createUnitMember(`a-${i}`, u, false))
-  const defMembers = defUnits.map((u, i) => createUnitMember(`d-${i}`, u, false))
+  const atkMembers = atkUnits.map((u, i) => createUnitMember(`a-${i}`, u, 0))
+  const defMembers = defUnits.map((u, i) => createUnitMember(`d-${i}`, u, 0))
   const atkSq = createSquadFromMembers('atk', 'Atk', 'valoria', provId, atkMembers, false)
   const defSq = createSquadFromMembers('def', 'Def', 'ironhold', provId, defMembers, false)
   let squads = { atk: atkSq, def: defSq }

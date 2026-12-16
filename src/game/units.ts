@@ -263,7 +263,7 @@ export const NEUTRAL_CAMP_ROSTERS: Record<CampTier, { name: string; units: UnitT
   bandits: { name: 'Bandit Gang', units: ['bandits', 'bandits', 'bandits'] },
   ogres: { name: 'Ogre Warband', units: ['ogres', 'ogres', 'ogres'] },
   golems: { name: 'Runic Golems', units: ['golems', 'golems', 'golems'] },
-  dragon: { name: 'Elder Dragon', units: ['golems', 'dragon', 'dragon'] },
+  dragon: { name: 'Elder Dragon', units: ['golems', 'dragon'] },
 }
 
 export const STANCE_DEFINITIONS: Record<
@@ -506,8 +506,45 @@ export const computeSquadFortifyBonus = (
 }
 
 export const MAX_GROUP_SIZE = 6
-export const MAX_HEROES = 4
-export const HERO_XP_THRESHOLD = 100
+export const MIN_LEADER_STARS = 2
+export const STAR_XP_THRESHOLDS = [0, 80, 180, 320] as const
+export const MAX_UNIT_XP = 320
+export const STAR_STAT_MULT: Record<0 | 1 | 2 | 3, number> = {
+  0: 1.0,
+  1: 1.08,
+  2: 1.16,
+  3: 1.25,
+}
+
+export const computeStarsForXp = (xp: number): 0 | 1 | 2 | 3 => {
+  if (xp >= STAR_XP_THRESHOLDS[3]) return 3
+  if (xp >= STAR_XP_THRESHOLDS[2]) return 2
+  if (xp >= STAR_XP_THRESHOLDS[1]) return 1
+  return 0
+}
+
+export const getNextStarXp = (stars: 0 | 1 | 2 | 3): number => {
+  if (stars === 0) return STAR_XP_THRESHOLDS[1]
+  if (stars === 1) return STAR_XP_THRESHOLDS[2]
+  return STAR_XP_THRESHOLDS[3]
+}
+
+export const formatStars = (stars: 0 | 1 | 2 | 3): string =>
+  stars > 0 ? '★'.repeat(stars) : ''
+
+export const pickGroupLeader = (members: UnitMember[]): UnitMember | null => {
+  const eligible = members.filter((m) => m.stars >= MIN_LEADER_STARS)
+  if (eligible.length === 0) return null
+  return eligible.reduce((best, cur) => {
+    if (cur.stars !== best.stars) return cur.stars > best.stars ? cur : best
+    if (cur.xp !== best.xp) return cur.xp > best.xp ? cur : best
+    const curDef = UNIT_TYPES[cur.unitType]
+    const bestDef = UNIT_TYPES[best.unitType]
+    const curPower = curDef.maxHp + curDef.meleeAttack + curDef.arcaneAttack
+    const bestPower = bestDef.maxHp + bestDef.meleeAttack + bestDef.arcaneAttack
+    return curPower > bestPower ? cur : best
+  })
+}
 
 const VALORIA_HERO_NAMES = [
   'Sir Aldric',
@@ -576,17 +613,17 @@ export const generateHeroIdentity = (
 export const createUnitMember = (
   id: string,
   unitType: UnitTypeId,
-  isHero = false,
+  stars: 0 | 1 | 2 | 3 = 0,
   customName?: string,
-  heroTitle?: string,
+  title?: string,
 ): UnitMember => ({
   id,
   name: customName ?? UNIT_TYPES[unitType].name,
   unitType,
-  xp: isHero ? HERO_XP_THRESHOLD : 0,
-  maxXp: HERO_XP_THRESHOLD,
-  isHero,
-  heroTitle,
+  xp: STAR_XP_THRESHOLDS[stars],
+  maxXp: getNextStarXp(stars),
+  stars,
+  title,
 })
 
 export const isSquadFlying = (members: UnitMember[]): boolean => {
@@ -626,21 +663,18 @@ export const computeSquadStats = (members: UnitMember[]): SquadStats => {
 
   for (const m of members) {
     const def = UNIT_TYPES[m.unitType]
-    const hpMult = m.isHero ? 1.35 : 1.0
-    const atkMult = m.isHero ? 1.3 : 1.0
-    const defMult = m.isHero ? 1.25 : 1.0
-    const orgMult = m.isHero ? 1.25 : 1.0
+    const mult = STAR_STAT_MULT[m.stars]
 
     counts[m.unitType] += 1
     unitCount += 1
-    maxHp += def.maxHp * hpMult
-    orgSum += def.maxOrg * orgMult
-    meleeAttack += def.meleeAttack * atkMult
-    arcaneAttack += def.arcaneAttack * atkMult
-    defense += def.defense * defMult
-    breakthrough += def.breakthrough * atkMult
+    maxHp += def.maxHp * mult
+    orgSum += def.maxOrg * mult
+    meleeAttack += def.meleeAttack * mult
+    arcaneAttack += def.arcaneAttack * mult
+    defense += def.defense * mult
+    breakthrough += def.breakthrough * mult
     minSpeed = Math.min(minSpeed, def.speed)
-    siegePower += def.siegePower * (m.isHero ? 1.2 : 1.0)
+    siegePower += def.siegePower * (m.stars >= 2 ? 1.15 : 1.0)
     goldCost += def.goldCost
     manaCost += def.manaCost
     manpowerCost += def.manpowerCost
