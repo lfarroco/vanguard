@@ -130,7 +130,16 @@ export const findProvincePath = (
       if (!Number.isFinite(stepCost)) continue
       let transitPenalty = 0
       if (moverFactionId && neighborId !== goalId && nProv && nProv.ownerId !== moverFactionId) {
-        if (nProv.campReward || nProv.ownerId !== 'neutral') {
+        if (nProv.campReward) {
+          transitPenalty =
+            nProv.campReward.tier === 'dragon'
+              ? 45
+              : nProv.campReward.tier === 'golems'
+                ? 22
+                : nProv.campReward.tier === 'ogres'
+                  ? 14
+                  : 12
+        } else if (nProv.ownerId !== 'neutral') {
           transitPenalty = 12
         } else {
           transitPenalty = 2.5

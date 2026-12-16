@@ -120,16 +120,23 @@ export const planAiActions = (state: GameState): AiAction[] => {
     }
     const mergedSoloIds = new Set<string>()
     const remainingSolosByProv = new Map<string, Squad[]>()
+    const earlyScoutPhase = state.tick < Math.min(45, state.truceEndTick)
     for (const sq of factionSquads) {
       if (sq.isGroup || sq.status !== 'idle') continue
+      const isFastScout =
+        earlyScoutPhase &&
+        sq.members.length === 1 &&
+        (sq.members[0].unitType === 'knights' || sq.members[0].unitType === 'gryphons')
       const candidateGroups = groupsByProv.get(sq.provinceId) ?? []
-      const targetGroup = candidateGroups.find(
-        (g) => g.members.length + sq.members.length <= MAX_GROUP_SIZE,
-      )
+      const targetGroup = isFastScout
+        ? undefined
+        : candidateGroups.find(
+            (g) => g.members.length + sq.members.length <= MAX_GROUP_SIZE,
+          )
       if (targetGroup) {
         actions.push({ type: 'join', soloSquadId: sq.id, targetGroupId: targetGroup.id })
         mergedSoloIds.add(sq.id)
-      } else {
+      } else if (!isFastScout) {
         const list = remainingSolosByProv.get(sq.provinceId) ?? []
         list.push(sq)
         remainingSolosByProv.set(sq.provinceId, list)
@@ -217,9 +224,10 @@ export const planAiActions = (state: GameState): AiAction[] => {
       availMp -= def.manpowerCost
     }
 
-    if (!savingForRecruit && availGold >= 180) {
+    if (!savingForRecruit && availGold >= 135) {
       const citadelWithoutMarket = recruitHubs.find((p) => !p.hasMarket)
       const provWithoutMarket = citadelWithoutMarket ?? ownedProvs.find((p) => !p.hasMarket)
+      const citadelWithoutSpire = recruitHubs.find((p) => !p.hasSpire)
       const borderWithoutFort = ownedProvs.find(
         (p) =>
           !p.hasFort &&
@@ -227,14 +235,25 @@ export const planAiActions = (state: GameState): AiAction[] => {
             p.isControlPoint ||
             p.neighbors.some((nId) => state.provinces[nId]?.ownerId !== factionId)),
       )
-      if (provWithoutMarket && availGold >= UPGRADE_DEFINITIONS.market.goldCost + 85) {
+      if (provWithoutMarket && availGold >= UPGRADE_DEFINITIONS.market.goldCost + 25) {
         actions.push({
           type: 'upgrade',
           factionId,
           provinceId: provWithoutMarket.id,
           upgradeId: 'market',
         })
-      } else if (borderWithoutFort && availGold >= UPGRADE_DEFINITIONS.fort.goldCost + 95) {
+      } else if (
+        citadelWithoutSpire &&
+        availGold >= UPGRADE_DEFINITIONS.spire.goldCost + 35 &&
+        availMana >= UPGRADE_DEFINITIONS.spire.manaCost
+      ) {
+        actions.push({
+          type: 'upgrade',
+          factionId,
+          provinceId: citadelWithoutSpire.id,
+          upgradeId: 'spire',
+        })
+      } else if (borderWithoutFort && availGold >= UPGRADE_DEFINITIONS.fort.goldCost + 45) {
         actions.push({
           type: 'upgrade',
           factionId,
@@ -305,18 +324,40 @@ export const planAiActions = (state: GameState): AiAction[] => {
       }
 
       if (!sq.isGroup) {
-        const needyGroup = factionSquads.find(
-          (g) =>
-            g.isGroup &&
-            g.members.length < MAX_GROUP_SIZE &&
-            g.provinceId !== sq.provinceId &&
-            g.status !== 'fighting' &&
-            g.status !== 'retreating',
-        )
-        if (needyGroup) {
-          plannedMoves.set(sq.id, needyGroup.provinceId)
-          actions.push({ type: 'move', squadId: sq.id, targetProvinceId: needyGroup.provinceId })
-          continue
+        const isFastEarlyScout =
+          earlyScoutPhase &&
+          sq.members.length === 1 &&
+          (sq.members[0].unitType === 'knights' || sq.members[0].unitType === 'gryphons')
+        if (!isFastEarlyScout) {
+          const needyGroup = factionSquads.find(
+            (g) =>
+              g.isGroup &&
+              g.members.length < MAX_GROUP_SIZE &&
+              g.provinceId !== sq.provinceId &&
+              g.status !== 'fighting' &&
+              g.status !== 'retreating',
+          )
+          if (needyGroup) {
+            plannedMoves.set(sq.id, needyGroup.provinceId)
+            actions.push({ type: 'move', squadId: sq.id, targetProvinceId: needyGroup.provinceId })
+            continue
+          }
+          const otherSolo = factionSquads.find(
+            (other) =>
+              other.id !== sq.id &&
+              !other.isGroup &&
+              !mergedSoloIds.has(other.id) &&
+              other.provinceId !== sq.provinceId &&
+              other.status === 'idle',
+          )
+          if (otherSolo) {
+            plannedMoves.set(sq.id, otherSolo.provinceId)
+            actions.push({ type: 'move', squadId: sq.id, targetProvinceId: otherSolo.provinceId })
+            continue
+          }
+          if (busyHubIds.has(sq.provinceId)) {
+            continue
+          }
         }
       }
 

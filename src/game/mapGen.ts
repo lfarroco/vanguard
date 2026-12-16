@@ -372,14 +372,15 @@ export const createSquadFromMembers = (
 ): Squad => {
   const stats = computeSquadStats(members)
   const leader = pickGroupLeader(members)
+  const resolvedIsGroup = isGroup && (members.length >= 2 || leader !== null)
   return {
     id,
     name,
     factionId,
     provinceId,
     members,
-    leaderId: leader ? leader.id : null,
-    isGroup: isGroup && (members.length >= 2 || leader !== null),
+    leaderId: resolvedIsGroup && leader ? leader.id : null,
+    isGroup: resolvedIsGroup,
     hp: stats.maxHp,
     maxHp: stats.maxHp,
     org: stats.maxOrg,
