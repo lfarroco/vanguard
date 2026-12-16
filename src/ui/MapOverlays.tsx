@@ -208,6 +208,7 @@ export const MapOverlays = ({
         )
         const groupProv = state.provinces[group.squads[0].provinceId]
         const groupSupplyLimit = groupProv ? getProvinceSupplyLimit(groupProv) : 5
+        const totalUnits = group.squads.reduce((sum, s) => sum + s.members.length, 0)
         const stackTotalInProv =
           group.factionId === 'neutral'
             ? 0
@@ -248,7 +249,7 @@ export const MapOverlays = ({
                     textAlign: 'center',
                   }}
                 >
-                  {group.squads.length}
+                  {totalUnits}
                 </span>
                 {group.status === 'moving' && group.avgProgress !== null && (
                   <span style={{ fontSize: 9.5, fontWeight: 700, color: '#38bdf8' }}>

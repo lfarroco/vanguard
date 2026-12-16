@@ -333,7 +333,13 @@ export const App = () => {
     playSfx('build')
     setGameState((prev) => joinGroup(prev, soloSquadId, targetGroupId))
     if (!selectedProvinceId) {
-      setSelectedSquadIds([targetGroupId])
+      setSelectedSquadIds((prev) => {
+        if (prev.length > 1) {
+          const remaining = prev.filter((id) => id !== soloSquadId)
+          return remaining.includes(targetGroupId) ? remaining : [...remaining, targetGroupId]
+        }
+        return [targetGroupId]
+      })
     }
     setPlayerActionSeq((n) => n + 1)
   }
