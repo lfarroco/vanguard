@@ -769,7 +769,7 @@ export const App = () => {
                   setSetupOpen(true)
                 }}
               >
-                Begin New Campaign
+                Begin New Match
               </button>
               <button className="btn" onClick={() => setVictoryDismissed(true)}>
                 Inspect Map

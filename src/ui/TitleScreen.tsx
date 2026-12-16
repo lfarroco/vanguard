@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { MAP_DEFINITIONS } from '../game/mapGen'
 import type { Difficulty, GameSettings, GameState, MapId } from '../game/types'
+import { MapPreview } from './MapPreview'
 import { OptionsModal } from './OptionsModal'
 
 type TitleScreenProps = {
@@ -53,13 +54,15 @@ export const TitleScreen = ({
         >
           <div className="panel-header">
             <div className="font-display" style={{ fontSize: 16, fontWeight: 700, color: '#fef08a' }}>
-              ⚔ New Campaign
+              ⚔ New Match
             </div>
             <button className="btn" style={{ padding: '4px 9px' }} onClick={() => setView('main')}>
               ← Back
             </button>
           </div>
           <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto' }}>
+            <MapPreview mapId={mapId} seed={seed} />
+
             <div>
               <div style={{ fontSize: 11, color: '#c4b8a1', marginBottom: 5 }}>Select Realm Map</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -155,7 +158,7 @@ export const TitleScreen = ({
               style={{ width: '100%', padding: '10px', fontSize: 14 }}
               onClick={() => onStartNewGame(seed, difficulty, mapId)}
             >
-              ⚔ Begin Campaign
+              ⚔ Begin Match
             </button>
           </div>
         </div>
@@ -171,7 +174,7 @@ export const TitleScreen = ({
                 className="btn btn-gold title-menu-btn"
                 onClick={onContinue}
               >
-                <span>▶ Continue Campaign</span>
+                <span>▶ Continue Match</span>
                 <span style={{ fontSize: 11, opacity: 0.85, fontWeight: 600 }}>
                   Day {savedDay} · {savedCampaign.difficulty.toUpperCase()}
                 </span>
@@ -181,7 +184,7 @@ export const TitleScreen = ({
               className={`btn ${savedCampaign ? '' : 'btn-gold'} title-menu-btn`}
               onClick={() => setView('new')}
             >
-              ⚔ New Game
+              ⚔ New Match
             </button>
             <button
               className="btn title-menu-btn"

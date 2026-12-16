@@ -92,7 +92,7 @@ export const TopBar = ({
     <>
       <div className="wc3-top-bar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <Tooltip title="Campaign Menu" body="Choose difficulty, map, balance options, or return to title screen.">
+          <Tooltip title="Match Menu" body="Choose difficulty, map, balance options, or return to title screen.">
             <button
               className={`btn wc3-top-btn ${setupOpen ? 'btn-active' : ''}`}
               onClick={onOpenSetup}

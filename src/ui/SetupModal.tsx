@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { MAP_DEFINITIONS } from '../game/mapGen'
 import type { Difficulty, MapId } from '../game/types'
+import { MapPreview } from './MapPreview'
 
 type SetupModalProps = {
   currentDifficulty: Difficulty
@@ -42,7 +43,7 @@ export const SetupModal = ({
       >
       <div className="panel-header">
         <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: '#fef08a' }}>
-          ♛ Campaign Setup
+          ♛ Match Setup
         </div>
         <button className="btn" style={{ padding: '4px 8px' }} onClick={onClose}>
           ✕
@@ -50,6 +51,8 @@ export const SetupModal = ({
       </div>
 
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto' }}>
+        <MapPreview mapId={mapId} seed={seed} />
+
         <div>
           <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 6 }}>Select Realm Map</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -145,7 +148,7 @@ export const SetupModal = ({
           style={{ width: '100%', padding: '9px' }}
           onClick={() => onStartCampaign(seed, difficulty, mapId)}
         >
-          ⚔ Launch Campaign
+          ⚔ Launch Match
         </button>
 
         <div style={{ display: 'flex', gap: 8 }}>
