@@ -328,7 +328,14 @@ export const App = () => {
 
   const handleFormGroup = (provinceId: string) => {
     playSfx('build')
-    setGameState((prev) => formGroupFromFreeUnits(prev, prev.playerFactionId, provinceId))
+    const cur = stateRef.current
+    const next = formGroupFromFreeUnits(cur, cur.playerFactionId, provinceId)
+    if (next === cur) return
+    setGameState(next)
+    if (!selectedProvinceId) {
+      const createdId = Object.keys(next.squads).find((id) => !cur.squads[id])
+      if (createdId) setSelectedSquadIds([createdId])
+    }
     setPlayerActionSeq((n) => n + 1)
   }
 
@@ -462,6 +469,7 @@ export const App = () => {
         state={gameState}
         overlayRegistry={overlayRegistry}
         selectedSquadIds={selectedSquadIds}
+        marchOrderArmed={marchOrderArmed}
         hoveredProvinceId={hoveredProvinceId}
         lootPopups={lootPopups}
         onSelectSquadGroup={handleSelectSquadGroup}

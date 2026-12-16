@@ -23,6 +23,7 @@ type MapOverlaysProps = {
   state: GameState
   overlayRegistry: OverlayRegistry | null
   selectedSquadIds: string[]
+  marchOrderArmed: boolean
   hoveredProvinceId: string | null
   lootPopups: LootPopupItem[]
   onSelectSquadGroup: (squadIds: string[], additive: boolean) => void
@@ -140,6 +141,7 @@ export const MapOverlays = ({
   state,
   overlayRegistry,
   selectedSquadIds,
+  marchOrderArmed,
   hoveredProvinceId,
   lootPopups,
   onSelectSquadGroup,
@@ -211,6 +213,7 @@ export const MapOverlays = ({
         const totalUnits = group.squads.reduce((sum, s) => sum + s.members.length, 0)
         const isExpanded =
           isSelected &&
+          !marchOrderArmed &&
           group.squads.length > 1 &&
           group.factionId === state.playerFactionId
         const sortedSubSquads = isExpanded

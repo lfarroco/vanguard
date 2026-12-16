@@ -137,41 +137,50 @@ export const RadialMenu = ({
       })
     }
 
-    if (selectedSquads.length === 1 && movableIds.length === 1) {
-      if (primary.isGroup && primary.members.length < MAX_GROUP_SIZE) {
-        const freeNearby = Object.values(state.squads).filter(
-          (s) =>
-            s.id !== primary.id &&
-            s.factionId === state.playerFactionId &&
-            !s.isGroup &&
-            s.provinceId === primary.provinceId &&
-            s.status !== 'fighting' &&
-            s.status !== 'retreating',
-        )
-        const absorbable = Math.min(freeNearby.length, MAX_GROUP_SIZE - primary.members.length)
-        if (absorbable > 0) {
-          actions.push({
-            key: 'gather',
-            label: '+ Gather',
-            sublabel: `+${absorbable}`,
-            icon: 'formations',
-            gold: true,
-            onClick: () => onGatherIntoGroup(primary.id),
-          })
-        }
-      }
+    if (movableIds.length > 0) {
+      const sharedProvId = selectedSquads.every((s) => s.provinceId === primary.provinceId)
+        ? primary.provinceId
+        : null
 
-      if (!primary.isGroup) {
+      if (sharedProvId) {
         const freeInProv = Object.values(state.squads).filter(
           (s) =>
             s.factionId === state.playerFactionId &&
             !s.isGroup &&
-            s.provinceId === primary.provinceId &&
+            s.provinceId === sharedProvId &&
             s.status !== 'fighting' &&
             s.status !== 'retreating',
         )
+        const selectedOpenGroup = selectedSquads.find(
+          (s) =>
+            s.isGroup &&
+            s.status !== 'fighting' &&
+            s.status !== 'retreating' &&
+            s.members.length < MAX_GROUP_SIZE,
+        )
+
+        if (selectedOpenGroup && freeInProv.length > 0) {
+          const absorbable = Math.min(
+            freeInProv.length,
+            MAX_GROUP_SIZE - selectedOpenGroup.members.length,
+          )
+          if (absorbable > 0) {
+            actions.push({
+              key: 'gather',
+              label: '+ Gather',
+              sublabel: `+${absorbable}`,
+              icon: 'formations',
+              gold: true,
+              onClick: () => onGatherIntoGroup(selectedOpenGroup.id),
+            })
+          }
+        }
+
+        const hasSelectedFree = selectedSquads.some((s) => !s.isGroup)
         const canFormNewGroup =
-          freeInProv.length >= 2 || (primary.members[0]?.stars ?? 0) >= MIN_LEADER_STARS
+          hasSelectedFree &&
+          (freeInProv.length >= 2 ||
+            freeInProv.some((s) => (s.members[0]?.stars ?? 0) >= MIN_LEADER_STARS))
         if (canFormNewGroup) {
           actions.push({
             key: 'form-group',
@@ -179,28 +188,31 @@ export const RadialMenu = ({
             sublabel: `${Math.min(MAX_GROUP_SIZE, freeInProv.length)}u`,
             icon: 'paladins',
             gold: true,
-            onClick: () => onFormGroup(primary.provinceId),
+            onClick: () => onFormGroup(sharedProvId),
           })
         }
-        const joinTarget = Object.values(state.squads).find(
-          (g) =>
-            g.id !== primary.id &&
-            g.factionId === state.playerFactionId &&
-            g.isGroup &&
-            g.provinceId === primary.provinceId &&
-            g.status !== 'fighting' &&
-            g.status !== 'retreating' &&
-            g.members.length + primary.members.length <= MAX_GROUP_SIZE,
-        )
-        if (joinTarget) {
-          actions.push({
-            key: 'join',
-            label: 'Join Grp',
-            sublabel: `${joinTarget.members.length}/${MAX_GROUP_SIZE}`,
-            icon: 'formations',
-            gold: true,
-            onClick: () => onJoinGroup(primary.id, joinTarget.id),
-          })
+
+        if (selectedSquads.length === 1 && !primary.isGroup) {
+          const joinTarget = Object.values(state.squads).find(
+            (g) =>
+              g.id !== primary.id &&
+              g.factionId === state.playerFactionId &&
+              g.isGroup &&
+              g.provinceId === sharedProvId &&
+              g.status !== 'fighting' &&
+              g.status !== 'retreating' &&
+              g.members.length + primary.members.length <= MAX_GROUP_SIZE,
+          )
+          if (joinTarget) {
+            actions.push({
+              key: 'join',
+              label: 'Join Grp',
+              sublabel: `${joinTarget.members.length}/${MAX_GROUP_SIZE}`,
+              icon: 'formations',
+              gold: true,
+              onClick: () => onJoinGroup(primary.id, joinTarget.id),
+            })
+          }
         }
       }
     }
