@@ -7,7 +7,6 @@ type TitleScreenProps = {
   savedCampaign: GameState | null
   completedMaps: MapId[]
   settings: GameSettings
-  demoTick: number
   onContinue: () => void
   onStartNewGame: (seed: number, difficulty: Difficulty, mapId: MapId) => void
   onChangeSettings: (next: GameSettings) => void
@@ -23,7 +22,6 @@ export const TitleScreen = ({
   savedCampaign,
   completedMaps,
   settings,
-  demoTick,
   onContinue,
   onStartNewGame,
   onChangeSettings,
@@ -34,7 +32,6 @@ export const TitleScreen = ({
   const [seed, setSeed] = useState<number>(MAP_DEFINITIONS[0].defaultSeed)
 
   const savedDay = savedCampaign ? Math.floor((savedCampaign.tick * 4) / 24) + 1 : 1
-  const demoDay = Math.floor((demoTick * 4) / 24) + 1
 
   return (
     <div className="title-overlay">
@@ -192,10 +189,6 @@ export const TitleScreen = ({
             >
               ⚙ Options &amp; Balance
             </button>
-          </div>
-
-          <div className="title-demo-pill">
-            Live Skirmish Simulation · Valoria vs Ironhold · Day {demoDay}
           </div>
         </div>
       )}

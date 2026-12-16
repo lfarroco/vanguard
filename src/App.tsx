@@ -536,13 +536,13 @@ export const App = () => {
   return (
     <div className="game-shell">
       <div ref={canvasHostRef} className="canvas-host" />
+      {settings.tiltShift && <div className="tilt-shift-overlay" />}
 
       {screen === 'title' ? (
         <TitleScreen
           savedCampaign={savedCampaign}
           completedMaps={completedMaps}
           settings={settings}
-          demoTick={gameState.tick}
           onContinue={handleContinueCampaign}
           onStartNewGame={handleStartCampaign}
           onChangeSettings={handleChangeSettings}

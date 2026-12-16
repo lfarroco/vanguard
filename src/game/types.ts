@@ -224,6 +224,7 @@ export type GameSettings = {
   upkeepMult: number
   moraleRecoveryMult: number
   truceDays: number
+  tiltShift: boolean
 }
 
 export type GameState = {

@@ -8,8 +8,10 @@ type OptionsModalProps = {
   inline?: boolean
 }
 
+type NumericSettingKey = Exclude<keyof GameSettings, 'tiltShift'>
+
 type SliderRow = {
-  key: keyof GameSettings
+  key: NumericSettingKey
   label: string
   desc: string
   min: number
@@ -93,6 +95,31 @@ export const OptionsModal = ({
       </div>
 
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto' }}>
+        <div
+          className="wc3-well"
+          style={{
+            padding: '8px 10px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <div>
+            <strong style={{ fontSize: 12, color: '#fef08a' }}>Tilt-Shift Miniature Lens</strong>
+            <div style={{ fontSize: 10.5, color: '#c4b8a1' }}>
+              Softly blurs top &amp; bottom edges for a tabletop miniature look.
+            </div>
+          </div>
+          <button
+            className={`btn ${settings.tiltShift ? 'btn-active' : ''}`}
+            style={{ padding: '5px 12px', fontSize: 11.5, minWidth: 58, flexShrink: 0 }}
+            onClick={() => onChange({ ...settings, tiltShift: !settings.tiltShift })}
+          >
+            {settings.tiltShift ? 'ON' : 'OFF'}
+          </button>
+        </div>
+
         {SLIDERS.map((row) => {
           const val = settings[row.key]
           return (
