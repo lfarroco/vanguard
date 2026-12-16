@@ -306,17 +306,24 @@ export const App = () => {
     lastEventIdRef.current = freshEvents[0].id
 
     for (const evt of freshEvents.reverse()) {
+      const involvesPlayer =
+        evt.factionId === gameState.playerFactionId ||
+        evt.previousOwnerId === gameState.playerFactionId
+
       if (evt.kind === 'truce_end') playSfx('warhorn')
       else if (evt.kind === 'promote' && evt.factionId === gameState.playerFactionId) {
         playSfx('promote')
-      } else if (evt.kind === 'combat') playSfx('clash')
-      else if (evt.kind === 'conquest') {
+      } else if (evt.kind === 'combat' && involvesPlayer) {
+        playSfx('clash')
+      } else if (evt.kind === 'conquest') {
         if (evt.factionId === gameState.playerFactionId) {
           playSfx('conquest')
         } else if (evt.previousOwnerId === gameState.playerFactionId) {
           playSfx('loss')
         }
-      } else if (evt.kind === 'retreat' || evt.kind === 'shatter') playSfx('retreat')
+      } else if ((evt.kind === 'retreat' || evt.kind === 'shatter') && involvesPlayer) {
+        playSfx('retreat')
+      }
 
       if (evt.loot && evt.provinceId && evt.factionId === gameState.playerFactionId) {
         const popup: LootPopupItem = {

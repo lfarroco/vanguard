@@ -620,6 +620,9 @@ export const advanceTick = (state: GameState): GameState => {
           `${sq.name} was destroyed at ${provinces[battle.targetProvinceId]?.name}!`,
           'shatter',
           battle.targetProvinceId,
+          undefined,
+          sq.factionId,
+          battle.attackerFactionId === sq.factionId ? battle.defenderFactionId : battle.attackerFactionId,
         )
       } else {
         squads[brokenAtkId] = handleBrokenAttacker(sq)
@@ -640,6 +643,9 @@ export const advanceTick = (state: GameState): GameState => {
           `${sq.name} was encircled and shattered in ${provinces[battle.targetProvinceId]?.name}!`,
           'shatter',
           battle.targetProvinceId,
+          undefined,
+          sq.factionId,
+          battle.attackerFactionId,
         )
       } else {
         squads[brokenDefId] = defOutcome.squad
@@ -650,6 +656,9 @@ export const advanceTick = (state: GameState): GameState => {
           `${sq.name} retreated to ${defOutcome.retreatToName}.`,
           'retreat',
           battle.targetProvinceId,
+          undefined,
+          sq.factionId,
+          battle.attackerFactionId,
         )
       }
     }
@@ -678,6 +687,9 @@ export const advanceTick = (state: GameState): GameState => {
         `${factions[battle.attackerFactionId].name} won the clash for ${provinces[battle.targetProvinceId]?.name}!`,
         'combat',
         battle.targetProvinceId,
+        undefined,
+        battle.attackerFactionId,
+        battle.defenderFactionId,
       )
     } else if (result.winner === 'defender') {
       stats.battlesWon[battle.defenderFactionId] += 1
@@ -708,6 +720,9 @@ export const advanceTick = (state: GameState): GameState => {
         `${factions[battle.defenderFactionId].name} repelled the assault on ${provinces[battle.targetProvinceId]?.name}!`,
         'retreat',
         battle.targetProvinceId,
+        undefined,
+        battle.defenderFactionId,
+        battle.attackerFactionId,
       )
     } else {
       nextBattles[battle.id] = {
@@ -811,6 +826,9 @@ export const advanceTick = (state: GameState): GameState => {
             `Garrison sortied against the siege of ${prov.name}!`,
             'combat',
             prov.id,
+            undefined,
+            atkFactionId,
+            defenderFactionId,
           )
         }
         continue
@@ -1095,6 +1113,9 @@ export const advanceTick = (state: GameState): GameState => {
           `Halfway clash erupted on the march to ${targetProv.name}!`,
           'combat',
           targetProv.id,
+          undefined,
+          sq.factionId,
+          defenderFactionId,
         )
         continue
       }
@@ -1117,6 +1138,9 @@ export const advanceTick = (state: GameState): GameState => {
               `${sq.name} began besieging ${targetProv.name}!`,
               'combat',
               targetProv.id,
+              undefined,
+              sq.factionId,
+              targetProv.ownerId,
             )
           }
           continue
