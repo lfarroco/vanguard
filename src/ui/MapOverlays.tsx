@@ -9,6 +9,7 @@ import {
   isTruceActive,
 } from '../game/simulation'
 import type { CampReward, CombatForecast, FactionId, GameState, Squad, SquadStatus } from '../game/types'
+import { formatStars } from '../game/units'
 import type { OverlayRegistry } from '../render/scene'
 import { FactionFlag } from './FactionFlag'
 import { GameIcon, squadIconId } from './GameIcon'
@@ -19,6 +20,13 @@ export type LootPopupItem = {
   reward: CampReward
 }
 
+export type PromotionPopupItem = {
+  id: string
+  provinceId: string
+  name: string
+  stars: 1 | 2 | 3
+}
+
 type MapOverlaysProps = {
   state: GameState
   overlayRegistry: OverlayRegistry | null
@@ -26,6 +34,7 @@ type MapOverlaysProps = {
   marchOrderArmed: boolean
   hoveredProvinceId: string | null
   lootPopups: LootPopupItem[]
+  promotionPopups: PromotionPopupItem[]
   onSelectSquadGroup: (squadIds: string[], additive: boolean) => void
   onSelectBattle: (battleId: string) => void
   onHoverSquads: (squadIds: string[] | null) => void
@@ -146,6 +155,7 @@ export const MapOverlays = ({
   marchOrderArmed,
   hoveredProvinceId,
   lootPopups,
+  promotionPopups,
   onSelectSquadGroup,
   onSelectBattle,
   onHoverSquads,
@@ -572,6 +582,26 @@ export const MapOverlays = ({
             {popup.reward.manpower > 0 && (
               <span style={{ color: '#7dd3fc' }}>+{popup.reward.manpower}mp</span>
             )}
+          </div>
+        </div>
+      ))}
+
+      {promotionPopups.map((popup) => (
+        <div
+          key={popup.id}
+          className="overlay-anchor"
+          style={{ zIndex: 24 }}
+          ref={(el) => {
+            overlayRegistry?.setTarget(
+              `promo:${popup.id}`,
+              el ? { kind: 'province', id: popup.provinceId, el } : null,
+            )
+          }}
+        >
+          <div className="promo-burst-ring" />
+          <div className="promo-popup">
+            <span style={{ color: '#fef08a' }}>⬆ {popup.name}</span>
+            <span style={{ color: '#facc15' }}>{formatStars(popup.stars)}</span>
           </div>
         </div>
       ))}

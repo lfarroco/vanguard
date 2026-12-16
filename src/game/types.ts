@@ -210,11 +210,13 @@ export type GameEvent = {
   id: string
   tick: number
   text: string
-  kind: 'combat' | 'conquest' | 'recruit' | 'retreat' | 'shatter'
+  kind: 'combat' | 'conquest' | 'recruit' | 'retreat' | 'shatter' | 'promote' | 'truce_end'
   factionId?: FactionId
   previousOwnerId?: FactionId
   provinceId?: string
   loot?: CampReward
+  promotedName?: string
+  promotedStars?: 1 | 2 | 3
 }
 
 export type GameSettings = {
@@ -225,6 +227,7 @@ export type GameSettings = {
   moraleRecoveryMult: number
   truceDays: number
   tiltShift: boolean
+  musicEnabled: boolean
 }
 
 export type GameState = {

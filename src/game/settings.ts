@@ -12,6 +12,7 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   moraleRecoveryMult: 1.0,
   truceDays: 15,
   tiltShift: true,
+  musicEnabled: true,
 }
 
 export const normalizeGameSettings = (partial?: Partial<GameSettings>): GameSettings => ({
@@ -22,6 +23,7 @@ export const normalizeGameSettings = (partial?: Partial<GameSettings>): GameSett
   moraleRecoveryMult: clamp(partial?.moraleRecoveryMult ?? DEFAULT_GAME_SETTINGS.moraleRecoveryMult, 0.5, 2.0),
   truceDays: Math.round(clamp(partial?.truceDays ?? DEFAULT_GAME_SETTINGS.truceDays, 0, 30)),
   tiltShift: partial?.tiltShift ?? DEFAULT_GAME_SETTINGS.tiltShift,
+  musicEnabled: partial?.musicEnabled ?? DEFAULT_GAME_SETTINGS.musicEnabled,
 })
 
 const clamp = (v: number, min: number, max: number): number =>

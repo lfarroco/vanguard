@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { setMusicEnabled, setMusicTrack, unlockMusicAudio } from './audio/music'
 import { isSfxMuted, playSfx, setSfxMuted } from './audio/sfx'
 import { computeAlerts, type GameAlert } from './game/alerts'
 import { createInitialGameState } from './game/mapGen'
@@ -46,7 +47,7 @@ import { AlertBanners } from './ui/AlertBanners'
 import { BattlePanel } from './ui/BattlePanel'
 import { EntityTooltip, type InspectedEntity } from './ui/EntityTooltip'
 import { GroupsBar } from './ui/GroupsBar'
-import { MapOverlays, type LootPopupItem } from './ui/MapOverlays'
+import { MapOverlays, type LootPopupItem, type PromotionPopupItem } from './ui/MapOverlays'
 import { OptionsModal } from './ui/OptionsModal'
 import { RadialMenu } from './ui/RadialMenu'
 import { SetupModal } from './ui/SetupModal'
@@ -78,6 +79,7 @@ export const App = () => {
   const [overlayRegistry, setOverlayRegistry] = useState<OverlayRegistry | null>(null)
   const [selectionBox, setSelectionBox] = useState<SelectionBoxRect | null>(null)
   const [lootPopups, setLootPopups] = useState<LootPopupItem[]>([])
+  const [promotionPopups, setPromotionPopups] = useState<PromotionPopupItem[]>([])
   const [setupOpen, setSetupOpen] = useState(false)
   const [victoryDismissed, setVictoryDismissed] = useState(false)
   const [mapMode, setMapMode] = useState<MapMode>('political')
@@ -277,31 +279,79 @@ export const App = () => {
   }, [gameState.squads, gameState.battles, selectedBattleId])
 
   useEffect(() => {
-    if (screen === 'title') return
-    const newest = gameState.events[0]
-    if (!newest || newest.id === lastEventIdRef.current) return
-    lastEventIdRef.current = newest.id
-    if (newest.kind === 'combat') playSfx('clash')
-    else if (newest.kind === 'conquest') {
-      if (newest.factionId === gameState.playerFactionId) {
-        playSfx('conquest')
-      } else if (newest.previousOwnerId === gameState.playerFactionId) {
-        playSfx('loss')
-      }
-    } else if (newest.kind === 'retreat' || newest.kind === 'shatter') playSfx('retreat')
+    setMusicEnabled(settings.musicEnabled)
+  }, [settings.musicEnabled])
 
-    if (newest.loot && newest.provinceId && newest.factionId === gameState.playerFactionId) {
-      const popup: LootPopupItem = {
-        id: newest.id,
-        provinceId: newest.provinceId,
-        reward: newest.loot,
-      }
-      setLootPopups((prev) => [...prev, popup])
-      window.setTimeout(() => {
-        setLootPopups((prev) => prev.filter((item) => item.id !== popup.id))
-      }, 2800)
+  useEffect(() => {
+    setMusicTrack(screen === 'title' ? 'title' : 'game')
+  }, [screen])
+
+  useEffect(() => {
+    const unlock = () => unlockMusicAudio()
+    window.addEventListener('pointerdown', unlock, { passive: true })
+    window.addEventListener('keydown', unlock, { passive: true })
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+      setMusicTrack('none')
     }
-  }, [gameState.events, screen])
+  }, [])
+
+  useEffect(() => {
+    if (screen === 'title') return
+    const freshEvents: typeof gameState.events = []
+    for (const evt of gameState.events) {
+      if (evt.id === lastEventIdRef.current) break
+      freshEvents.push(evt)
+    }
+    if (freshEvents.length === 0) return
+    lastEventIdRef.current = freshEvents[0].id
+
+    for (const evt of freshEvents.reverse()) {
+      if (evt.kind === 'truce_end') playSfx('warhorn')
+      else if (evt.kind === 'promote' && evt.factionId === gameState.playerFactionId) {
+        playSfx('promote')
+      } else if (evt.kind === 'combat') playSfx('clash')
+      else if (evt.kind === 'conquest') {
+        if (evt.factionId === gameState.playerFactionId) {
+          playSfx('conquest')
+        } else if (evt.previousOwnerId === gameState.playerFactionId) {
+          playSfx('loss')
+        }
+      } else if (evt.kind === 'retreat' || evt.kind === 'shatter') playSfx('retreat')
+
+      if (evt.loot && evt.provinceId && evt.factionId === gameState.playerFactionId) {
+        const popup: LootPopupItem = {
+          id: evt.id,
+          provinceId: evt.provinceId,
+          reward: evt.loot,
+        }
+        setLootPopups((prev) => [...prev, popup])
+        window.setTimeout(() => {
+          setLootPopups((prev) => prev.filter((item) => item.id !== popup.id))
+        }, 2800)
+      }
+
+      if (
+        evt.kind === 'promote' &&
+        evt.provinceId &&
+        evt.promotedName &&
+        evt.promotedStars &&
+        evt.factionId === gameState.playerFactionId
+      ) {
+        const promo: PromotionPopupItem = {
+          id: evt.id,
+          provinceId: evt.provinceId,
+          name: evt.promotedName,
+          stars: evt.promotedStars,
+        }
+        setPromotionPopups((prev) => [...prev, promo])
+        window.setTimeout(() => {
+          setPromotionPopups((prev) => prev.filter((item) => item.id !== promo.id))
+        }, 3000)
+      }
+    }
+  }, [gameState.events, gameState.playerFactionId, screen])
 
   useEffect(() => {
     if (screen !== 'game') return
@@ -587,6 +637,7 @@ export const App = () => {
         marchOrderArmed={marchOrderArmed}
         hoveredProvinceId={hoveredProvinceId}
         lootPopups={lootPopups}
+        promotionPopups={promotionPopups}
         onSelectSquadGroup={handleSelectSquadGroup}
         onSelectBattle={handleSelectBattle}
         onHoverSquads={setHoveredSquadIds}

@@ -49,6 +49,7 @@ import {
   computeStarsForXp,
   createUnitMember,
   formatOrdinal,
+  formatStars,
   generateHeroIdentity,
   getNextStarXp,
   isSquadFlying,
@@ -94,6 +95,8 @@ const pushEvent = (
   loot?: CampReward,
   factionId?: FactionId,
   previousOwnerId?: FactionId,
+  promotedName?: string,
+  promotedStars?: 1 | 2 | 3,
 ): GameEvent[] => {
   const next: GameEvent = {
     id: `evt-${tick}-${seqId}`,
@@ -104,6 +107,8 @@ const pushEvent = (
     previousOwnerId,
     provinceId,
     loot,
+    promotedName,
+    promotedStars,
   }
   return [next, ...events].slice(0, 30)
 }
@@ -269,11 +274,12 @@ const awardSquadXp = (
   amount: number,
   allSquads: Record<string, Squad>,
   seqBase: number,
-): Squad => {
-  if (sq.factionId === 'neutral' || amount <= 0) return sq
+): { squad: Squad; promotions: Array<{ name: string; stars: 1 | 2 | 3 }> } => {
+  if (sq.factionId === 'neutral' || amount <= 0) return { squad: sq, promotions: [] }
   let changed = false
   let starChanged = false
   const usedNames = collectUsedVeteranNames(allSquads, sq.factionId)
+  const promotions: Array<{ name: string; stars: 1 | 2 | 3 }> = []
   let seq = seqBase
 
   const nextMembers = sq.members.map((m) => {
@@ -298,6 +304,9 @@ const awardSquadXp = (
       const identity = generateHeroIdentity(sq.factionId, m.unitType, seq++, usedNames)
       nextTitle = identity.title
     }
+    if (nextStars >= 1) {
+      promotions.push({ name: nextName, stars: nextStars as 1 | 2 | 3 })
+    }
     return {
       ...m,
       name: nextName,
@@ -308,11 +317,11 @@ const awardSquadXp = (
     }
   })
 
-  if (!changed) return sq
+  if (!changed) return { squad: sq, promotions: [] }
   if (starChanged) {
-    return syncSquadMemberStats(sq, nextMembers)
+    return { squad: syncSquadMemberStats(sq, nextMembers), promotions }
   }
-  return { ...sq, members: nextMembers }
+  return { squad: { ...sq, members: nextMembers }, promotions }
 }
 
 export const formGroupFromFreeUnits = (
@@ -753,14 +762,34 @@ export const advanceTick = (state: GameState): GameState => {
     neutral: new Set<string>(Object.keys(provinces)),
   }
 
-  if (nextTick === state.truceEndTick) {
+  if (state.truceEndTick > 0 && nextTick === state.truceEndTick) {
     events = pushEvent(
       events,
       nextTick,
       nextEntityId++,
       'THE TRUCE HAS ENDED! Full war between Valoria and Ironhold begins!',
-      'combat',
+      'truce_end',
     )
+  }
+
+  const grantSquadXp = (sq: Squad, amount: number): Squad => {
+    const res = awardSquadXp(sq, amount, squads, nextEntityId++)
+    for (const p of res.promotions) {
+      events = pushEvent(
+        events,
+        nextTick,
+        nextEntityId++,
+        `${p.name} has been promoted to ${formatStars(p.stars)}!`,
+        'promote',
+        res.squad.provinceId,
+        undefined,
+        res.squad.factionId,
+        undefined,
+        p.name,
+        p.stars,
+      )
+    }
+    return res.squad
   }
 
   if (nextTick % 6 === 0) {
@@ -939,7 +968,7 @@ export const advanceTick = (state: GameState): GameState => {
     for (const activeId of [...stillActiveAttackers, ...stillActiveDefenders]) {
       const sq = squads[activeId]
       if (sq) {
-        squads[activeId] = awardSquadXp(sq, 3, squads, nextEntityId++)
+        squads[activeId] = grantSquadXp(sq, 3)
       }
     }
 
@@ -995,7 +1024,7 @@ export const advanceTick = (state: GameState): GameState => {
       for (const atkId of stillActiveAttackers) {
         const sq = squads[atkId]
         if (!sq) continue
-        squads[atkId] = awardSquadXp({ ...sq, status: 'moving', battleId: null }, 18, squads, nextEntityId++)
+        squads[atkId] = grantSquadXp({ ...sq, status: 'moving', battleId: null }, 18)
       }
       for (const defId of stillActiveDefenders) {
         const sq = squads[defId]
@@ -1021,11 +1050,9 @@ export const advanceTick = (state: GameState): GameState => {
         const sq = squads[defId]
         if (!sq) continue
         const keepFortified = (sq.entrenchProgress ?? 0) > 0
-        squads[defId] = awardSquadXp(
+        squads[defId] = grantSquadXp(
           { ...sq, status: keepFortified ? 'fortifying' : 'idle', battleId: null },
           18,
-          squads,
-          nextEntityId++,
         )
       }
       for (const atkId of stillActiveAttackers) {
@@ -1472,7 +1499,7 @@ export const advanceTick = (state: GameState): GameState => {
               : reward.tier === 'ogres'
                 ? 25
                 : 15
-          squads[sqId] = awardSquadXp(sq, campXp, squads, nextEntityId++)
+          squads[sqId] = grantSquadXp(sq, campXp)
           const f = factions[sq.factionId]
           const wonDragon = reward.tier === 'dragon'
           factions[sq.factionId] = {

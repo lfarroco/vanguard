@@ -8,7 +8,7 @@ type OptionsModalProps = {
   inline?: boolean
 }
 
-type NumericSettingKey = Exclude<keyof GameSettings, 'tiltShift'>
+type NumericSettingKey = Exclude<keyof GameSettings, 'tiltShift' | 'musicEnabled'>
 
 type SliderRow = {
   key: NumericSettingKey
@@ -117,6 +117,31 @@ export const OptionsModal = ({
             onClick={() => onChange({ ...settings, tiltShift: !settings.tiltShift })}
           >
             {settings.tiltShift ? 'ON' : 'OFF'}
+          </button>
+        </div>
+
+        <div
+          className="wc3-well"
+          style={{
+            padding: '8px 10px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <div>
+            <strong style={{ fontSize: 12, color: '#fef08a' }}>Theme Music</strong>
+            <div style={{ fontSize: 10.5, color: '#c4b8a1' }}>
+              Synthesized medieval title &amp; gameplay soundtracks.
+            </div>
+          </div>
+          <button
+            className={`btn ${settings.musicEnabled ? 'btn-active' : ''}`}
+            style={{ padding: '5px 12px', fontSize: 11.5, minWidth: 58, flexShrink: 0 }}
+            onClick={() => onChange({ ...settings, musicEnabled: !settings.musicEnabled })}
+          >
+            {settings.musicEnabled ? 'ON' : 'OFF'}
           </button>
         </div>
 
