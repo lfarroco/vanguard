@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
   canRecruitInProvince,
-  computeVisibleProvinces,
 } from '../game/simulation'
 import type { GameState, ProvinceUpgradeId, UnitTypeId } from '../game/types'
 import {
@@ -42,7 +41,7 @@ type RadialMenuProps = {
   onGatherIntoGroup: (groupId: string) => void
   onBuildUpgrade: (provinceId: string, upgradeId: ProvinceUpgradeId) => void
   onQueueRecruitment: (unitType: UnitTypeId, provinceId: string) => void
-  onOpenInspector: () => void
+  onOpenRoster: (provinceId: string) => void
 }
 
 export const RadialMenu = ({
@@ -60,7 +59,7 @@ export const RadialMenu = ({
   onGatherIntoGroup,
   onBuildUpgrade,
   onQueueRecruitment,
-  onOpenInspector,
+  onOpenRoster,
 }: RadialMenuProps) => {
   const [subMenu, setSubMenu] = useState<'main' | 'recruit'>('main')
 
@@ -217,12 +216,14 @@ export const RadialMenu = ({
       }
     }
 
-    actions.push({
-      key: 'inspect',
-      label: 'Info',
-      icon: 'manpower',
-      onClick: onOpenInspector,
-    })
+    if (selectedSquads.some((s) => s.isGroup) || selectedSquads.length > 1) {
+      actions.push({
+        key: 'roster',
+        label: 'Roster',
+        icon: 'manpower',
+        onClick: () => onOpenRoster(primary.provinceId),
+      })
+    }
   } else if (selectedProv && isPlayerProv) {
     anchorTarget = { kind: 'province', id: selectedProv.id }
 
@@ -270,24 +271,6 @@ export const RadialMenu = ({
           onClick: () => onBuildUpgrade(selectedProv.id, uId),
         })
       }
-
-      actions.push({
-        key: 'inspect',
-        label: 'Info',
-        icon: 'castle',
-        onClick: onOpenInspector,
-      })
-    }
-  } else if (selectedProv) {
-    const visible = computeVisibleProvinces(state.playerFactionId, state.provinces, state.squads)
-    if (visible.has(selectedProv.id)) {
-      anchorTarget = { kind: 'province', id: selectedProv.id }
-      actions.push({
-        key: 'inspect',
-        label: 'Info',
-        icon: 'terrain',
-        onClick: onOpenInspector,
-      })
     }
   }
 

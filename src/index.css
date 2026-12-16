@@ -145,7 +145,7 @@ body,
 .eu4-alert-bar {
   position: absolute;
   top: 40px;
-  left: 286px;
+  left: 10px;
   display: flex;
   align-items: flex-start;
   gap: 5px;
@@ -210,7 +210,7 @@ body,
 .groups-bar {
   position: fixed;
   bottom: 8px;
-  left: 288px;
+  left: 12px;
   right: 12px;
   display: flex;
   align-items: center;
@@ -1030,6 +1030,25 @@ body,
   font-weight: 700;
   flex-direction: column;
   gap: 2px;
+}
+
+.entity-tooltip {
+  position: fixed;
+  top: 48px;
+  right: 12px;
+  width: min(268px, 86vw);
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 38;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(32, 28, 23, 0.95) 0%, rgba(16, 14, 12, 0.96) 100%);
+  animation: radialPop 0.12s ease-out;
+}
+
+.entity-tooltip.pinned {
+  pointer-events: auto;
 }
 
 .tilt-shift-overlay {

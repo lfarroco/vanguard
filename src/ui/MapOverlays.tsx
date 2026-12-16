@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { estimateCombatOutcome } from '../game/combat'
 import {
   computeAttritionRate,
@@ -28,6 +28,8 @@ type MapOverlaysProps = {
   lootPopups: LootPopupItem[]
   onSelectSquadGroup: (squadIds: string[], additive: boolean) => void
   onSelectBattle: (battleId: string) => void
+  onHoverSquads: (squadIds: string[] | null) => void
+  onLongPressSquads: (squadIds: string[]) => void
 }
 
 const FORECAST_STYLES: Record<
@@ -146,7 +148,32 @@ export const MapOverlays = ({
   lootPopups,
   onSelectSquadGroup,
   onSelectBattle,
+  onHoverSquads,
+  onLongPressSquads,
 }: MapOverlaysProps) => {
+  const holdTimerRef = useRef<number | null>(null)
+  const holdTriggeredRef = useRef(false)
+
+  const clearHold = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current)
+      holdTimerRef.current = null
+    }
+  }
+
+  const startHold = (pointerType: string, squadIds: string[]) => {
+    if (pointerType !== 'touch') return
+    clearHold()
+    holdTriggeredRef.current = false
+    holdTimerRef.current = window.setTimeout(() => {
+      holdTimerRef.current = null
+      holdTriggeredRef.current = true
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        navigator.vibrate(20)
+      }
+      onLongPressSquads(squadIds)
+    }, 380)
+  }
   const visibleProvs = useMemo(
     () => computeVisibleProvinces(state.playerFactionId, state.provinces, state.squads),
     [state.playerFactionId, state.provinces, state.squads],
@@ -253,8 +280,18 @@ export const MapOverlays = ({
                       key={sq.id}
                       className={`squad-sub-badge ${subSelected ? 'selected' : ''}`}
                       style={{ borderColor: subSelected ? '#facc15' : `${faction.color}aa` }}
+                      onMouseEnter={() => onHoverSquads([sq.id])}
+                      onMouseLeave={() => onHoverSquads(null)}
+                      onPointerDown={(e) => startHold(e.pointerType, [sq.id])}
+                      onPointerUp={clearHold}
+                      onPointerCancel={clearHold}
+                      onPointerMove={clearHold}
                       onClick={(e) => {
                         e.stopPropagation()
+                        if (holdTriggeredRef.current) {
+                          holdTriggeredRef.current = false
+                          return
+                        }
                         onSelectSquadGroup([sq.id], e.shiftKey)
                       }}
                     >
@@ -297,8 +334,18 @@ export const MapOverlays = ({
               <div
                 className={`squad-badge ${isSelected ? 'selected' : ''}`}
                 style={{ borderColor: isSelected ? '#facc15' : `${faction.color}cc` }}
+                onMouseEnter={() => onHoverSquads(squadIds)}
+                onMouseLeave={() => onHoverSquads(null)}
+                onPointerDown={(e) => startHold(e.pointerType, squadIds)}
+                onPointerUp={clearHold}
+                onPointerCancel={clearHold}
+                onPointerMove={clearHold}
                 onClick={(e) => {
                   e.stopPropagation()
+                  if (holdTriggeredRef.current) {
+                    holdTriggeredRef.current = false
+                    return
+                  }
                   onSelectSquadGroup(squadIds, e.shiftKey)
                 }}
               >

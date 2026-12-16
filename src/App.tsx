@@ -44,14 +44,13 @@ import {
 } from './render/scene'
 import { AlertBanners } from './ui/AlertBanners'
 import { BattlePanel } from './ui/BattlePanel'
-import { ForcesDrawer } from './ui/ForcesDrawer'
+import { EntityTooltip, type InspectedEntity } from './ui/EntityTooltip'
 import { GroupsBar } from './ui/GroupsBar'
-import { LeftSidebar } from './ui/LeftSidebar'
-import { LogDrawer } from './ui/LogDrawer'
 import { MapOverlays, type LootPopupItem } from './ui/MapOverlays'
 import { OptionsModal } from './ui/OptionsModal'
 import { RadialMenu } from './ui/RadialMenu'
 import { SetupModal } from './ui/SetupModal'
+import { SquadRosterPanel } from './ui/SquadRosterPanel'
 import { TitleScreen } from './ui/TitleScreen'
 import { TopBar } from './ui/TopBar'
 
@@ -73,14 +72,16 @@ export const App = () => {
   const [selectedSquadIds, setSelectedSquadIds] = useState<string[]>([])
   const [selectedBattleId, setSelectedBattleId] = useState<string | null>(null)
   const [hoveredProvinceId, setHoveredProvinceId] = useState<string | null>(null)
+  const [hoveredSquadIds, setHoveredSquadIds] = useState<string[] | null>(null)
+  const [pinnedInspect, setPinnedInspect] = useState<InspectedEntity | null>(null)
+  const [rosterProvinceId, setRosterProvinceId] = useState<string | null>(null)
   const [overlayRegistry, setOverlayRegistry] = useState<OverlayRegistry | null>(null)
   const [selectionBox, setSelectionBox] = useState<SelectionBoxRect | null>(null)
   const [lootPopups, setLootPopups] = useState<LootPopupItem[]>([])
-  const [activeDrawer, setActiveDrawer] = useState<'forces' | 'log' | 'setup' | null>(null)
+  const [setupOpen, setSetupOpen] = useState(false)
   const [victoryDismissed, setVictoryDismissed] = useState(false)
   const [mapMode, setMapMode] = useState<MapMode>('political')
   const [muted, setMuted] = useState<boolean>(() => isSfxMuted())
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
   const [marchOrderArmed, setMarchOrderArmed] = useState(false)
   const [playerActionSeq, setPlayerActionSeq] = useState(0)
 
@@ -131,6 +132,7 @@ export const App = () => {
 
   const handleSelectSquad = useCallback(
     (squadId: string, additive: boolean) => {
+      setPinnedInspect(null)
       const clickedProvId = stateRef.current.squads[squadId]?.provinceId
       if (dispatchArmedMarch(clickedProvId)) return
       playSfx('click')
@@ -147,6 +149,7 @@ export const App = () => {
 
   const handleSelectSquadGroup = useCallback(
     (squadIds: string[], additive: boolean) => {
+      setPinnedInspect(null)
       const clickedProvId =
         squadIds.length > 0 ? stateRef.current.squads[squadIds[0]]?.provinceId : undefined
       if (dispatchArmedMarch(clickedProvId)) return
@@ -170,6 +173,7 @@ export const App = () => {
 
   const handleSelectProvince = useCallback(
     (provinceId: string | null) => {
+      setPinnedInspect(null)
       if (dispatchArmedMarch(provinceId ?? undefined)) return
       if (provinceId) playSfx('click')
       setMarchOrderArmed(false)
@@ -227,6 +231,8 @@ export const App = () => {
         onSelectBattle: handleSelectBattle,
         onOrderMove: handleOrderMove,
         onHoverProvince: setHoveredProvinceId,
+        onLongPressProvince: (provId) =>
+          setPinnedInspect({ kind: 'province', provinceId: provId, pinned: true }),
         onSelectionBoxChange: setSelectionBox,
       })
       controllerRef.current = controller
@@ -355,7 +361,10 @@ export const App = () => {
           controllerRef.current?.focusPosition(getSquadWorldPosition(pick, s.provinces))
         }
       } else if (e.key === 'Escape') {
-        setActiveDrawer(null)
+        setSetupOpen(false)
+        setOptionsOpen(false)
+        setRosterProvinceId(null)
+        setPinnedInspect(null)
         setSelectedBattleId(null)
         setSelectedProvinceId(null)
         setSelectedSquadIds([])
@@ -461,7 +470,6 @@ export const App = () => {
     if (alert.provinceId && s.provinces[alert.provinceId]) {
       setSelectedSquadIds([])
       setSelectedProvinceId(alert.provinceId)
-      setMobileSidebarOpen(true)
       controllerRef.current?.focusPosition(s.provinces[alert.provinceId].center)
     }
   }, [])
@@ -494,7 +502,9 @@ export const App = () => {
     setSelectedProvinceId(null)
     setSelectedSquadIds([])
     setSelectedBattleId(null)
-    setActiveDrawer(null)
+    setSetupOpen(false)
+    setRosterProvinceId(null)
+    setPinnedInspect(null)
     setOptionsOpen(false)
     setVictoryDismissed(false)
     setScreen('game')
@@ -510,7 +520,9 @@ export const App = () => {
     setSelectedProvinceId(null)
     setSelectedSquadIds([])
     setSelectedBattleId(null)
-    setActiveDrawer(null)
+    setSetupOpen(false)
+    setRosterProvinceId(null)
+    setPinnedInspect(null)
     setOptionsOpen(false)
     setVictoryDismissed(false)
     setScreen('game')
@@ -521,7 +533,9 @@ export const App = () => {
     playSfx('click')
     saveCampaign(gameState)
     setSavedCampaign({ ...gameState, paused: true })
-    setActiveDrawer(null)
+    setSetupOpen(false)
+    setRosterProvinceId(null)
+    setPinnedInspect(null)
     setOptionsOpen(false)
     setSelectedProvinceId(null)
     setSelectedSquadIds([])
@@ -575,6 +589,10 @@ export const App = () => {
         lootPopups={lootPopups}
         onSelectSquadGroup={handleSelectSquadGroup}
         onSelectBattle={handleSelectBattle}
+        onHoverSquads={setHoveredSquadIds}
+        onLongPressSquads={(ids) =>
+          setPinnedInspect({ kind: 'squads', squadIds: ids, pinned: true })
+        }
       />
 
       <RadialMenu
@@ -595,55 +613,44 @@ export const App = () => {
         onGatherIntoGroup={handleGatherIntoGroup}
         onBuildUpgrade={handleBuildUpgrade}
         onQueueRecruitment={handleQueueRecruitment}
-        onOpenInspector={() => setMobileSidebarOpen(true)}
+        onOpenRoster={(provId) => setRosterProvinceId(provId)}
       />
 
       <TopBar
         state={gameState}
+        mapMode={mapMode}
         muted={muted}
-        activeDrawer={activeDrawer}
+        setupOpen={setupOpen}
+        onToggleMapMode={() =>
+          setMapMode((prev) => (prev === 'political' ? 'terrain' : 'political'))
+        }
         onToggleMute={handleToggleMute}
         onTogglePause={() => setGameState((prev) => ({ ...prev, paused: !prev.paused }))}
         onSetSpeed={(speed) => setGameState((prev) => ({ ...prev, speed }))}
         onCycleStance={handleCycleStance}
-        onOpenForces={() =>
-          setActiveDrawer((prev) => (prev === 'forces' ? null : 'forces'))
-        }
-        onOpenLog={() => setActiveDrawer((prev) => (prev === 'log' ? null : 'log'))}
-        onOpenSetup={() => setActiveDrawer((prev) => (prev === 'setup' ? null : 'setup'))}
+        onOpenSetup={() => setSetupOpen((prev) => !prev)}
       />
 
       <AlertBanners alerts={alerts} onClickAlert={handleClickAlert} />
+
+      <EntityTooltip
+        state={gameState}
+        entity={
+          pinnedInspect ??
+          (hoveredSquadIds && hoveredSquadIds.length > 0
+            ? { kind: 'squads', squadIds: hoveredSquadIds }
+            : hoveredProvinceId
+              ? { kind: 'province', provinceId: hoveredProvinceId }
+              : null)
+        }
+        onDismiss={() => setPinnedInspect(null)}
+      />
 
       <GroupsBar
         state={gameState}
         selectedSquadIds={selectedSquadIds}
         onSelectSquad={handleSelectSquad}
         onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
-      />
-
-      <LeftSidebar
-        state={gameState}
-        mapMode={mapMode}
-        selectedProvinceId={selectedProvinceId}
-        selectedSquadIds={selectedSquadIds}
-        mobileOpen={mobileSidebarOpen}
-        onSetMapMode={setMapMode}
-        onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
-        onSelectSquad={handleSelectSquad}
-        onCancelMove={(sqId) => {
-          setGameState((prev) => cancelMoveOrder(prev, sqId))
-          setPlayerActionSeq((n) => n + 1)
-        }}
-        onToggleFortify={handleToggleFortify}
-        onFormGroup={handleFormGroup}
-        onJoinGroup={handleJoinGroup}
-        onGatherIntoGroup={handleGatherIntoGroup}
-        onDetachMember={handleDetachMember}
-        onTransferMember={handleTransferMember}
-        onSelectBattle={handleSelectBattle}
-        onBuildUpgrade={handleBuildUpgrade}
-        onQueueRecruitment={handleQueueRecruitment}
       />
 
       {selectedBattleId && (
@@ -654,12 +661,42 @@ export const App = () => {
         />
       )}
 
-      <button
-        className={`btn mobile-sidebar-toggle ${mobileSidebarOpen ? 'btn-active' : 'btn-gold'}`}
-        onClick={() => setMobileSidebarOpen((prev) => !prev)}
-      >
-        {mobileSidebarOpen ? '✕ Map' : '☰ Inspect'}
-      </button>
+      {rosterProvinceId && (
+        <div className="modal-backdrop" onClick={() => setRosterProvinceId(null)}>
+          <div
+            className="panel"
+            style={{ width: 'min(360px, 92vw)', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="panel-header">
+              <div className="font-display" style={{ fontSize: 14, fontWeight: 700, color: '#fef08a' }}>
+                {gameState.provinces[rosterProvinceId]?.name} · Unit Roster
+              </div>
+              <button className="btn" style={{ padding: '3px 8px' }} onClick={() => setRosterProvinceId(null)}>
+                ✕
+              </button>
+            </div>
+            <div style={{ padding: 10, overflowY: 'auto' }}>
+              <SquadRosterPanel
+                provinceId={rosterProvinceId}
+                squads={Object.values(gameState.squads).filter(
+                  (s) => s.provinceId === rosterProvinceId,
+                )}
+                playerFactionId={gameState.playerFactionId}
+                onSelectSquad={(id, additive) => {
+                  handleSelectSquad(id, additive)
+                  setRosterProvinceId(null)
+                }}
+                onFormGroup={handleFormGroup}
+                onJoinGroup={handleJoinGroup}
+                onGatherIntoGroup={handleGatherIntoGroup}
+                onDetachMember={handleDetachMember}
+                onTransferMember={handleTransferMember}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       <button
         className={`btn mobile-pause-toggle ${gameState.paused ? 'btn-gold' : 'btn-active'}`}
@@ -672,56 +709,7 @@ export const App = () => {
         {gameState.paused ? '▶ Play' : '⏸ Pause'}
       </button>
 
-      {selectedSquadIds.some((id) => gameState.squads[id]?.factionId === gameState.playerFactionId) && (
-        <div className="mobile-march-bar">
-          <button
-            className={`btn ${marchOrderArmed ? 'btn-active' : 'btn-gold'}`}
-            style={{ padding: '5px 10px', fontSize: 11.5 }}
-            onClick={() => setMarchOrderArmed((prev) => !prev)}
-          >
-            {marchOrderArmed ? 'Tap a Province…' : '⚔ March'}
-          </button>
-          <button
-            className="btn"
-            style={{ padding: '5px 9px', fontSize: 11.5 }}
-            onClick={() =>
-              handleToggleFortify(
-                selectedSquadIds.filter((id) => {
-                  const sq = gameState.squads[id]
-                  return sq && sq.factionId === gameState.playerFactionId
-                }),
-              )
-            }
-          >
-            🛡 Fortify
-          </button>
-        </div>
-      )}
-
-      {activeDrawer === 'forces' && (
-        <ForcesDrawer
-          state={gameState}
-          selectedSquadIds={selectedSquadIds}
-          onSelectSquad={handleSelectSquad}
-          onSelectMultiple={(ids) => {
-            playSfx('click')
-            setSelectedProvinceId(null)
-            setSelectedSquadIds(ids)
-          }}
-          onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
-          onClose={() => setActiveDrawer(null)}
-        />
-      )}
-
-      {activeDrawer === 'log' && (
-        <LogDrawer
-          state={gameState}
-          onFocusPosition={(pos) => controllerRef.current?.focusPosition(pos)}
-          onClose={() => setActiveDrawer(null)}
-        />
-      )}
-
-      {activeDrawer === 'setup' && (
+      {setupOpen && (
         <SetupModal
           currentDifficulty={gameState.difficulty}
           currentMapId={gameState.mapId}
@@ -729,11 +717,11 @@ export const App = () => {
           completedMaps={completedMaps}
           onStartCampaign={handleStartCampaign}
           onOpenOptions={() => {
-            setActiveDrawer(null)
+            setSetupOpen(false)
             setOptionsOpen(true)
           }}
           onReturnToTitle={handleReturnToTitle}
-          onClose={() => setActiveDrawer(null)}
+          onClose={() => setSetupOpen(false)}
         />
       )}
 
@@ -778,7 +766,7 @@ export const App = () => {
                 className="btn btn-gold"
                 onClick={() => {
                   setVictoryDismissed(true)
-                  setActiveDrawer('setup')
+                  setSetupOpen(true)
                 }}
               >
                 Begin New Campaign

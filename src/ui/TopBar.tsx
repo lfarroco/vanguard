@@ -1,20 +1,20 @@
 import { useEffect, useState } from 'react'
 import { computeFactionUpkeep } from '../game/simulation'
-import type { GameState, RealmStance } from '../game/types'
+import type { GameState, MapMode, RealmStance } from '../game/types'
 import { STANCE_DEFINITIONS, TERRAIN_MODIFIERS } from '../game/units'
 import { GameIcon, stanceIconId } from './GameIcon'
 import { Tooltip } from './Tooltip'
 
 type TopBarProps = {
   state: GameState
+  mapMode: MapMode
   muted: boolean
-  activeDrawer: 'forces' | 'log' | 'setup' | null
+  setupOpen: boolean
+  onToggleMapMode: () => void
   onToggleMute: () => void
   onTogglePause: () => void
   onSetSpeed: (speed: 1 | 2 | 3 | 5) => void
   onCycleStance: (next: RealmStance) => void
-  onOpenForces: () => void
-  onOpenLog: () => void
   onOpenSetup: () => void
 }
 
@@ -22,14 +22,14 @@ const STANCE_ORDER: RealmStance[] = ['balanced', 'vanguard', 'bulwark', 'arcane'
 
 export const TopBar = ({
   state,
+  mapMode,
   muted,
-  activeDrawer,
+  setupOpen,
+  onToggleMapMode,
   onToggleMute,
   onTogglePause,
   onSetSpeed,
   onCycleStance,
-  onOpenForces,
-  onOpenLog,
   onOpenSetup,
 }: TopBarProps) => {
   const player = state.factions[state.playerFactionId]
@@ -53,7 +53,7 @@ export const TopBar = ({
     STANCE_ORDER[(STANCE_ORDER.indexOf(player.stance) + 1) % STANCE_ORDER.length]
 
   const upkeep = computeFactionUpkeep(state.playerFactionId, state)
-  const grossGold = ownedProvs.reduce((s, p) => s + p.goldIncome + (p.hasMarket ? 6 : 0), 0)
+  const grossGold = ownedProvs.reduce((s, p) => s + p.goldIncome + (p.hasMarket ? 4 : 0), 0)
   const grossMana = Math.round(
     ownedProvs.reduce((s, p) => s + p.manaIncome + (p.hasSpire ? 6 : 0), 0) *
       stanceDef.manaIncomeMult,
@@ -61,12 +61,9 @@ export const TopBar = ({
   const goldIncome = grossGold - upkeep.gold
   const manaIncome = grossMana - upkeep.mana
   const manpowerIncome = ownedProvs.reduce(
-    (s, p) => s + p.manpowerIncome + (p.hasMarket ? 3 : 0),
+    (s, p) => s + p.manpowerIncome + (p.hasMarket ? 2 : 0),
     0,
   )
-  const playerSquadCount = Object.values(state.squads).filter(
-    (s) => s.factionId === state.playerFactionId,
-  ).length
 
   const speeds: Array<1 | 2 | 3 | 5> = [1, 2, 3, 5]
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -95,30 +92,25 @@ export const TopBar = ({
     <>
       <div className="wc3-top-bar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <Tooltip title="Campaign Menu" body="Choose difficulty, map seed, or restart the campaign.">
+          <Tooltip title="Campaign Menu" body="Choose difficulty, map, balance options, or return to title screen.">
             <button
-              className={`btn wc3-top-btn ${activeDrawer === 'setup' ? 'btn-active' : ''}`}
+              className={`btn wc3-top-btn ${setupOpen ? 'btn-active' : ''}`}
               onClick={onOpenSetup}
             >
               Menu
             </button>
           </Tooltip>
 
-          <Tooltip title="Active Forces" body="Open a list of all your groups and units to inspect, select, or jump to them.">
+          <Tooltip
+            title={`Map Mode: ${mapMode === 'political' ? 'Political' : 'Terrain'}`}
+            body="Toggle between Political borders and Terrain elevation/defense view (M)."
+          >
             <button
-              className={`btn wc3-top-btn ${activeDrawer === 'forces' ? 'btn-active' : ''}`}
-              onClick={onOpenForces}
+              className={`btn wc3-top-btn ${mapMode === 'terrain' ? 'btn-active' : ''}`}
+              onClick={onToggleMapMode}
             >
-              <GameIcon id="manpower" size={18} /> Forces ({playerSquadCount})
-            </button>
-          </Tooltip>
-
-          <Tooltip title="Chronicle Log" body="View recent battles, camp bounties, conquests, and retreats.">
-            <button
-              className={`btn wc3-top-btn ${activeDrawer === 'log' ? 'btn-active' : ''}`}
-              onClick={onOpenLog}
-            >
-              Log
+              <GameIcon id={mapMode === 'political' ? 'castle' : 'terrain'} size={18} />{' '}
+              {mapMode === 'political' ? 'Political' : 'Terrain'}
             </button>
           </Tooltip>
 

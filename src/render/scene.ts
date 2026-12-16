@@ -51,6 +51,7 @@ export type SceneCallbacks = {
   onSelectBattle: (battleId: string) => void
   onOrderMove: (targetProvinceId: string) => void
   onHoverProvince: (provinceId: string | null) => void
+  onLongPressProvince: (provinceId: string) => void
   onSelectionBoxChange: (rect: SelectionBoxRect | null) => void
 }
 
@@ -413,10 +414,10 @@ export const createSceneController = (
               if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
                 navigator.vibrate(25)
               }
-              callbacks.onOrderMove(provId)
+              callbacks.onLongPressProvince(provId)
             }
           }
-        }, 420)
+        }, 380)
       } else {
         clearLongPress()
         touchMoved = true

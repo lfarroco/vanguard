@@ -34,7 +34,12 @@ export const SetupModal = ({
   const [seed, setSeed] = useState<number>(currentSeed)
 
   return (
-    <div className="panel left-drawer" style={{ width: 380 }}>
+    <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="panel"
+        style={{ width: 'min(420px, 92vw)', maxHeight: '86vh', display: 'flex', flexDirection: 'column' }}
+        onClick={(e) => e.stopPropagation()}
+      >
       <div className="panel-header">
         <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: '#fef08a' }}>
           ♛ Campaign Setup
@@ -160,6 +165,7 @@ export const SetupModal = ({
           </button>
         </div>
       </div>
+    </div>
     </div>
   )
 }
