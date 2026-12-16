@@ -313,56 +313,6 @@ body,
   box-shadow: 0 0 12px rgba(250, 204, 21, 0.65);
 }
 
-.wc3-sidebar {
-  position: absolute;
-  top: 40px;
-  left: 0;
-  bottom: 0;
-  width: 268px;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 8px;
-  background: linear-gradient(180deg, #2d2822 0%, #1b1815 45%, #11100e 100%);
-  border-right: 2.5px solid #9c7a3c;
-  box-shadow: inset -1px 0 0 rgba(255, 232, 168, 0.22), 6px 0 24px rgba(0, 0, 0, 0.78);
-  z-index: 28;
-}
-
-.wc3-command-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-}
-
-.wc3-cmd-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  height: 46px;
-  padding: 3px;
-  border-radius: 3px;
-  border: 1.5px solid #8a6d3b;
-  background: linear-gradient(180deg, #2e2922 0%, #181512 100%);
-  color: #f5ebd6;
-  font-size: 9.5px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: inset 0 1px 0 rgba(255, 232, 168, 0.22);
-}
-
-.wc3-cmd-btn:hover:not(:disabled) {
-  border-color: #facc15;
-  background: linear-gradient(180deg, #42392d 0%, #241f19 100%);
-}
-
-.wc3-cmd-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
 .resource-pill {
   display: flex;
   align-items: center;
@@ -557,33 +507,6 @@ body,
   padding: 20px;
 }
 
-.left-drawer {
-  position: absolute;
-  top: 40px;
-  left: 268px;
-  bottom: 0;
-  width: 400px;
-  max-width: calc(100vw - 268px);
-  display: flex;
-  flex-direction: column;
-  z-index: 35;
-  border-radius: 0 4px 0 0;
-  border-left: none;
-  border-bottom: none;
-  animation: slideInLeft 0.16s ease-out;
-}
-
-@keyframes slideInLeft {
-  from {
-    transform: translateX(-100%);
-    opacity: 0.7;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
 .tooltip-box {
   position: fixed;
   z-index: 100;
@@ -717,12 +640,7 @@ body,
   border-radius: 3px;
 }
 
-.mobile-sidebar-toggle,
 .mobile-pause-toggle {
-  display: none;
-}
-
-.mobile-march-bar {
   display: none;
 }
 
@@ -745,34 +663,6 @@ body,
     pointer-events: none;
   }
 
-  .wc3-sidebar {
-    width: min(272px, 82vw);
-    transform: translateX(-108%);
-    transition: transform 0.2s ease-out;
-    z-index: 33;
-  }
-
-  .wc3-sidebar.mobile-open {
-    transform: translateX(0);
-  }
-
-  .hoi-drawer {
-    left: 0 !important;
-    width: min(380px, 94vw) !important;
-    z-index: 36;
-  }
-
-  .mobile-sidebar-toggle {
-    display: inline-flex;
-    position: fixed;
-    left: 10px;
-    bottom: 12px;
-    z-index: 35;
-    padding: 8px 12px;
-    font-size: 12px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.8);
-  }
-
   .mobile-pause-toggle {
     display: inline-flex;
     position: fixed;
@@ -783,23 +673,6 @@ body,
     font-size: 12px;
     font-weight: 700;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.8);
-  }
-
-  .mobile-march-bar {
-    display: flex;
-    position: fixed;
-    left: 50%;
-    bottom: 12px;
-    transform: translateX(-50%);
-    z-index: 35;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
-    border-radius: 6px;
-    background: rgba(18, 16, 14, 0.94);
-    border: 2px solid #c9a24b;
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.85);
-    white-space: nowrap;
   }
 
   .squad-badge {

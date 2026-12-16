@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import {
   computeAttritionRate,
   computeSuppliedProvinces,
@@ -28,13 +29,20 @@ type EntityTooltipProps = {
 }
 
 export const EntityTooltip = ({ state, entity, onDismiss }: EntityTooltipProps) => {
-  if (!entity) return null
-
-  const visibleProvs = computeVisibleProvinces(
-    state.playerFactionId,
-    state.provinces,
-    state.squads,
+  const visibleProvs = useMemo(
+    () => computeVisibleProvinces(state.playerFactionId, state.provinces, state.squads),
+    [state.playerFactionId, state.provinces, state.squads],
   )
+  const suppliedByFaction: Record<FactionId, Set<string>> = useMemo(
+    () => ({
+      valoria: computeSuppliedProvinces('valoria', state.provinces),
+      ironhold: computeSuppliedProvinces('ironhold', state.provinces),
+      neutral: new Set<string>(Object.keys(state.provinces)),
+    }),
+    [state.provinces],
+  )
+
+  if (!entity) return null
 
   if (entity.kind === 'squads') {
     const squads = entity.squadIds.map((id) => state.squads[id]).filter(Boolean)
@@ -42,7 +50,7 @@ export const EntityTooltip = ({ state, entity, onDismiss }: EntityTooltipProps) 
     const primary = squads[0]
     const faction = state.factions[primary.factionId]
     const totalUnits = squads.reduce((sum, s) => sum + s.members.length, 0)
-    const supplied = computeSuppliedProvinces(primary.factionId, state.provinces)
+    const supplied = suppliedByFaction[primary.factionId]
     const isCutOff =
       primary.factionId !== 'neutral' &&
       squads.some((s) => !supplied.has(s.provinceId))

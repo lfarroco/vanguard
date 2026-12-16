@@ -197,6 +197,15 @@ export const MapOverlays = ({
     }),
     [state.provinces],
   )
+  const stackCountByFactionProv = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const sq of Object.values(state.squads)) {
+      if (sq.factionId === 'neutral') continue
+      const key = `${sq.factionId}:${sq.provinceId}`
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    return counts
+  }, [state.squads])
 
   const playerSelectedIds = selectedSquadIds.filter((id) => {
     const sq = state.squads[id]
@@ -262,9 +271,7 @@ export const MapOverlays = ({
         const stackTotalInProv =
           group.factionId === 'neutral'
             ? 0
-            : Object.values(state.squads).filter(
-                (s) => s.factionId === group.factionId && s.provinceId === group.squads[0].provinceId,
-              ).length
+            : (stackCountByFactionProv.get(`${group.factionId}:${group.squads[0].provinceId}`) ?? 0)
         const attritionRate = computeAttritionRate(stackTotalInProv, groupSupplyLimit)
 
         return (
