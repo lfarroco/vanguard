@@ -64,9 +64,11 @@ export const RadialMenu = ({
 }: RadialMenuProps) => {
   const [subMenu, setSubMenu] = useState<'main' | 'recruit'>('main')
 
+  const squadSelectionKey = selectedSquadIds.join(',')
+
   useEffect(() => {
     setSubMenu('main')
-  }, [selectedProvinceId, selectedSquadIds])
+  }, [selectedProvinceId, squadSelectionKey])
 
   const player = state.factions[state.playerFactionId]
   const selectedSquads = selectedSquadIds

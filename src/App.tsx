@@ -242,7 +242,10 @@ export const App = () => {
   }, [gameState, selectedProvinceId, selectedSquadIds, selectedBattleId, mapMode])
 
   useEffect(() => {
-    setSelectedSquadIds((prev) => prev.filter((id) => Boolean(gameState.squads[id])))
+    setSelectedSquadIds((prev) => {
+      const next = prev.filter((id) => Boolean(gameState.squads[id]))
+      return next.length === prev.length ? prev : next
+    })
     if (selectedBattleId && !gameState.battles[selectedBattleId]) {
       setSelectedBattleId(null)
     }
