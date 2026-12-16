@@ -30,7 +30,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     goldCost: 45,
     manaCost: 0,
     manpowerCost: 85,
-    trainTicks: 14,
+    trainTicks: 34,
   },
   knights: {
     id: 'knights',
@@ -50,7 +50,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     goldCost: 95,
     manaCost: 0,
     manpowerCost: 70,
-    trainTicks: 20,
+    trainTicks: 48,
   },
   archers: {
     id: 'archers',
@@ -70,7 +70,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     goldCost: 55,
     manaCost: 0,
     manpowerCost: 70,
-    trainTicks: 14,
+    trainTicks: 34,
   },
   mages: {
     id: 'mages',
@@ -90,7 +90,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     goldCost: 80,
     manaCost: 40,
     manpowerCost: 45,
-    trainTicks: 22,
+    trainTicks: 52,
   },
   paladins: {
     id: 'paladins',
@@ -110,7 +110,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     goldCost: 105,
     manaCost: 25,
     manpowerCost: 60,
-    trainTicks: 24,
+    trainTicks: 56,
   },
   siege: {
     id: 'siege',
@@ -130,7 +130,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     goldCost: 90,
     manaCost: 15,
     manpowerCost: 50,
-    trainTicks: 22,
+    trainTicks: 52,
   },
   gryphons: {
     id: 'gryphons',
@@ -150,7 +150,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     goldCost: 110,
     manaCost: 30,
     manpowerCost: 55,
-    trainTicks: 22,
+    trainTicks: 52,
   },
   bandits: {
     id: 'bandits',
@@ -253,10 +253,10 @@ export const ALL_UNIT_TYPE_LIST: UnitTypeId[] = [
 ]
 
 export const CAMP_REWARDS: Record<CampTier, CampReward> = {
-  bandits: { tier: 'bandits', label: 'Bandit Camp', gold: 55, mana: 10, manpower: 40 },
-  ogres: { tier: 'ogres', label: 'Ogre Den', gold: 95, mana: 25, manpower: 65 },
-  golems: { tier: 'golems', label: 'Golem Ruins', gold: 135, mana: 60, manpower: 80 },
-  dragon: { tier: 'dragon', label: 'Dragon Lair', gold: 260, mana: 125, manpower: 140 },
+  bandits: { tier: 'bandits', label: 'Bandit Camp', gold: 45, mana: 8, manpower: 25 },
+  ogres: { tier: 'ogres', label: 'Ogre Den', gold: 80, mana: 18, manpower: 40 },
+  golems: { tier: 'golems', label: 'Golem Ruins', gold: 115, mana: 40, manpower: 55 },
+  dragon: { tier: 'dragon', label: 'Dragon Lair', gold: 220, mana: 85, manpower: 90 },
 }
 
 export const NEUTRAL_CAMP_ROSTERS: Record<CampTier, { name: string; units: UnitTypeId[] }> = {

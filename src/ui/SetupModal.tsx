@@ -5,19 +5,23 @@ type SetupModalProps = {
   currentDifficulty: Difficulty
   currentSeed: number
   onStartCampaign: (seed: number, difficulty: Difficulty) => void
+  onOpenOptions: () => void
+  onReturnToTitle: () => void
   onClose: () => void
 }
 
 const DIFFICULTIES: Array<{ id: Difficulty; label: string; desc: string }> = [
   { id: 'skirmish', label: 'Skirmish', desc: 'Relaxed 15-min match. Ironhold gets -20% income and smaller armies.' },
   { id: 'standard', label: 'Standard', desc: 'Balanced 20-min clash. Equal resources and active AI commanders.' },
-  { id: 'brutal', label: 'Brutal', desc: 'Relentless Ironhold offensive (+30% income, larger legions).' },
+  { id: 'brutal', label: 'Brutal', desc: 'Relentless Ironhold offensive (+20% income, larger legions).' },
 ]
 
 export const SetupModal = ({
   currentDifficulty,
   currentSeed,
   onStartCampaign,
+  onOpenOptions,
+  onReturnToTitle,
   onClose,
 }: SetupModalProps) => {
   const [difficulty, setDifficulty] = useState<Difficulty>(currentDifficulty)
@@ -90,6 +94,23 @@ export const SetupModal = ({
         >
           ⚔ Launch Campaign
         </button>
+
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            className="btn"
+            style={{ flex: 1, padding: '7px' }}
+            onClick={onOpenOptions}
+          >
+            ⚙ Balance Options
+          </button>
+          <button
+            className="btn"
+            style={{ flex: 1, padding: '7px' }}
+            onClick={onReturnToTitle}
+          >
+            ♛ Title Screen
+          </button>
+        </div>
       </div>
     </div>
   )

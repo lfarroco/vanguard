@@ -61,6 +61,7 @@ export type SceneController = {
     selectedSquadIds: string[],
     selectedBattleId: string | null,
     mapMode: MapMode,
+    spectatorMode?: boolean,
   ) => void
   overlayRegistry: OverlayRegistry
   focusPosition: (pos: Vec2) => void
@@ -287,12 +288,13 @@ export const createSceneController = (
   let currentSelectedSquads: string[] = []
   let currentSelectedBattle: string | null = null
   let currentMapMode: MapMode = 'political'
+  let currentSpectatorMode = false
   let hoveredProvId: string | null = null
 
   const cameraTarget = new THREE.Vector3(-17, 0, 1)
   let cameraDistance = 26
   let cameraAzimuth = 0
-  const cameraPolar = 0.88
+  let cameraPolar = 0.88
 
   const updateCameraTransform = () => {
     const x = cameraTarget.x + Math.sin(cameraAzimuth) * Math.sin(cameraPolar) * cameraDistance
@@ -844,11 +846,13 @@ export const createSceneController = (
   }
 
   const syncVisualEntities = () => {
-    const visibleProvs = computeVisibleProvinces(
-      currentState.playerFactionId,
-      currentState.provinces,
-      currentState.squads,
-    )
+    const visibleProvs = currentSpectatorMode
+      ? new Set<string>(Object.keys(currentState.provinces))
+      : computeVisibleProvinces(
+          currentState.playerFactionId,
+          currentState.provinces,
+          currentState.squads,
+        )
     const squadList = Object.values(currentState.squads)
     const activeSquadIds = new Set(squadList.map((s) => s.id))
 
@@ -1041,33 +1045,41 @@ export const createSceneController = (
     lastTime = now
     elapsed += dt
 
-    const panStep = cameraDistance * 0.72 * dt
-    const forwardX = -Math.sin(cameraAzimuth)
-    const forwardZ = -Math.cos(cameraAzimuth)
-    const rightX = Math.cos(cameraAzimuth)
-    const rightZ = -Math.sin(cameraAzimuth)
+    if (currentSpectatorMode) {
+      cameraAzimuth = elapsed * 0.085
+      cameraPolar = 1.02 + Math.sin(elapsed * 0.14) * 0.05
+      cameraDistance = 30 + Math.sin(elapsed * 0.11) * 3.5
+      cameraTarget.x = Math.sin(elapsed * 0.06) * 6.5
+      cameraTarget.z = Math.cos(elapsed * 0.05) * 3.5
+    } else {
+      const panStep = cameraDistance * 0.72 * dt
+      const forwardX = -Math.sin(cameraAzimuth)
+      const forwardZ = -Math.cos(cameraAzimuth)
+      const rightX = Math.cos(cameraAzimuth)
+      const rightZ = -Math.sin(cameraAzimuth)
 
-    if (pressedKeys.has('w') || pressedKeys.has('arrowup')) {
-      cameraTarget.x += forwardX * panStep
-      cameraTarget.z += forwardZ * panStep
-    }
-    if (pressedKeys.has('s') || pressedKeys.has('arrowdown')) {
-      cameraTarget.x -= forwardX * panStep
-      cameraTarget.z -= forwardZ * panStep
-    }
-    if (pressedKeys.has('a') || pressedKeys.has('arrowleft')) {
-      cameraTarget.x -= rightX * panStep
-      cameraTarget.z -= rightZ * panStep
-    }
-    if (pressedKeys.has('d') || pressedKeys.has('arrowright')) {
-      cameraTarget.x += rightX * panStep
-      cameraTarget.z += rightZ * panStep
-    }
-    if (pressedKeys.has('q')) cameraAzimuth -= 1.3 * dt
-    if (pressedKeys.has('e')) cameraAzimuth += 1.3 * dt
+      if (pressedKeys.has('w') || pressedKeys.has('arrowup')) {
+        cameraTarget.x += forwardX * panStep
+        cameraTarget.z += forwardZ * panStep
+      }
+      if (pressedKeys.has('s') || pressedKeys.has('arrowdown')) {
+        cameraTarget.x -= forwardX * panStep
+        cameraTarget.z -= forwardZ * panStep
+      }
+      if (pressedKeys.has('a') || pressedKeys.has('arrowleft')) {
+        cameraTarget.x -= rightX * panStep
+        cameraTarget.z -= rightZ * panStep
+      }
+      if (pressedKeys.has('d') || pressedKeys.has('arrowright')) {
+        cameraTarget.x += rightX * panStep
+        cameraTarget.z += rightZ * panStep
+      }
+      if (pressedKeys.has('q')) cameraAzimuth -= 1.3 * dt
+      if (pressedKeys.has('e')) cameraAzimuth += 1.3 * dt
 
-    cameraTarget.x = THREE.MathUtils.clamp(cameraTarget.x, -30, 30)
-    cameraTarget.z = THREE.MathUtils.clamp(cameraTarget.z, -20, 20)
+      cameraTarget.x = THREE.MathUtils.clamp(cameraTarget.x, -30, 30)
+      cameraTarget.z = THREE.MathUtils.clamp(cameraTarget.z, -20, 20)
+    }
     updateCameraTransform()
 
     if (hoverDirty && !isDragging && !isBoxSelecting) {
@@ -1146,12 +1158,26 @@ export const createSceneController = (
   }
 
   return {
-    syncState: (state, selectedProvinceId, selectedSquadIds, selectedBattleId, mapMode) => {
+    syncState: (
+      state,
+      selectedProvinceId,
+      selectedSquadIds,
+      selectedBattleId,
+      mapMode,
+      spectatorMode = false,
+    ) => {
+      const leavingSpectator = currentSpectatorMode && !spectatorMode
       currentState = state
       currentSelectedProv = selectedProvinceId
       currentSelectedSquads = selectedSquadIds
       currentSelectedBattle = selectedBattleId
       currentMapMode = mapMode
+      currentSpectatorMode = spectatorMode
+      if (leavingSpectator) {
+        cameraAzimuth = 0
+        cameraPolar = 0.88
+        cameraDistance = 26
+      }
       syncVisualEntities()
       updateOverlayDomPositions()
     },

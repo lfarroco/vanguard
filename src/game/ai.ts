@@ -184,7 +184,7 @@ export const planAiActions = (state: GameState): AiAction[] => {
     if (
       capital &&
       !capital.hasMarket &&
-      availGold >= UPGRADE_DEFINITIONS.market.goldCost + 45 &&
+      availGold >= UPGRADE_DEFINITIONS.market.goldCost + 15 &&
       totalUnits >= 5
     ) {
       actions.push({

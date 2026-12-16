@@ -3,6 +3,7 @@ import type {
   Difficulty,
   Faction,
   FactionId,
+  GameSettings,
   GameState,
   Province,
   Squad,
@@ -10,6 +11,7 @@ import type {
   UnitMember,
   Vec2,
 } from './types'
+import { DEFAULT_GAME_SETTINGS, normalizeGameSettings } from './settings'
 import {
   CAMP_REWARDS,
   computeSquadStats,
@@ -201,13 +203,13 @@ const TERRAIN_ECONOMY: Record<
   TerrainType,
   { gold: number; mana: number; manpower: number }
 > = {
-  plains: { gold: 4, mana: 1, manpower: 3 },
-  forest: { gold: 3, mana: 3, manpower: 3 },
-  hills: { gold: 5, mana: 2, manpower: 3 },
-  mountains: { gold: 3, mana: 4, manpower: 1 },
+  plains: { gold: 4, mana: 1, manpower: 2 },
+  forest: { gold: 3, mana: 2, manpower: 1 },
+  hills: { gold: 4, mana: 1, manpower: 2 },
+  mountains: { gold: 3, mana: 2, manpower: 1 },
   peaks: { gold: 0, mana: 1, manpower: 0 },
-  marsh: { gold: 3, mana: 4, manpower: 2 },
-  citadel: { gold: 14, mana: 5, manpower: 7 },
+  marsh: { gold: 3, mana: 2, manpower: 1 },
+  citadel: { gold: 13, mana: 3, manpower: 4 },
 }
 
 export const createInitialFactions = (): Record<FactionId, Faction> => ({
@@ -218,9 +220,9 @@ export const createInitialFactions = (): Record<FactionId, Faction> => ({
     color: '#3b82f6',
     secondaryColor: '#facc15',
     emblem: '♛',
-    gold: 170,
-    mana: 55,
-    manpower: 280,
+    gold: 140,
+    mana: 45,
+    manpower: 180,
     stance: 'balanced',
     hasDragonbane: false,
     isPlayer: true,
@@ -232,9 +234,9 @@ export const createInitialFactions = (): Record<FactionId, Faction> => ({
     color: '#dc2626',
     secondaryColor: '#e2e8f0',
     emblem: '⚔',
-    gold: 170,
-    mana: 55,
-    manpower: 280,
+    gold: 140,
+    mana: 45,
+    manpower: 180,
     stance: 'balanced',
     hasDragonbane: false,
     isPlayer: false,
@@ -537,8 +539,11 @@ export const generateCityRoads = (
 export const createInitialGameState = (
   seed = 1042,
   difficulty: Difficulty = 'standard',
-  truceEndTick = DEFAULT_TRUCE_TICKS,
+  truceEndTick?: number,
+  settingsOverride?: Partial<GameSettings>,
 ): GameState => {
+  const settings = normalizeGameSettings(settingsOverride ?? DEFAULT_GAME_SETTINGS)
+  const resolvedTruceEndTick = truceEndTick ?? settings.truceDays * 6
   const factions = createInitialFactions()
   const provinces = generateProvinces(seed)
   const roadEdges = generateCityRoads(provinces)
@@ -579,11 +584,12 @@ export const createInitialGameState = (
 
   return {
     tick: 0,
-    truceEndTick,
+    truceEndTick: resolvedTruceEndTick,
     paused: true,
     speed: 2,
     difficulty,
     seed,
+    settings,
     playerFactionId: 'valoria',
     factions,
     provinces,
@@ -595,7 +601,10 @@ export const createInitialGameState = (
       {
         id: 'evt-0',
         tick: 0,
-        text: `Truce active for ${Math.round((truceEndTick * 4) / 24)} days! Lead Roland's Vanguard, recruit units, and earn ★–★★★ veterancy in combat.`,
+        text:
+          resolvedTruceEndTick > 0
+            ? `Truce active for ${Math.round((resolvedTruceEndTick * 4) / 24)} days! Lead Roland's Vanguard, recruit units, and earn ★–★★★ veterancy in combat.`
+            : 'Full war from Day 1! Lead Roland’s Vanguard to victory!',
         kind: 'recruit',
       },
     ],
@@ -607,5 +616,19 @@ export const createInitialGameState = (
     },
     nextEntityId,
     winnerFactionId: null,
+  }
+}
+
+export const createDemoGameState = (seed = 2048): GameState => {
+  const base = createInitialGameState(seed, 'standard', 0)
+  return {
+    ...base,
+    paused: false,
+    speed: 2,
+    factions: {
+      ...base.factions,
+      valoria: { ...base.factions.valoria, isPlayer: false },
+      ironhold: { ...base.factions.ironhold, isPlayer: false },
+    },
   }
 }

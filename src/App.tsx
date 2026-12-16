@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isSfxMuted, playSfx, setSfxMuted } from './audio/sfx'
 import { computeAlerts, type GameAlert } from './game/alerts'
-import { createInitialGameState } from './game/mapGen'
+import { createDemoGameState, createInitialGameState } from './game/mapGen'
+import {
+  loadGameSettings,
+  loadSavedCampaign,
+  saveCampaign,
+  saveGameSettings,
+} from './game/settings'
 import {
   advanceTick,
   buildProvinceUpgrade,
@@ -19,6 +25,7 @@ import {
 } from './game/simulation'
 import type {
   Difficulty,
+  GameSettings,
   GameState,
   MapMode,
   ProvinceUpgradeId,
@@ -38,8 +45,10 @@ import { GroupsBar } from './ui/GroupsBar'
 import { LeftSidebar } from './ui/LeftSidebar'
 import { LogDrawer } from './ui/LogDrawer'
 import { MapOverlays, type LootPopupItem } from './ui/MapOverlays'
+import { OptionsModal } from './ui/OptionsModal'
 import { RadialMenu } from './ui/RadialMenu'
 import { SetupModal } from './ui/SetupModal'
+import { TitleScreen } from './ui/TitleScreen'
 import { TopBar } from './ui/TopBar'
 
 const SPEED_MS: Record<1 | 2 | 3 | 5, number> = {
@@ -50,7 +59,11 @@ const SPEED_MS: Record<1 | 2 | 3 | 5, number> = {
 }
 
 export const App = () => {
-  const [gameState, setGameState] = useState<GameState>(() => createInitialGameState(1042, 'standard'))
+  const [screen, setScreen] = useState<'title' | 'game'>('title')
+  const [settings, setSettings] = useState<GameSettings>(() => loadGameSettings())
+  const [savedCampaign, setSavedCampaign] = useState<GameState | null>(() => loadSavedCampaign())
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  const [gameState, setGameState] = useState<GameState>(() => createDemoGameState(2048))
   const [selectedProvinceId, setSelectedProvinceId] = useState<string | null>(null)
   const [selectedSquadIds, setSelectedSquadIds] = useState<string[]>([])
   const [selectedBattleId, setSelectedBattleId] = useState<string | null>(null)
@@ -234,12 +247,13 @@ export const App = () => {
   useEffect(() => {
     controllerRef.current?.syncState(
       gameState,
-      selectedProvinceId,
-      selectedSquadIds,
-      selectedBattleId,
+      screen === 'title' ? null : selectedProvinceId,
+      screen === 'title' ? [] : selectedSquadIds,
+      screen === 'title' ? null : selectedBattleId,
       mapMode,
+      screen === 'title',
     )
-  }, [gameState, selectedProvinceId, selectedSquadIds, selectedBattleId, mapMode])
+  }, [gameState, selectedProvinceId, selectedSquadIds, selectedBattleId, mapMode, screen])
 
   useEffect(() => {
     setSelectedSquadIds((prev) => {
@@ -252,6 +266,7 @@ export const App = () => {
   }, [gameState.squads, gameState.battles, selectedBattleId])
 
   useEffect(() => {
+    if (screen === 'title') return
     const newest = gameState.events[0]
     if (!newest || newest.id === lastEventIdRef.current) return
     lastEventIdRef.current = newest.id
@@ -275,17 +290,33 @@ export const App = () => {
         setLootPopups((prev) => prev.filter((item) => item.id !== popup.id))
       }, 2800)
     }
-  }, [gameState.events])
+  }, [gameState.events, screen])
 
   useEffect(() => {
+    if (screen !== 'game') return
+    if (gameState.tick > 0 && (gameState.paused || gameState.tick % 12 === 0)) {
+      saveCampaign(gameState)
+      setSavedCampaign(gameState)
+    }
+  }, [gameState, screen])
+
+  useEffect(() => {
+    if (screen === 'title' && gameState.winnerFactionId) {
+      const nextSeed = ((gameState.seed + 137) % 8999) + 1000
+      const freshDemo = createDemoGameState(nextSeed)
+      setGameState(freshDemo)
+      mountScene(freshDemo)
+      return
+    }
     if (gameState.paused || gameState.winnerFactionId) return
     const timer = window.setInterval(() => {
       setGameState((prev) => (prev.paused ? prev : advanceTick(prev)))
-    }, SPEED_MS[gameState.speed])
+    }, screen === 'title' ? 280 : SPEED_MS[gameState.speed])
     return () => window.clearInterval(timer)
-  }, [gameState.paused, gameState.speed, gameState.winnerFactionId])
+  }, [gameState.paused, gameState.speed, gameState.winnerFactionId, gameState.seed, screen, mountScene])
 
   useEffect(() => {
+    if (screen === 'title') return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       if (e.code === 'Space') {
@@ -324,7 +355,7 @@ export const App = () => {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [screen])
 
   const handleFormGroup = (provinceId: string) => {
     playSfx('build')
@@ -433,21 +464,78 @@ export const App = () => {
     setSfxMuted(next)
   }
 
+  const handleChangeSettings = (next: GameSettings) => {
+    setSettings(next)
+    saveGameSettings(next)
+    if (screen === 'game') {
+      setGameState((prev) => ({ ...prev, settings: next }))
+    }
+  }
+
   const handleStartCampaign = (seed: number, difficulty: Difficulty) => {
-    const fresh = createInitialGameState(seed, difficulty)
+    playSfx('conquest')
+    const fresh = createInitialGameState(seed, difficulty, undefined, settings)
     lastEventIdRef.current = fresh.events[0]?.id ?? ''
     setGameState(fresh)
+    saveCampaign(fresh)
+    setSavedCampaign(fresh)
     setSelectedProvinceId(null)
     setSelectedSquadIds([])
     setSelectedBattleId(null)
     setActiveDrawer(null)
+    setOptionsOpen(false)
     setVictoryDismissed(false)
+    setScreen('game')
     mountScene(fresh)
+  }
+
+  const handleContinueCampaign = () => {
+    if (!savedCampaign) return
+    playSfx('click')
+    const resumed: GameState = { ...savedCampaign, paused: true, settings }
+    lastEventIdRef.current = resumed.events[0]?.id ?? ''
+    setGameState(resumed)
+    setSelectedProvinceId(null)
+    setSelectedSquadIds([])
+    setSelectedBattleId(null)
+    setActiveDrawer(null)
+    setOptionsOpen(false)
+    setVictoryDismissed(false)
+    setScreen('game')
+    mountScene(resumed)
+  }
+
+  const handleReturnToTitle = () => {
+    playSfx('click')
+    saveCampaign(gameState)
+    setSavedCampaign({ ...gameState, paused: true })
+    setActiveDrawer(null)
+    setOptionsOpen(false)
+    setSelectedProvinceId(null)
+    setSelectedSquadIds([])
+    setSelectedBattleId(null)
+    setMarchOrderArmed(false)
+    const demo = createDemoGameState(Math.floor(Math.random() * 8000) + 1000)
+    setGameState(demo)
+    setScreen('title')
+    mountScene(demo)
   }
 
   return (
     <div className="game-shell">
       <div ref={canvasHostRef} className="canvas-host" />
+
+      {screen === 'title' ? (
+        <TitleScreen
+          savedCampaign={savedCampaign}
+          settings={settings}
+          demoTick={gameState.tick}
+          onContinue={handleContinueCampaign}
+          onStartNewGame={handleStartCampaign}
+          onChangeSettings={handleChangeSettings}
+        />
+      ) : (
+        <>
 
       {selectionBox && (
         <div
@@ -625,7 +713,20 @@ export const App = () => {
           currentDifficulty={gameState.difficulty}
           currentSeed={gameState.seed}
           onStartCampaign={handleStartCampaign}
+          onOpenOptions={() => {
+            setActiveDrawer(null)
+            setOptionsOpen(true)
+          }}
+          onReturnToTitle={handleReturnToTitle}
           onClose={() => setActiveDrawer(null)}
+        />
+      )}
+
+      {optionsOpen && (
+        <OptionsModal
+          settings={settings}
+          onChange={handleChangeSettings}
+          onClose={() => setOptionsOpen(false)}
         />
       )}
 
@@ -673,6 +774,8 @@ export const App = () => {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   )

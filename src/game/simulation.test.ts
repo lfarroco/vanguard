@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { planAiActions } from './ai'
 import { computeAlerts } from './alerts'
 import { estimateCombatOutcome } from './combat'
-import { createInitialGameState, DEFAULT_TRUCE_TICKS } from './mapGen'
+import { createDemoGameState, createInitialGameState, DEFAULT_TRUCE_TICKS } from './mapGen'
 import {
   advanceTick,
   buildProvinceUpgrade,
@@ -860,5 +860,31 @@ describe('halfway combat simulation', () => {
     expect(next.squads[neutralSq.id].hp).toBeGreaterThan(woundedNeutralHp)
     expect(next.squads[neutralSq.id].org).toBeGreaterThan(woundedNeutralOrg)
     expect(next.squads[shakenHeroSq.id].org - 5).toBeLessThan(1.2)
+  })
+
+  it('applies customizable GameSettings multipliers and runs AI-vs-AI spectator demo cleanly', () => {
+    const slowRecruit = createInitialGameState(1042, 'standard', undefined, {
+      recruitTimeMult: 2.0,
+      truceDays: 5,
+    })
+    expect(slowRecruit.truceEndTick).toBe(30)
+    const valCap = Object.values(slowRecruit.provinces).find((p) => p.ownerId === 'valoria' && p.isCapital)!
+    const queued = queueRecruitment(slowRecruit, 'valoria', 'footmen', valCap.id)
+    expect(queued.recruitmentQueue[0].totalTicks).toBe(68)
+
+    let demo = createDemoGameState(2048)
+    expect(demo.factions.valoria.isPlayer).toBe(false)
+    expect(demo.factions.ironhold.isPlayer).toBe(false)
+    expect(demo.truceEndTick).toBe(0)
+    for (let i = 0; i < 15; i++) {
+      demo = advanceTick(demo)
+    }
+    const movingVal = Object.values(demo.squads).some(
+      (s) => s.factionId === 'valoria' && s.status !== 'idle',
+    )
+    const movingIron = Object.values(demo.squads).some(
+      (s) => s.factionId === 'ironhold' && s.status !== 'idle',
+    )
+    expect(movingVal || movingIron).toBe(true)
   })
 })

@@ -215,6 +215,15 @@ export type GameEvent = {
   loot?: CampReward
 }
 
+export type GameSettings = {
+  recruitTimeMult: number
+  resourceIncomeMult: number
+  manpowerIncomeMult: number
+  upkeepMult: number
+  moraleRecoveryMult: number
+  truceDays: number
+}
+
 export type GameState = {
   tick: number
   truceEndTick: number
@@ -222,6 +231,7 @@ export type GameState = {
   speed: 1 | 2 | 3 | 5
   difficulty: Difficulty
   seed: number
+  settings: GameSettings
   playerFactionId: FactionId
   factions: Record<FactionId, Faction>
   provinces: Record<string, Province>

@@ -586,13 +586,17 @@ export const queueRecruitment = (
     manpower: faction.manpower - def.manpowerCost,
   }
 
+  const trainTicks = Math.max(
+    4,
+    Math.round(def.trainTicks * (state.settings?.recruitTimeMult ?? 1.0)),
+  )
   const order: RecruitmentOrder = {
     id: `rec-${state.nextEntityId}`,
     factionId,
     unitType,
     provinceId,
-    ticksRemaining: def.trainTicks,
-    totalTicks: def.trainTicks,
+    ticksRemaining: trainTicks,
+    totalTicks: trainTicks,
   }
 
   return {
@@ -773,6 +777,9 @@ export const advanceTick = (state: GameState): GameState => {
     }
     const aiMult =
       state.difficulty === 'brutal' ? 1.2 : state.difficulty === 'skirmish' ? 0.8 : 1.0
+    const resMult = state.settings?.resourceIncomeMult ?? 1.0
+    const mpMult = state.settings?.manpowerIncomeMult ?? 1.0
+    const upkeepMult = state.settings?.upkeepMult ?? 1.0
     for (const fId of ['valoria', 'ironhold'] as FactionId[]) {
       const f = factions[fId]
       const inc = incomeMap[fId]
@@ -786,15 +793,17 @@ export const advanceTick = (state: GameState): GameState => {
         goldUpkeep += u.gold
         manaUpkeep += u.mana
       }
-      const nextGold = Math.max(0, f.gold + Math.round(inc.gold * mult) - goldUpkeep)
-      const rawMana = f.mana + Math.round(inc.mana * stance.manaIncomeMult * mult) - manaUpkeep
+      goldUpkeep = Math.round(goldUpkeep * upkeepMult)
+      manaUpkeep = Math.round(manaUpkeep * upkeepMult)
+      const nextGold = Math.max(0, f.gold + Math.round(inc.gold * mult * resMult) - goldUpkeep)
+      const rawMana = f.mana + Math.round(inc.mana * stance.manaIncomeMult * mult * resMult) - manaUpkeep
       const nextMana = Math.max(0, rawMana)
       const nextStance = f.stance === 'arcane' && rawMana < 0 ? 'balanced' : f.stance
       factions[fId] = {
         ...f,
         gold: nextGold,
         mana: nextMana,
-        manpower: f.manpower + Math.round(inc.manpower * mult),
+        manpower: f.manpower + Math.round(inc.manpower * mult * resMult * mpMult),
         stance: nextStance,
       }
     }
@@ -888,14 +897,16 @@ export const advanceTick = (state: GameState): GameState => {
     let nextOrg = sq.org
     let nextHp = sq.hp
     let nextEntrench = sq.entrenchProgress ?? 0
+    const moraleMult = state.settings?.moraleRecoveryMult ?? 1.0
     if (nextOrg < sq.maxOrg) {
-      const orgGain = 1.3 * shakenMult * stance.orgRecoveryMult * spireBonus * supplyOrgMult
+      const orgGain =
+        1.3 * shakenMult * stance.orgRecoveryMult * spireBonus * supplyOrgMult * moraleMult
       nextOrg = Math.min(sq.maxOrg, Number((nextOrg + orgGain).toFixed(1)))
     }
-    if (isSupplied && attritionRate === 0 && nextHp < sq.maxHp && faction && faction.manpower >= 3) {
+    if (isSupplied && attritionRate === 0 && nextHp < sq.maxHp && faction && faction.manpower >= 6) {
       const heal = Math.min(sq.maxHp - nextHp, 2.8)
       nextHp = Number((nextHp + heal).toFixed(1))
-      factions[sq.factionId] = { ...faction, manpower: Math.max(0, faction.manpower - 3) }
+      factions[sq.factionId] = { ...faction, manpower: Math.max(0, faction.manpower - 6) }
     }
     if (sq.status === 'fortifying' && nextEntrench < 100) {
       nextEntrench = Math.min(100, Number((nextEntrench + 100 / FORTIFY_TICKS).toFixed(1)))
