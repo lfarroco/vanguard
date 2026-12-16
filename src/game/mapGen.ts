@@ -718,17 +718,3 @@ export const createInitialGameState = (
     winnerFactionId: null,
   }
 }
-
-export const createDemoGameState = (seed = 2048, mapId: MapId = 'crownreach'): GameState => {
-  const base = createInitialGameState(seed, 'standard', 0, undefined, mapId)
-  return {
-    ...base,
-    paused: false,
-    speed: 2,
-    factions: {
-      ...base.factions,
-      valoria: { ...base.factions.valoria, isPlayer: false },
-      ironhold: { ...base.factions.ironhold, isPlayer: false },
-    },
-  }
-}

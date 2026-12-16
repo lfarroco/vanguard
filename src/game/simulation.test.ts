@@ -3,7 +3,6 @@ import { planAiActions } from './ai'
 import { computeAlerts } from './alerts'
 import { estimateCombatOutcome } from './combat'
 import {
-  createDemoGameState,
   createInitialGameState,
   DEFAULT_TRUCE_TICKS,
   MAP_DEFINITIONS,
@@ -16,6 +15,7 @@ import {
   computeEdgeMoveCost,
   computeSuppliedProvinces,
   computeVisibleProvinces,
+  createDemoGameState,
   detachMemberFromGroup,
   findProvincePath,
   formGroupFromFreeUnits,
@@ -877,20 +877,15 @@ describe('halfway combat simulation', () => {
     const queued = queueRecruitment(slowRecruit, 'valoria', 'footmen', valCap.id)
     expect(queued.recruitmentQueue[0].totalTicks).toBe(68)
 
-    let demo = createDemoGameState(2048)
+    const demo = createDemoGameState(2048, 'crownreach', 90)
     expect(demo.factions.valoria.isPlayer).toBe(false)
     expect(demo.factions.ironhold.isPlayer).toBe(false)
     expect(demo.truceEndTick).toBe(0)
-    for (let i = 0; i < 15; i++) {
-      demo = advanceTick(demo)
-    }
-    const movingVal = Object.values(demo.squads).some(
-      (s) => s.factionId === 'valoria' && s.status !== 'idle',
-    )
-    const movingIron = Object.values(demo.squads).some(
-      (s) => s.factionId === 'ironhold' && s.status !== 'idle',
-    )
-    expect(movingVal || movingIron).toBe(true)
+    expect(demo.tick).toBe(90)
+    const valProvs = Object.values(demo.provinces).filter((p) => p.ownerId === 'valoria').length
+    const ironProvs = Object.values(demo.provinces).filter((p) => p.ownerId === 'ironhold').length
+    expect(valProvs).toBeGreaterThan(2)
+    expect(ironProvs).toBeGreaterThan(2)
   })
 
   it('generates all 3 selectable maps with valid roads and passable paths between capitals', () => {

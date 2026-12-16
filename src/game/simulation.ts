@@ -5,7 +5,7 @@ import {
   findRetreatProvince,
   resolveBattleTick,
 } from './combat'
-import { createSquadFromMembers } from './mapGen'
+import { createInitialGameState, createSquadFromMembers, MAP_DEFINITIONS } from './mapGen'
 import type {
   Battle,
   CampReward,
@@ -13,6 +13,7 @@ import type {
   FactionId,
   GameEvent,
   GameState,
+  MapId,
   Province,
   ProvinceUpgradeId,
   RealmStance,
@@ -1614,4 +1615,35 @@ export const advanceTick = (state: GameState): GameState => {
   }
 
   return nextState
+}
+
+export const createDemoGameState = (
+  seed = 2048,
+  mapId?: MapId,
+  warmupTicks = 90,
+): GameState => {
+  const resolvedMapId =
+    mapId ?? MAP_DEFINITIONS[Math.abs(seed) % MAP_DEFINITIONS.length].id
+  const base = createInitialGameState(
+    seed,
+    'standard',
+    0,
+    { recruitTimeMult: 0.75, resourceIncomeMult: 1.25 },
+    resolvedMapId,
+  )
+  let state: GameState = {
+    ...base,
+    paused: false,
+    speed: 2,
+    factions: {
+      ...base.factions,
+      valoria: { ...base.factions.valoria, isPlayer: false },
+      ironhold: { ...base.factions.ironhold, isPlayer: false },
+    },
+  }
+  for (let i = 0; i < warmupTicks; i++) {
+    if (state.winnerFactionId) break
+    state = advanceTick(state)
+  }
+  return { ...state, paused: false }
 }

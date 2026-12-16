@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isSfxMuted, playSfx, setSfxMuted } from './audio/sfx'
 import { computeAlerts, type GameAlert } from './game/alerts'
-import { createDemoGameState, createInitialGameState } from './game/mapGen'
+import { createInitialGameState } from './game/mapGen'
 import {
   loadCompletedMaps,
   loadGameSettings,
@@ -14,6 +14,7 @@ import {
   advanceTick,
   buildProvinceUpgrade,
   cancelMoveOrder,
+  createDemoGameState,
   detachMemberFromGroup,
   formGroupFromFreeUnits,
   gatherFreeUnitsIntoGroup,
