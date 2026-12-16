@@ -552,6 +552,17 @@ export const App = () => {
         {mobileSidebarOpen ? '✕ Map' : '☰ Inspect'}
       </button>
 
+      <button
+        className={`btn mobile-pause-toggle ${gameState.paused ? 'btn-gold' : 'btn-active'}`}
+        onClick={() => {
+          playSfx('click')
+          setGameState((prev) => ({ ...prev, paused: !prev.paused }))
+        }}
+        aria-label={gameState.paused ? 'Play' : 'Pause'}
+      >
+        {gameState.paused ? '▶ Play' : '⏸ Pause'}
+      </button>
+
       {selectedSquadIds.some((id) => gameState.squads[id]?.factionId === gameState.playerFactionId) && (
         <div className="mobile-march-bar">
           <button

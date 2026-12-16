@@ -619,7 +619,8 @@ body,
   border-radius: 3px;
 }
 
-.mobile-sidebar-toggle {
+.mobile-sidebar-toggle,
+.mobile-pause-toggle {
   display: none;
 }
 
@@ -671,6 +672,18 @@ body,
     z-index: 35;
     padding: 8px 12px;
     font-size: 12px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.8);
+  }
+
+  .mobile-pause-toggle {
+    display: inline-flex;
+    position: fixed;
+    right: 10px;
+    bottom: 12px;
+    z-index: 35;
+    padding: 8px 13px;
+    font-size: 12px;
+    font-weight: 700;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.8);
   }
 
