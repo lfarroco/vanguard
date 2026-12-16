@@ -489,4 +489,84 @@ describe('simulation combat, siege, and movement edge cases', () => {
     expect(state.squads['ret-a']).toBeUndefined()
     expect(state.stats.squadsShattered.valoria).toBe(1)
   })
+
+  it('preserves a marching defender progress from A to B after winning a defensive clash against C', () => {
+    let state = createInitialGameState(1042, 'standard', 0)
+    const { west: provC, center: provA, east: provB } = pickThreeConnectedProvinces(state)
+    const valBase = Object.values(state.squads).find((s) => s.factionId === 'valoria' && s.isGroup)!
+    const ironBase = Object.values(state.squads).find((s) => s.factionId === 'ironhold' && !s.isGroup)!
+
+    const defenderA: Squad = {
+      ...valBase,
+      id: 'def-a',
+      provinceId: provA.id,
+      hp: 650,
+      maxHp: 650,
+      org: 95,
+      maxOrg: 95,
+      status: 'moving',
+      movement: {
+        fromProvinceId: provA.id,
+        toProvinceId: provB.id,
+        queuedPath: [],
+        progress: 0.35,
+        isRetreat: false,
+        isReversing: false,
+      },
+      battleId: null,
+    }
+    const attackerC: Squad = {
+      ...ironBase,
+      id: 'atk-c',
+      provinceId: provC.id,
+      hp: 110,
+      maxHp: 110,
+      org: 28,
+      maxOrg: 28,
+      status: 'moving',
+      movement: {
+        fromProvinceId: provC.id,
+        toProvinceId: provA.id,
+        queuedPath: [],
+        progress: 0.49,
+        isRetreat: false,
+        isReversing: false,
+      },
+      battleId: null,
+    }
+
+    state = {
+      ...state,
+      provinces: {
+        ...state.provinces,
+        [provA.id]: { ...provA, ownerId: 'valoria', terrain: 'plains', campReward: null },
+        [provB.id]: { ...provB, ownerId: 'valoria', terrain: 'plains', campReward: null },
+        [provC.id]: { ...provC, ownerId: 'ironhold', terrain: 'plains', campReward: null },
+      },
+      squads: { 'def-a': defenderA, 'atk-c': attackerC },
+    }
+
+    let sawBattle = false
+    let resumedWithProgress = false
+    for (let i = 0; i < 60; i++) {
+      state = advanceTick(state)
+      assertStateInvariants(state)
+      const cur = state.squads['def-a']
+      if (cur?.status === 'fighting') {
+        sawBattle = true
+      }
+      if (
+        sawBattle &&
+        cur?.status === 'moving' &&
+        cur.movement?.toProvinceId === provB.id &&
+        cur.movement.progress >= 0.35
+      ) {
+        resumedWithProgress = true
+        break
+      }
+    }
+
+    expect(sawBattle).toBe(true)
+    expect(resumedWithProgress).toBe(true)
+  })
 })

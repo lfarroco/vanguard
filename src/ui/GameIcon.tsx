@@ -1,4 +1,4 @@
-import type { ProvinceUpgradeId, RealmStance, Squad, UnitTypeId } from '../game/types'
+import type { ProvinceUpgradeId, Squad, UnitTypeId } from '../game/types'
 
 export type GameIconId =
   | UnitTypeId
@@ -62,19 +62,6 @@ const ICON_MAP: Record<GameIconId, SpriteCoord> = {
   political: { sheet: 'ui', col: 1, row: 3 },
   terrain: { sheet: 'ui', col: 2, row: 3 },
   breakthrough: { sheet: 'ui', col: 3, row: 3 },
-}
-
-export const stanceIconId = (stance: RealmStance): GameIconId => {
-  switch (stance) {
-    case 'vanguard':
-      return 'stance_vanguard'
-    case 'bulwark':
-      return 'stance_bulwark'
-    case 'arcane':
-      return 'stance_arcane'
-    default:
-      return 'stance_balanced'
-  }
 }
 
 export const squadIconId = (sq: Squad): GameIconId => {

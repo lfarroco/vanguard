@@ -27,8 +27,6 @@ export type CampReward = {
   manpower: number
 }
 
-export type RealmStance = 'balanced' | 'vanguard' | 'bulwark' | 'arcane'
-
 export type Difficulty = 'skirmish' | 'standard' | 'brutal'
 
 export type MapId = 'crownreach' | 'twin_peaks' | 'shattered_fen'
@@ -192,7 +190,6 @@ export type Faction = {
   gold: number
   mana: number
   manpower: number
-  stance: RealmStance
   hasDragonbane: boolean
   isPlayer: boolean
 }

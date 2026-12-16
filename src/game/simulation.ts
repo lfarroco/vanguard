@@ -24,7 +24,6 @@ import type {
   MapId,
   Province,
   ProvinceUpgradeId,
-  RealmStance,
   RecruitmentOrder,
   Squad,
   UnitTypeId,
@@ -56,7 +55,6 @@ import {
   createUnitMember,
   formatStars,
   isSquadFlying,
-  STANCE_DEFINITIONS,
   TERRAIN_MODIFIERS,
   UNIT_TYPES,
   UPGRADE_DEFINITIONS,
@@ -382,22 +380,6 @@ export const buildProvinceUpgrade = (
   }
 }
 
-export const setFactionStance = (
-  state: GameState,
-  factionId: FactionId,
-  stance: RealmStance,
-): GameState => {
-  const faction = state.factions[factionId]
-  if (!faction || faction.stance === stance) return state
-  return {
-    ...state,
-    factions: {
-      ...state.factions,
-      [factionId]: { ...faction, stance },
-    },
-  }
-}
-
 export const advanceTick = (state: GameState): GameState => {
   if (state.winnerFactionId) return state
 
@@ -472,10 +454,9 @@ export const advanceTick = (state: GameState): GameState => {
     for (const fId of ['valoria', 'ironhold'] as FactionId[]) {
       const f = factions[fId]
       const inc = incomeMap[fId]
-      const stance = STANCE_DEFINITIONS[f.stance]
       const mult = f.isPlayer ? 1.0 : aiMult
       let goldUpkeep = 0
-      let manaUpkeep = f.stance === 'arcane' ? 12 : 0
+      let manaUpkeep = 0
       for (const sq of Object.values(squads)) {
         if (sq.factionId !== fId) continue
         const u = computeSquadUpkeep(sq.members)
@@ -485,15 +466,12 @@ export const advanceTick = (state: GameState): GameState => {
       goldUpkeep = Math.round(goldUpkeep * upkeepMult)
       manaUpkeep = Math.round(manaUpkeep * upkeepMult)
       const nextGold = Math.max(0, f.gold + Math.round(inc.gold * mult * resMult) - goldUpkeep)
-      const rawMana = f.mana + Math.round(inc.mana * stance.manaIncomeMult * mult * resMult) - manaUpkeep
-      const nextMana = Math.max(0, rawMana)
-      const nextStance = f.stance === 'arcane' && rawMana < 0 ? 'balanced' : f.stance
+      const nextMana = Math.max(0, f.mana + Math.round(inc.mana * mult * resMult) - manaUpkeep)
       factions[fId] = {
         ...f,
         gold: nextGold,
         mana: nextMana,
         manpower: f.manpower + Math.round(inc.manpower * mult * resMult * mpMult),
-        stance: nextStance,
       }
     }
   }
@@ -577,7 +555,6 @@ export const advanceTick = (state: GameState): GameState => {
 
     if (sq.status !== 'idle' && sq.status !== 'fortifying') continue
     const faction = factions[sq.factionId]
-    const stance = STANCE_DEFINITIONS[faction.stance]
     const isSupplied = suppliedByFaction[sq.factionId].has(sq.provinceId)
     const spireBonus = prov?.hasSpire ? 1.5 : 1.0
     const supplyOrgMult = isSupplied ? 1.0 : 0.25
@@ -588,8 +565,7 @@ export const advanceTick = (state: GameState): GameState => {
     let nextEntrench = sq.entrenchProgress ?? 0
     const moraleMult = state.settings?.moraleRecoveryMult ?? 1.0
     if (nextOrg < sq.maxOrg) {
-      const orgGain =
-        1.3 * shakenMult * stance.orgRecoveryMult * spireBonus * supplyOrgMult * moraleMult
+      const orgGain = 1.3 * shakenMult * spireBonus * supplyOrgMult * moraleMult
       nextOrg = Math.min(sq.maxOrg, Number((nextOrg + orgGain).toFixed(1)))
     }
     if (isSupplied && attritionRate === 0 && nextHp < sq.maxHp && faction && faction.manpower >= 6) {
@@ -709,8 +685,14 @@ export const advanceTick = (state: GameState): GameState => {
         const sq = squads[defId]
         if (!sq) continue
         const keepFortified = (sq.entrenchProgress ?? 0) > 0
+        const resumeMarch =
+          sq.movement !== null && !sq.movement.isRetreat && !sq.movement.isReversing
         squads[defId] = grantSquadXp(
-          { ...sq, status: keepFortified ? 'fortifying' : 'idle', battleId: null },
+          {
+            ...sq,
+            status: resumeMarch ? 'moving' : keepFortified ? 'fortifying' : 'idle',
+            battleId: null,
+          },
           18,
         )
       }
@@ -926,7 +908,6 @@ export const advanceTick = (state: GameState): GameState => {
 
     const sqStats = computeSquadStats(sq.members)
     const speed = sqStats.speed
-    const stanceSpeed = STANCE_DEFINITIONS[factions[sq.factionId].stance].speedMult
     const isFlying = sqStats.canFly
     const edgeCost = computeEdgeMoveCost(
       sq.movement.fromProvinceId,
@@ -935,7 +916,7 @@ export const advanceTick = (state: GameState): GameState => {
       state.roadEdges,
       isFlying,
     )
-    const baseStep = (speed * stanceSpeed) / (BASE_MOVE_TICKS * Math.max(0.5, edgeCost))
+    const baseStep = speed / (BASE_MOVE_TICKS * Math.max(0.5, edgeCost))
 
     if (sq.status === 'retreating') {
       if (sq.movement.isReversing) {
@@ -1086,7 +1067,6 @@ export const advanceTick = (state: GameState): GameState => {
             ...squads[def.id],
             status: 'fighting',
             battleId,
-            movement: null,
           }
         }
 
@@ -1268,8 +1248,6 @@ export const advanceTick = (state: GameState): GameState => {
           action.provinceId,
           action.upgradeId,
         )
-      } else if (action.type === 'stance') {
-        nextState = setFactionStance(nextState, action.factionId, action.stance)
       }
     }
   }

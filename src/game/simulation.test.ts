@@ -26,7 +26,6 @@ import {
   joinGroup,
   queueRecruitment,
   ROAD_MOVE_COST,
-  setFactionStance,
   toggleFortifyOrder,
   transferMemberBetweenGroups,
 } from './simulation'
@@ -328,7 +327,7 @@ describe('halfway combat simulation', () => {
     expect(hpAfterRetreat).toBeLessThanOrEqual(hpBeforeRetreat * 0.8)
   })
 
-  it('supports flying Gryphon Riders, supply cut-offs, province upgrades, stances, and 120-tick stability', () => {
+  it('supports flying Gryphon Riders, supply cut-offs, province upgrades, and 120-tick stability', () => {
     let state = createInitialGameState(1042, 'standard')
 
     const skywingMembers = [createUnitMember('g1', 'gryphons', 0)]
@@ -339,9 +338,6 @@ describe('halfway combat simulation', () => {
     )!
     state = buildProvinceUpgrade(state, 'valoria', valoriaProv.id, 'fort')
     expect(state.provinces[valoriaProv.id].hasFort).toBe(true)
-
-    state = setFactionStance(state, 'valoria', 'vanguard')
-    expect(state.factions.valoria.stance).toBe('vanguard')
 
     const isolatedProv = Object.values(state.provinces).find(
       (p) =>

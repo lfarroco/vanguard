@@ -1,4 +1,4 @@
-import type { FactionId, GameState, ProvinceUpgradeId, RealmStance, Squad, UnitTypeId } from './types'
+import type { FactionId, GameState, ProvinceUpgradeId, Squad, UnitTypeId } from './types'
 import {
   computeSquadUpkeep,
   isSquadFlying,
@@ -15,7 +15,6 @@ export type AiAction =
   | { type: 'formGroup'; factionId: FactionId; provinceId: string }
   | { type: 'join'; soloSquadId: string; targetGroupId: string }
   | { type: 'upgrade'; factionId: FactionId; provinceId: string; upgradeId: ProvinceUpgradeId }
-  | { type: 'stance'; factionId: FactionId; stance: RealmStance }
 
 const squadStrength = (sq: Squad): number => sq.org * 1.4 + sq.hp * 0.4
 
@@ -147,16 +146,6 @@ export const planAiActions = (state: GameState): AiAction[] => {
         actions.push({ type: 'formGroup', factionId, provinceId: provId })
         for (const s of solos) mergedSoloIds.add(s.id)
       }
-    }
-
-    const desiredStance: RealmStance =
-      factionSquads.length >= rivalSquads.length + 1
-        ? 'vanguard'
-        : ownedProvs.length < 7
-          ? 'balanced'
-          : 'bulwark'
-    if (faction.stance !== desiredStance && state.tick % 24 === 0) {
-      actions.push({ type: 'stance', factionId, stance: desiredStance })
     }
 
     const capital = ownedProvs.find((p) => p.isCapital) ?? null

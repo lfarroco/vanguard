@@ -13,7 +13,6 @@ import type {
 import {
   computeSquadFortifyBonus,
   computeSquadStats,
-  STANCE_DEFINITIONS,
   TERRAIN_MODIFIERS,
 } from './units'
 
@@ -48,7 +47,6 @@ const computeSidePower = (
   suppliedProvinces: Set<string>,
   faction: Faction,
 ): SidePower => {
-  const stance = STANCE_DEFINITIONS[faction.stance]
   const dragonMult = faction.hasDragonbane ? 1.15 : 1.0
   let melee = 0
   let arcane = 0
@@ -68,9 +66,9 @@ const computeSidePower = (
     const supplyFactor = suppliedProvinces.has(sq.provinceId) ? 1.0 : 0.75
     const mult = hpRatio * supplyFactor
     melee += stats.meleeAttack * mult * dragonMult
-    arcane += stats.arcaneAttack * mult * stance.arcaneMult * dragonMult
-    defense += stats.defense * mult * stance.defenseMult
-    breakthrough += stats.breakthrough * mult * stance.breakthroughMult * dragonMult
+    arcane += stats.arcaneAttack * mult * dragonMult
+    defense += stats.defense * mult
+    breakthrough += stats.breakthrough * mult * dragonMult
     siege += stats.siegePower * mult
     totalOrg += sq.org
     maxOrg += sq.maxOrg

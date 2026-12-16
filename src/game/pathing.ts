@@ -31,7 +31,7 @@ export const computeFactionUpkeep = (
   state: GameState,
 ): { gold: number; mana: number } => {
   let gold = 0
-  let mana = state.factions[factionId]?.stance === 'arcane' ? 12 : 0
+  let mana = 0
   for (const sq of Object.values(state.squads)) {
     if (sq.factionId !== factionId) continue
     const u = computeSquadUpkeep(sq.members)

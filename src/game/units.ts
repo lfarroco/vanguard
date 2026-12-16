@@ -3,7 +3,6 @@ import type {
   CampTier,
   FactionId,
   ProvinceUpgradeId,
-  RealmStance,
   SquadStats,
   TerrainType,
   UnitDefinition,
@@ -266,71 +265,6 @@ export const NEUTRAL_CAMP_ROSTERS: Record<CampTier, { name: string; units: UnitT
   dragon: { name: 'Elder Dragon', units: ['golems', 'dragon'] },
 }
 
-export const STANCE_DEFINITIONS: Record<
-  RealmStance,
-  {
-    id: RealmStance
-    name: string
-    icon: string
-    summary: string
-    breakthroughMult: number
-    defenseMult: number
-    arcaneMult: number
-    speedMult: number
-    orgRecoveryMult: number
-    manaIncomeMult: number
-  }
-> = {
-  balanced: {
-    id: 'balanced',
-    name: 'Balanced',
-    icon: '⚖',
-    summary: 'No bonuses or penalties. Steady administration.',
-    breakthroughMult: 1.0,
-    defenseMult: 1.0,
-    arcaneMult: 1.0,
-    speedMult: 1.0,
-    orgRecoveryMult: 1.0,
-    manaIncomeMult: 1.0,
-  },
-  vanguard: {
-    id: 'vanguard',
-    name: 'Vanguard',
-    icon: '⚔',
-    summary: '+18% Breakthrough, +15% March Speed, -10% Defense.',
-    breakthroughMult: 1.18,
-    defenseMult: 0.9,
-    arcaneMult: 1.0,
-    speedMult: 1.15,
-    orgRecoveryMult: 1.0,
-    manaIncomeMult: 1.0,
-  },
-  bulwark: {
-    id: 'bulwark',
-    name: 'Bulwark',
-    icon: '🛡',
-    summary: '+20% Defense, +30% Morale Recovery, -10% March Speed.',
-    breakthroughMult: 1.0,
-    defenseMult: 1.2,
-    arcaneMult: 1.0,
-    speedMult: 0.9,
-    orgRecoveryMult: 1.3,
-    manaIncomeMult: 1.0,
-  },
-  arcane: {
-    id: 'arcane',
-    name: 'Arcane Surge',
-    icon: '✦',
-    summary: '+25% Arcane Attack, +30% Mana Income, -8% Defense.',
-    breakthroughMult: 1.0,
-    defenseMult: 0.92,
-    arcaneMult: 1.25,
-    speedMult: 1.0,
-    orgRecoveryMult: 1.0,
-    manaIncomeMult: 1.3,
-  },
-}
-
 export const UPGRADE_DEFINITIONS: Record<
   ProvinceUpgradeId,
   {
@@ -555,6 +489,30 @@ const VALORIA_HERO_NAMES = [
   'Captain Cedric',
   'Isolde Brightshield',
   'Varian Oakheart',
+  'Rowan Silvercrest',
+  'Elena Sunstrider',
+  'Bramwell Strongbow',
+  'Talia Goldmane',
+  'Ser Alaric',
+  'Freya Windrunner',
+  'Dorian Highwater',
+  'Mireille Lightbringer',
+  'Cassian Valeborn',
+  'Aurelia Roseguard',
+  'Gideon Ironwill',
+  'Sylvia Starweaver',
+  'Lucian Thorne',
+  'Clara Fairwind',
+  'Oswin Steadfast',
+  'Beatrice Hawksley',
+  'Caleb Crestfall',
+  'Nadia Moonblade',
+  'Henrik Valiant',
+  'Gwendolyn Crest',
+  'Tristan Larkspur',
+  'Evelyn Dawnblade',
+  'Marcus Halcyon',
+  'Rosalind Trueheart',
 ]
 
 const IRONHOLD_HERO_NAMES = [
@@ -566,6 +524,30 @@ const IRONHOLD_HERO_NAMES = [
   'Warboss Morgul',
   'Kaelith Ironbrand',
   'Ragnor Ashclaw',
+  'Zarek Grimfang',
+  'Morvath Blacksteel',
+  'Sable Nightrender',
+  'Kragg Stonefist',
+  'Vaelor Skullbreaker',
+  'Nyssa Embervein',
+  'Torvald Redaxe',
+  'Duskbringer Kael',
+  'Balthazar Dread',
+  'Helga Ironjaw',
+  'Gorgoroth Bane',
+  'Vespera Shadowthorn',
+  'Orlok Frostblade',
+  'Malice Ravenclaw',
+  'Rurik Bloodhorn',
+  'Ysolda Flamecaller',
+  'Skarn Obsidian',
+  'Korrigan Siegeborn',
+  'Draven Cinderhelm',
+  'Morganna Hex',
+  'Fenrir Direwolf',
+  'Volkar Stormaxe',
+  'Ulric Darkbanner',
+  'Syrinx Bonecarver',
 ]
 
 const HERO_TITLES_BY_UNIT: Record<UnitTypeId, string> = {

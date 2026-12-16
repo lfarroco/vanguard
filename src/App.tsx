@@ -23,7 +23,6 @@ import {
   issueMoveOrder,
   joinGroup,
   queueRecruitment,
-  setFactionStance,
   toggleFortifyOrder,
   transferMemberBetweenGroups,
 } from './game/simulation'
@@ -34,7 +33,6 @@ import type {
   MapId,
   MapMode,
   ProvinceUpgradeId,
-  RealmStance,
   UnitTypeId,
 } from './game/types'
 import {
@@ -484,11 +482,6 @@ export const App = () => {
     setPlayerActionSeq((n) => n + 1)
   }
 
-  const handleCycleStance = (stance: RealmStance) => {
-    playSfx('click')
-    setGameState((prev) => setFactionStance(prev, prev.playerFactionId, stance))
-  }
-
   const handleClickAlert = useCallback((alert: GameAlert) => {
     playSfx('click')
     const s = stateRef.current
@@ -678,7 +671,6 @@ export const App = () => {
         onToggleMute={handleToggleMute}
         onTogglePause={() => setGameState((prev) => ({ ...prev, paused: !prev.paused }))}
         onSetSpeed={(speed) => setGameState((prev) => ({ ...prev, speed }))}
-        onCycleStance={handleCycleStance}
         onOpenSetup={() => setSetupOpen((prev) => !prev)}
       />
 

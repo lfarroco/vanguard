@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { computeFactionUpkeep } from '../game/simulation'
-import type { GameState, MapMode, RealmStance } from '../game/types'
-import { STANCE_DEFINITIONS, TERRAIN_MODIFIERS } from '../game/units'
-import { GameIcon, stanceIconId } from './GameIcon'
+import type { GameState, MapMode } from '../game/types'
+import { TERRAIN_MODIFIERS } from '../game/units'
+import { GameIcon } from './GameIcon'
 import { Tooltip } from './Tooltip'
 
 type TopBarProps = {
@@ -14,11 +14,8 @@ type TopBarProps = {
   onToggleMute: () => void
   onTogglePause: () => void
   onSetSpeed: (speed: 1 | 2 | 3 | 5) => void
-  onCycleStance: (next: RealmStance) => void
   onOpenSetup: () => void
 }
-
-const STANCE_ORDER: RealmStance[] = ['balanced', 'vanguard', 'bulwark', 'arcane']
 
 export const TopBar = ({
   state,
@@ -29,7 +26,6 @@ export const TopBar = ({
   onToggleMute,
   onTogglePause,
   onSetSpeed,
-  onCycleStance,
   onOpenSetup,
 }: TopBarProps) => {
   const player = state.factions[state.playerFactionId]
@@ -48,16 +44,9 @@ export const TopBar = ({
   const truceDaysLeft = Math.ceil((truceTicksLeft * 4) / 24)
   const inTruce = truceTicksLeft > 0
 
-  const stanceDef = STANCE_DEFINITIONS[player.stance]
-  const nextStance =
-    STANCE_ORDER[(STANCE_ORDER.indexOf(player.stance) + 1) % STANCE_ORDER.length]
-
   const upkeep = computeFactionUpkeep(state.playerFactionId, state)
   const grossGold = ownedProvs.reduce((s, p) => s + p.goldIncome + (p.hasMarket ? 4 : 0), 0)
-  const grossMana = Math.round(
-    ownedProvs.reduce((s, p) => s + p.manaIncome + (p.hasSpire ? 6 : 0), 0) *
-      stanceDef.manaIncomeMult,
-  )
+  const grossMana = ownedProvs.reduce((s, p) => s + p.manaIncome + (p.hasSpire ? 6 : 0), 0)
   const goldIncome = grossGold - upkeep.gold
   const manaIncome = grossMana - upkeep.mana
   const manpowerIncome = ownedProvs.reduce(
@@ -111,18 +100,6 @@ export const TopBar = ({
             >
               <GameIcon id={mapMode === 'political' ? 'castle' : 'terrain'} size={18} />{' '}
               {mapMode === 'political' ? 'Political' : 'Terrain'}
-            </button>
-          </Tooltip>
-
-          <Tooltip
-            title={`War Stance: ${stanceDef.name}`}
-            body={`${stanceDef.summary} Click to cycle to ${STANCE_DEFINITIONS[nextStance].name}.`}
-          >
-            <button
-              className={`btn wc3-top-btn ${player.stance !== 'balanced' ? 'btn-active' : ''}`}
-              onClick={() => onCycleStance(nextStance)}
-            >
-              <GameIcon id={stanceIconId(player.stance)} size={18} /> {stanceDef.name}
             </button>
           </Tooltip>
         </div>
