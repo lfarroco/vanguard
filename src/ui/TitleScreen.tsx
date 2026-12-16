@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MAP_DEFINITIONS } from '../game/mapGen'
 import type { Difficulty, GameSettings, GameState, MapId } from '../game/types'
 import { MatchConfigForm } from './MatchConfigForm'
@@ -22,7 +22,25 @@ export const TitleScreen = ({
   onChangeSettings,
 }: TitleScreenProps) => {
   const [view, setView] = useState<'main' | 'new' | 'options'>('main')
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const canFullscreen =
+    typeof document !== 'undefined' && Boolean(document.fullscreenEnabled)
   const savedDay = savedCampaign ? Math.floor((savedCampaign.tick * 4) / 24) + 1 : 1
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', onFsChange)
+    return () => document.removeEventListener('fullscreenchange', onFsChange)
+  }, [])
+
+  const handleToggleFullscreen = () => {
+    if (!canFullscreen) return
+    if (document.fullscreenElement) {
+      void document.exitFullscreen()
+    } else {
+      void document.documentElement.requestFullscreen()
+    }
+  }
 
   return (
     <div className="title-overlay">
@@ -91,6 +109,14 @@ export const TitleScreen = ({
             >
               ⚙ Options &amp; Balance
             </button>
+            {canFullscreen && (
+              <button
+                className="btn title-menu-btn"
+                onClick={handleToggleFullscreen}
+              >
+                {isFullscreen ? '⛶ Exit Fullscreen' : '⛶ Go Fullscreen'}
+              </button>
+            )}
           </div>
         </div>
       )}
