@@ -209,6 +209,16 @@ export const MapOverlays = ({
         const groupProv = state.provinces[group.squads[0].provinceId]
         const groupSupplyLimit = groupProv ? getProvinceSupplyLimit(groupProv) : 5
         const totalUnits = group.squads.reduce((sum, s) => sum + s.members.length, 0)
+        const isExpanded =
+          isSelected &&
+          group.squads.length > 1 &&
+          group.factionId === state.playerFactionId
+        const sortedSubSquads = isExpanded
+          ? [...group.squads].sort((a, b) => {
+              if (a.isGroup !== b.isGroup) return a.isGroup ? -1 : 1
+              return b.members.length - a.members.length
+            })
+          : group.squads
         const stackTotalInProv =
           group.factionId === 'neutral'
             ? 0
@@ -220,7 +230,7 @@ export const MapOverlays = ({
         return (
           <div
             key={group.key}
-            className="overlay-anchor"
+            className={`overlay-anchor ${isExpanded ? 'squad-expanded-anchor' : ''}`}
             ref={(el) => {
               overlayRegistry?.setTarget(
                 `group:${group.key}`,
@@ -228,74 +238,128 @@ export const MapOverlays = ({
               )
             }}
           >
-            <div
-              className={`squad-badge ${isSelected ? 'selected' : ''}`}
-              style={{ borderColor: isSelected ? '#facc15' : `${faction.color}cc` }}
-              onClick={(e) => {
-                e.stopPropagation()
-                onSelectSquadGroup(squadIds, e.shiftKey)
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                <FactionFlag factionId={group.factionId} width={22} height={15} />
-                <GameIcon id={squadIconId(group.squads[0])} size={24} rounded={3} />
-                <span
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 800,
-                    color: '#f8fafc',
-                    fontVariantNumeric: 'tabular-nums',
-                    minWidth: 13,
-                    textAlign: 'center',
-                  }}
-                >
-                  {totalUnits}
-                </span>
-                {group.status === 'moving' && group.avgProgress !== null && (
-                  <span style={{ fontSize: 9.5, fontWeight: 700, color: '#38bdf8' }}>
-                    {group.avgProgress}%
-                  </span>
-                )}
-                {group.status === 'fighting' && (
-                  <span style={{ fontSize: 10, color: '#f87171' }}>⚔</span>
-                )}
-                {group.status === 'retreating' && (
-                  <span style={{ fontSize: 10, color: '#94a3b8' }}>↩</span>
-                )}
-                {group.avgEntrenchPct >= 100 && (
-                  <span style={{ fontSize: 10, color: '#38bdf8' }} title="Fortified (Defending bonus active)">
-                    🛡
-                  </span>
-                )}
-                {hasUnsupplied && (
-                  <span style={{ fontSize: 10, color: '#facc15' }} title="Out of Supply (-25% combat)">
-                    ⚠
-                  </span>
-                )}
-                {attritionRate > 0 && (
+            {isExpanded ? (
+              <div className="squad-sub-stack">
+                {sortedSubSquads.map((sq) => {
+                  const subSelected = selectedSquadIds.includes(sq.id)
+                  const orgPct = Math.round((sq.org / Math.max(1, sq.maxOrg)) * 100)
+                  const hpPct = Math.round((sq.hp / Math.max(1, sq.maxHp)) * 100)
+                  const movePct = sq.movement ? Math.round(sq.movement.progress * 100) : null
+                  return (
+                    <div
+                      key={sq.id}
+                      className={`squad-sub-badge ${subSelected ? 'selected' : ''}`}
+                      style={{ borderColor: subSelected ? '#facc15' : `${faction.color}aa` }}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onSelectSquadGroup([sq.id], e.shiftKey)
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <GameIcon id={squadIconId(sq)} size={18} rounded={3} />
+                        <span className="squad-sub-name">
+                          {sq.isGroup ? '♛ ' : ''}
+                          {sq.name}
+                        </span>
+                        <span className="squad-sub-count">{sq.members.length}</span>
+                        {sq.status === 'moving' && (
+                          <span style={{ fontSize: 9, fontWeight: 700, color: '#38bdf8' }}>
+                            →{movePct !== null ? `${movePct}%` : ''}
+                          </span>
+                        )}
+                        {sq.status === 'sieging' && (
+                          <span style={{ fontSize: 9, color: '#facc15' }}>🏰</span>
+                        )}
+                        {sq.status === 'fighting' && (
+                          <span style={{ fontSize: 9, color: '#f87171' }}>⚔</span>
+                        )}
+                        {sq.status === 'retreating' && (
+                          <span style={{ fontSize: 9, color: '#94a3b8' }}>↩</span>
+                        )}
+                        {sq.status === 'fortifying' && (
+                          <span style={{ fontSize: 9, color: '#38bdf8' }}>🛡</span>
+                        )}
+                      </div>
+                      <div className="bar-track" style={{ height: 3 }}>
+                        <div className="bar-fill" style={{ width: `${orgPct}%`, background: '#22c55e' }} />
+                      </div>
+                      <div className="bar-track" style={{ height: 3 }}>
+                        <div className="bar-fill" style={{ width: `${hpPct}%`, background: '#f59e0b' }} />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div
+                className={`squad-badge ${isSelected ? 'selected' : ''}`}
+                style={{ borderColor: isSelected ? '#facc15' : `${faction.color}cc` }}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onSelectSquadGroup(squadIds, e.shiftKey)
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <FactionFlag factionId={group.factionId} width={22} height={15} />
+                  <GameIcon id={squadIconId(group.squads[0])} size={24} rounded={3} />
                   <span
-                    style={{ fontSize: 10, color: '#f87171' }}
-                    title={`Overcrowded (${stackTotalInProv}/${groupSupplyLimit}): -${Math.round(attritionRate * 100)}% HP/day`}
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 800,
+                      color: '#f8fafc',
+                      fontVariantNumeric: 'tabular-nums',
+                      minWidth: 13,
+                      textAlign: 'center',
+                    }}
                   >
-                    ☠
+                    {totalUnits}
                   </span>
+                  {group.status === 'moving' && group.avgProgress !== null && (
+                    <span style={{ fontSize: 9.5, fontWeight: 700, color: '#38bdf8' }}>
+                      → {group.avgProgress}%
+                    </span>
+                  )}
+                  {group.status === 'fighting' && (
+                    <span style={{ fontSize: 10, color: '#f87171' }}>⚔</span>
+                  )}
+                  {group.status === 'retreating' && (
+                    <span style={{ fontSize: 10, color: '#94a3b8' }}>↩</span>
+                  )}
+                  {group.avgEntrenchPct >= 100 && (
+                    <span style={{ fontSize: 10, color: '#38bdf8' }} title="Fortified (Defending bonus active)">
+                      🛡
+                    </span>
+                  )}
+                  {hasUnsupplied && (
+                    <span style={{ fontSize: 10, color: '#facc15' }} title="Out of Supply (-25% combat)">
+                      ⚠
+                    </span>
+                  )}
+                  {attritionRate > 0 && (
+                    <span
+                      style={{ fontSize: 10, color: '#f87171' }}
+                      title={`Overcrowded (${stackTotalInProv}/${groupSupplyLimit}): -${Math.round(attritionRate * 100)}% HP/day`}
+                    >
+                      ☠
+                    </span>
+                  )}
+                </div>
+                <div className="bar-track" style={{ height: 4 }}>
+                  <div className="bar-fill" style={{ width: `${group.avgOrgPct}%`, background: '#22c55e' }} />
+                </div>
+                <div className="bar-track" style={{ height: 4 }}>
+                  <div className="bar-fill" style={{ width: `${group.avgHpPct}%`, background: '#f59e0b' }} />
+                </div>
+                {group.isFortifying && group.avgEntrenchPct < 100 && (
+                  <div className="bar-track" style={{ height: 3 }}>
+                    <div
+                      className="bar-fill"
+                      style={{ width: `${Math.max(4, group.avgEntrenchPct)}%`, background: '#38bdf8' }}
+                    />
+                  </div>
                 )}
               </div>
-              <div className="bar-track" style={{ height: 4 }}>
-                <div className="bar-fill" style={{ width: `${group.avgOrgPct}%`, background: '#22c55e' }} />
-              </div>
-              <div className="bar-track" style={{ height: 4 }}>
-                <div className="bar-fill" style={{ width: `${group.avgHpPct}%`, background: '#f59e0b' }} />
-              </div>
-              {group.isFortifying && group.avgEntrenchPct < 100 && (
-                <div className="bar-track" style={{ height: 3 }}>
-                  <div
-                    className="bar-fill"
-                    style={{ width: `${Math.max(4, group.avgEntrenchPct)}%`, background: '#38bdf8' }}
-                  />
-                </div>
-              )}
-            </div>
+            )}
           </div>
         )
       })}

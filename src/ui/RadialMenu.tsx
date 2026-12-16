@@ -283,7 +283,15 @@ export const RadialMenu = ({
     return null
   }
 
-  const radius = actions.length >= 6 ? 84 : 68
+  const hasExpandedSubStack =
+    selectedSquads.length > 0 &&
+    Object.values(state.squads).filter(
+      (s) =>
+        s.factionId === state.playerFactionId &&
+        s.provinceId === selectedSquads[0].provinceId &&
+        !s.movement === !selectedSquads[0].movement,
+    ).length > 1
+  const radius = hasExpandedSubStack ? 96 : actions.length >= 6 ? 84 : 68
   const startAngle = -Math.PI / 2
 
   return (

@@ -430,6 +430,63 @@ body,
   box-shadow: 0 0 12px rgba(250, 204, 21, 0.65);
 }
 
+.squad-expanded-anchor {
+  z-index: 27;
+}
+
+.squad-sub-stack {
+  position: relative;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  pointer-events: auto;
+  animation: radialPop 0.14s ease-out;
+}
+
+.squad-sub-badge {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 96px;
+  max-width: 142px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: rgba(15, 14, 12, 0.95);
+  border: 1.5px solid #8a6d3b;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.8);
+  transition: transform 0.1s ease, border-color 0.12s ease, filter 0.12s ease;
+}
+
+.squad-sub-badge:hover {
+  filter: brightness(1.16);
+  transform: scale(1.03);
+}
+
+.squad-sub-badge.selected {
+  border-color: #facc15;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.6);
+  background: rgba(36, 29, 16, 0.97);
+}
+
+.squad-sub-name {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+
+.squad-sub-count {
+  font-size: 10px;
+  font-weight: 800;
+  color: #fef08a;
+  font-variant-numeric: tabular-nums;
+}
+
 .battle-bubble {
   position: relative;
   transform: translate(-50%, -50%);
@@ -711,6 +768,10 @@ body,
 
   .squad-badge:hover {
     transform: translate(-50%, -104%) scale(0.8);
+  }
+
+  .squad-sub-stack {
+    transform: translate(-50%, -50%) scale(0.88);
   }
 
   .prov-label {
