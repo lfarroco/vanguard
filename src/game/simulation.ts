@@ -102,6 +102,7 @@ const pushEvent = (
   previousOwnerId?: FactionId,
   promotedName?: string,
   promotedStars?: 1 | 2 | 3,
+  promotedSquadId?: string,
 ): GameEvent[] => {
   const next: GameEvent = {
     id: `evt-${tick}-${seqId}`,
@@ -114,6 +115,7 @@ const pushEvent = (
     loot,
     promotedName,
     promotedStars,
+    promotedSquadId,
   }
   return [next, ...events].slice(0, 30)
 }
@@ -428,6 +430,7 @@ export const advanceTick = (state: GameState): GameState => {
         undefined,
         p.name,
         p.stars,
+        res.squad.id,
       )
     }
     return res.squad

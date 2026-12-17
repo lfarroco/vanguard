@@ -349,6 +349,7 @@ export const App = () => {
         const promo: PromotionPopupItem = {
           id: evt.id,
           provinceId: evt.provinceId,
+          squadId: evt.promotedSquadId,
           name: evt.promotedName,
           stars: evt.promotedStars,
         }

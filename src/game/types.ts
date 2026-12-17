@@ -214,6 +214,7 @@ export type GameEvent = {
   loot?: CampReward
   promotedName?: string
   promotedStars?: 1 | 2 | 3
+  promotedSquadId?: string
 }
 
 export type GameSettings = {

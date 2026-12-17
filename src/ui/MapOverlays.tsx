@@ -23,6 +23,7 @@ export type LootPopupItem = {
 export type PromotionPopupItem = {
   id: string
   provinceId: string
+  squadId?: string
   name: string
   stars: 1 | 2 | 3
 }
@@ -599,10 +600,22 @@ export const MapOverlays = ({
           className="overlay-anchor"
           style={{ zIndex: 24 }}
           ref={(el) => {
-            overlayRegistry?.setTarget(
-              `promo:${popup.id}`,
-              el ? { kind: 'province', id: popup.provinceId, el } : null,
-            )
+            if (!overlayRegistry) return
+            if (!el) {
+              overlayRegistry.setTarget(`promo:${popup.id}`, null)
+            } else if (popup.squadId && state.squads[popup.squadId]) {
+              overlayRegistry.setTarget(`promo:${popup.id}`, {
+                kind: 'squadGroup',
+                squadIds: [popup.squadId],
+                el,
+              })
+            } else {
+              overlayRegistry.setTarget(`promo:${popup.id}`, {
+                kind: 'province',
+                id: popup.provinceId,
+                el,
+              })
+            }
           }}
         >
           <div className="promo-burst-ring" />
