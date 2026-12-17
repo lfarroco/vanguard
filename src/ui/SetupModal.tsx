@@ -8,6 +8,7 @@ type SetupModalProps = {
   completedMaps: MapId[]
   onStartCampaign: (seed: number, difficulty: Difficulty, mapId: MapId) => void
   onOpenOptions: () => void
+  onOpenHelp: () => void
   onReturnToTitle: () => void
   onClose: () => void
 }
@@ -19,6 +20,7 @@ export const SetupModal = ({
   completedMaps,
   onStartCampaign,
   onOpenOptions,
+  onOpenHelp,
   onReturnToTitle,
   onClose,
 }: SetupModalProps) => (
@@ -51,16 +53,23 @@ export const SetupModal = ({
           <button
             className="btn"
             style={{ flex: 1, padding: '7px' }}
+            onClick={onOpenHelp}
+          >
+            📖 How to Play
+          </button>
+          <button
+            className="btn"
+            style={{ flex: 1, padding: '7px' }}
             onClick={onOpenOptions}
           >
-            ⚙ Balance Options
+            ⚙ Options
           </button>
           <button
             className="btn"
             style={{ flex: 1, padding: '7px' }}
             onClick={onReturnToTitle}
           >
-            ♛ Title Screen
+            ♛ Title
           </button>
         </div>
       </div>

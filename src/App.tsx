@@ -45,6 +45,7 @@ import { AlertBanners } from './ui/AlertBanners'
 import { BattlePanel } from './ui/BattlePanel'
 import { EntityTooltip, type InspectedEntity } from './ui/EntityTooltip'
 import { GroupsBar } from './ui/GroupsBar'
+import { HowToPlayModal } from './ui/HowToPlayModal'
 import { MapOverlays, type LootPopupItem, type PromotionPopupItem } from './ui/MapOverlays'
 import { OptionsModal } from './ui/OptionsModal'
 import { RadialMenu } from './ui/RadialMenu'
@@ -66,6 +67,7 @@ export const App = () => {
   const [savedCampaign, setSavedCampaign] = useState<GameState | null>(() => loadSavedCampaign())
   const [completedMaps, setCompletedMaps] = useState<MapId[]>(() => loadCompletedMaps())
   const [optionsOpen, setOptionsOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const [gameState, setGameState] = useState<GameState>(() => createDemoGameState(2048))
   const [selectedProvinceId, setSelectedProvinceId] = useState<string | null>(null)
   const [selectedSquadIds, setSelectedSquadIds] = useState<string[]>([])
@@ -418,6 +420,7 @@ export const App = () => {
       } else if (e.key === 'Escape') {
         setSetupOpen(false)
         setOptionsOpen(false)
+        setHelpOpen(false)
         setRosterProvinceId(null)
         setPinnedInspect(null)
         setSelectedBattleId(null)
@@ -770,6 +773,10 @@ export const App = () => {
             setSetupOpen(false)
             setOptionsOpen(true)
           }}
+          onOpenHelp={() => {
+            setSetupOpen(false)
+            setHelpOpen(true)
+          }}
           onReturnToTitle={handleReturnToTitle}
           onClose={() => setSetupOpen(false)}
         />
@@ -782,6 +789,8 @@ export const App = () => {
           onClose={() => setOptionsOpen(false)}
         />
       )}
+
+      {helpOpen && <HowToPlayModal onClose={() => setHelpOpen(false)} />}
 
       {gameState.winnerFactionId && !victoryDismissed && (
         <div className="modal-backdrop">

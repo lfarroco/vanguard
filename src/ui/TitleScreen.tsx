@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { MAP_DEFINITIONS } from '../game/mapGen'
 import type { Difficulty, GameSettings, GameState, MapId } from '../game/types'
+import { HowToPlayModal } from './HowToPlayModal'
 import { MatchConfigForm } from './MatchConfigForm'
 import { OptionsModal } from './OptionsModal'
 
@@ -21,7 +22,7 @@ export const TitleScreen = ({
   onStartNewGame,
   onChangeSettings,
 }: TitleScreenProps) => {
-  const [view, setView] = useState<'main' | 'new' | 'options'>('main')
+  const [view, setView] = useState<'main' | 'new' | 'options' | 'help'>('main')
   const [isFullscreen, setIsFullscreen] = useState(false)
   const canFullscreen =
     typeof document !== 'undefined' && Boolean(document.fullscreenEnabled)
@@ -54,6 +55,10 @@ export const TitleScreen = ({
             onClose={() => setView('main')}
             inline
           />
+        </div>
+      ) : view === 'help' ? (
+        <div style={{ position: 'relative', zIndex: 2 }}>
+          <HowToPlayModal onClose={() => setView('main')} inline />
         </div>
       ) : view === 'new' ? (
         <div
@@ -107,6 +112,12 @@ export const TitleScreen = ({
               onClick={() => setView('options')}
             >
               ⚙ Options &amp; Balance
+            </button>
+            <button
+              className="btn title-menu-btn"
+              onClick={() => setView('help')}
+            >
+              📖 How to Play
             </button>
             {canFullscreen && (
               <button
