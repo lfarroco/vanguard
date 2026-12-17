@@ -937,32 +937,64 @@ export const advanceTick = (state: GameState): GameState => {
     const baseStep = speed / (BASE_MOVE_TICKS * Math.max(0.5, edgeCost))
 
     if (sq.status === 'retreating') {
+      const hasHostileIn = (provId: string): boolean =>
+        Object.values(squads).some(
+          (other) =>
+            other.id !== sqId &&
+            other.provinceId === provId &&
+            other.factionId !== sq.factionId &&
+            other.status !== 'retreating',
+        )
+
+      const resolveRetreatArrival = (arrivalProvId: string) => {
+        const arrivalProv = provinces[arrivalProvId]
+        const blocked =
+          (arrivalProv && arrivalProv.ownerId !== sq.factionId) || hasHostileIn(arrivalProvId)
+        if (!blocked) {
+          squads[sqId] = {
+            ...sq,
+            provinceId: arrivalProvId,
+            status: 'idle',
+            movement: null,
+          }
+          return
+        }
+        const safeRetreat = findRetreatProvince(arrivalProvId, sq.factionId, provinces, squads)
+        if (safeRetreat) {
+          squads[sqId] = {
+            ...sq,
+            provinceId: arrivalProvId,
+            status: 'retreating',
+            movement: {
+              fromProvinceId: arrivalProvId,
+              toProvinceId: safeRetreat,
+              queuedPath: [],
+              progress: 0,
+              isRetreat: true,
+              isReversing: false,
+            },
+          }
+        } else {
+          delete squads[sqId]
+          stats.squadsShattered[sq.factionId] += 1
+          events = pushEvent(
+            events,
+            nextTick,
+            nextEntityId++,
+            `${sq.name} was encircled and shattered at ${arrivalProv?.name ?? arrivalProvId}!`,
+            'shatter',
+            arrivalProvId,
+            undefined,
+            sq.factionId,
+            arrivalProv?.ownerId,
+          )
+        }
+      }
+
       if (sq.movement.isReversing) {
         const nextProgress = sq.movement.progress - baseStep * RETREAT_SPEED_MULT
         if (nextProgress <= 0) {
-          const originProv = provinces[sq.provinceId]
-          if (originProv && originProv.ownerId !== sq.factionId) {
-            const safeRetreat = findRetreatProvince(sq.provinceId, sq.factionId, provinces, squads)
-            if (safeRetreat) {
-              squads[sqId] = {
-                ...sq,
-                status: 'retreating',
-                movement: {
-                  fromProvinceId: sq.provinceId,
-                  toProvinceId: safeRetreat,
-                  queuedPath: [],
-                  progress: 0,
-                  isRetreat: true,
-                  isReversing: false,
-                },
-              }
-            } else {
-              delete squads[sqId]
-              stats.squadsShattered[sq.factionId] += 1
-            }
-          } else {
-            squads[sqId] = { ...sq, status: 'idle', movement: null }
-          }
+          resolveRetreatArrival(sq.provinceId)
         } else {
           squads[sqId] = {
             ...sq,
@@ -972,12 +1004,7 @@ export const advanceTick = (state: GameState): GameState => {
       } else {
         const nextProgress = sq.movement.progress + baseStep * RETREAT_SPEED_MULT
         if (nextProgress >= 1) {
-          squads[sqId] = {
-            ...sq,
-            provinceId: sq.movement.toProvinceId,
-            status: 'idle',
-            movement: null,
-          }
+          resolveRetreatArrival(sq.movement.toProvinceId)
         } else {
           squads[sqId] = {
             ...sq,

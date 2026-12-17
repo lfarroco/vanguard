@@ -569,4 +569,56 @@ describe('simulation combat, siege, and movement edge cases', () => {
     expect(sawBattle).toBe(true)
     expect(resumedWithProgress).toBe(true)
   })
+
+  it('diverts or shatters a retreating defender if its retreat destination was conquered and occupied by the enemy', () => {
+    let state = createInitialGameState(1042, 'standard', 0)
+    const { west: provFrom, center: provA } = pickThreeConnectedProvinces(state)
+    const valBase = Object.values(state.squads).find((s) => s.factionId === 'valoria' && s.isGroup)!
+    const ironBase = Object.values(state.squads).find((s) => s.factionId === 'ironhold' && !s.isGroup)!
+
+    const retreatingEnemy: Squad = {
+      ...ironBase,
+      id: 'ret-enemy',
+      provinceId: provFrom.id,
+      hp: 80,
+      maxHp: 140,
+      org: 0,
+      maxOrg: 58,
+      status: 'retreating',
+      movement: {
+        fromProvinceId: provFrom.id,
+        toProvinceId: provA.id,
+        queuedPath: [],
+        progress: 0.96,
+        isRetreat: true,
+        isReversing: false,
+      },
+      battleId: null,
+    }
+
+    const valGarrison: Squad = {
+      ...valBase,
+      id: 'val-gar',
+      provinceId: provA.id,
+      status: 'idle',
+      movement: null,
+      battleId: null,
+    }
+
+    const updatedProvs = { ...state.provinces }
+    for (const p of Object.values(updatedProvs)) {
+      updatedProvs[p.id] = { ...p, ownerId: 'valoria', campReward: null }
+    }
+
+    state = {
+      ...state,
+      provinces: updatedProvs,
+      squads: { 'ret-enemy': retreatingEnemy, 'val-gar': valGarrison },
+    }
+
+    state = advanceTick(state)
+    assertStateInvariants(state)
+    expect(state.squads['ret-enemy']).toBeUndefined()
+    expect(state.stats.squadsShattered.ironhold).toBe(1)
+  })
 })
