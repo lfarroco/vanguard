@@ -521,6 +521,8 @@ export const advanceTick = (state: GameState): GameState => {
         `${def.name} deployed in ${deployProv.name}.`,
         'recruit',
         deployProv.id,
+        undefined,
+        order.factionId,
       )
     }
   }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { playSfx } from '../audio/sfx'
 import {
   canRecruitInProvince,
 } from '../game/simulation'
@@ -250,7 +251,10 @@ export const RadialMenu = ({
           label: 'Recruit',
           icon: 'recruit',
           gold: true,
-          onClick: () => setSubMenu('recruit'),
+          onClick: () => {
+            playSfx('page')
+            setSubMenu('recruit')
+          },
         })
       }
 
@@ -333,6 +337,7 @@ export const RadialMenu = ({
                 className="radial-center-back"
                 onClick={(e) => {
                   e.stopPropagation()
+                  playSfx('click')
                   setSubMenu('main')
                 }}
               >

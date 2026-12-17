@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { playSfx } from '../audio/sfx'
 import { MAP_DEFINITIONS } from '../game/mapGen'
 import type { Difficulty, GameSettings, GameState, MapId } from '../game/types'
 import { HowToPlayModal } from './HowToPlayModal'
@@ -36,6 +37,7 @@ export const TitleScreen = ({
 
   const handleToggleFullscreen = () => {
     if (!canFullscreen) return
+    playSfx('click')
     if (document.fullscreenElement) {
       void document.exitFullscreen()
     } else {
@@ -69,7 +71,14 @@ export const TitleScreen = ({
             <div className="font-display" style={{ fontSize: 16, fontWeight: 700, color: '#fef08a' }}>
               ⚔ New Match
             </div>
-            <button className="btn" style={{ padding: '4px 9px' }} onClick={() => setView('main')}>
+            <button
+              className="btn"
+              style={{ padding: '4px 9px' }}
+              onClick={() => {
+                playSfx('click')
+                setView('main')
+              }}
+            >
               ← Back
             </button>
           </div>
@@ -103,19 +112,28 @@ export const TitleScreen = ({
             )}
             <button
               className={`btn ${savedCampaign ? '' : 'btn-gold'} title-menu-btn`}
-              onClick={() => setView('new')}
+              onClick={() => {
+                playSfx('page')
+                setView('new')
+              }}
             >
               ⚔ New Match
             </button>
             <button
               className="btn title-menu-btn"
-              onClick={() => setView('options')}
+              onClick={() => {
+                playSfx('page')
+                setView('options')
+              }}
             >
               ⚙ Options &amp; Balance
             </button>
             <button
               className="btn title-menu-btn"
-              onClick={() => setView('help')}
+              onClick={() => {
+                playSfx('page')
+                setView('help')
+              }}
             >
               📖 How to Play
             </button>

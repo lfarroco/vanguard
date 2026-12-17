@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { setMusicEnabled, setMusicTrack, unlockMusicAudio } from './audio/music'
-import { isSfxMuted, playSfx, setSfxMuted } from './audio/sfx'
+import { isSfxMuted, playRecruitSfx, playSfx, setSfxMuted } from './audio/sfx'
 import { computeAlerts, type GameAlert } from './game/alerts'
 import { createInitialGameState } from './game/mapGen'
 import {
@@ -93,6 +93,7 @@ export const App = () => {
   const marchOrderArmedRef = useRef<boolean>(marchOrderArmed)
   const stateRef = useRef<GameState>(gameState)
   const lastEventIdRef = useRef<string>(gameState.events[0]?.id ?? '')
+  const lastWinnerRef = useRef<string | null>(gameState.winnerFactionId)
   const idleCycleIdxRef = useRef<number>(0)
   const cachedAlertsRef = useRef<GameAlert[]>([])
   const lastAlertKeyRef = useRef<string>('')
@@ -137,7 +138,7 @@ export const App = () => {
       setPinnedInspect(null)
       const clickedProvId = stateRef.current.squads[squadId]?.provinceId
       if (dispatchArmedMarch(clickedProvId)) return
-      playSfx('click')
+      playSfx('select_unit')
       setSelectedProvinceId(null)
       setSelectedSquadIds((prev) => {
         if (additive) {
@@ -155,7 +156,7 @@ export const App = () => {
       const clickedProvId =
         squadIds.length > 0 ? stateRef.current.squads[squadIds[0]]?.provinceId : undefined
       if (dispatchArmedMarch(clickedProvId)) return
-      playSfx('click')
+      playSfx('select_unit')
       setSelectedProvinceId(null)
       setSelectedSquadIds((prev) => {
         if (additive) {
@@ -208,7 +209,7 @@ export const App = () => {
 
   const handleToggleFortify = useCallback((squadIds: string[]) => {
     if (squadIds.length === 0) return
-    playSfx('build')
+    playSfx('fortify')
     setGameState((prev) => {
       let next = prev
       for (const sqId of squadIds) {
@@ -325,6 +326,8 @@ export const App = () => {
         }
       } else if ((evt.kind === 'retreat' || evt.kind === 'shatter') && involvesPlayer) {
         playSfx('retreat')
+      } else if (evt.kind === 'recruit' && evt.factionId === gameState.playerFactionId) {
+        playSfx('deploy')
       }
 
       if (evt.loot && evt.provinceId && evt.factionId === gameState.playerFactionId) {
@@ -363,6 +366,14 @@ export const App = () => {
 
   useEffect(() => {
     if (screen !== 'game') return
+    if (gameState.winnerFactionId && gameState.winnerFactionId !== lastWinnerRef.current) {
+      lastWinnerRef.current = gameState.winnerFactionId
+      playSfx(
+        gameState.winnerFactionId === gameState.playerFactionId ? 'victory' : 'defeat',
+      )
+    } else if (!gameState.winnerFactionId) {
+      lastWinnerRef.current = null
+    }
     if (gameState.winnerFactionId === gameState.playerFactionId) {
       setCompletedMaps(markMapCompleted(gameState.mapId))
     }
@@ -393,16 +404,22 @@ export const App = () => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       if (e.code === 'Space') {
         e.preventDefault()
+        playSfx('click')
         setGameState((prev) => ({ ...prev, paused: !prev.paused }))
       } else if (e.key === '1') {
+        playSfx('click')
         setGameState((prev) => ({ ...prev, speed: 1 }))
       } else if (e.key === '2') {
+        playSfx('click')
         setGameState((prev) => ({ ...prev, speed: 2 }))
       } else if (e.key === '3') {
+        playSfx('click')
         setGameState((prev) => ({ ...prev, speed: 3 }))
       } else if (e.key === '4') {
+        playSfx('click')
         setGameState((prev) => ({ ...prev, speed: 5 }))
       } else if (e.key.toLowerCase() === 'm') {
+        playSfx('page')
         setMapMode((prev) => (prev === 'political' ? 'terrain' : 'political'))
       } else if (e.key === 'Tab') {
         e.preventDefault()
@@ -413,7 +430,7 @@ export const App = () => {
         if (idle.length > 0) {
           const pick = idle[idleCycleIdxRef.current % idle.length]
           idleCycleIdxRef.current += 1
-          playSfx('click')
+          playSfx('select_unit')
           setSelectedProvinceId(null)
           setSelectedSquadIds([pick.id])
           controllerRef.current?.focusPosition(getSquadWorldPosition(pick, s.provinces))
@@ -434,7 +451,7 @@ export const App = () => {
   }, [screen])
 
   const handleFormGroup = (provinceId: string) => {
-    playSfx('build')
+    playSfx('group')
     const cur = stateRef.current
     const next = formGroupFromFreeUnits(cur, cur.playerFactionId, provinceId)
     if (next === cur) return
@@ -447,7 +464,7 @@ export const App = () => {
   }
 
   const handleJoinGroup = (soloSquadId: string, targetGroupId: string) => {
-    playSfx('build')
+    playSfx('group')
     setGameState((prev) => joinGroup(prev, soloSquadId, targetGroupId))
     if (!selectedProvinceId) {
       setSelectedSquadIds((prev) => {
@@ -462,7 +479,7 @@ export const App = () => {
   }
 
   const handleGatherIntoGroup = (groupId: string) => {
-    playSfx('build')
+    playSfx('group')
     setGameState((prev) => gatherFreeUnitsIntoGroup(prev, groupId))
     setPlayerActionSeq((n) => n + 1)
   }
@@ -474,13 +491,13 @@ export const App = () => {
   }
 
   const handleTransferMember = (fromGroupId: string, memberId: string, toGroupId: string) => {
-    playSfx('build')
+    playSfx('group')
     setGameState((prev) => transferMemberBetweenGroups(prev, fromGroupId, memberId, toGroupId))
     setPlayerActionSeq((n) => n + 1)
   }
 
   const handleQueueRecruitment = (unitType: UnitTypeId, provinceId: string) => {
-    playSfx('build')
+    playRecruitSfx(unitType)
     setGameState((prev) => queueRecruitment(prev, prev.playerFactionId, unitType, provinceId))
     setPlayerActionSeq((n) => n + 1)
   }
@@ -550,6 +567,7 @@ export const App = () => {
     playSfx('conquest')
     const fresh = createInitialGameState(seed, difficulty, undefined, settings, mapId)
     lastEventIdRef.current = fresh.events[0]?.id ?? ''
+    lastWinnerRef.current = null
     setGameState(fresh)
     saveCampaign(fresh)
     setSavedCampaign(fresh)
@@ -570,6 +588,7 @@ export const App = () => {
     playSfx('click')
     const resumed: GameState = { ...savedCampaign, paused: true, settings }
     lastEventIdRef.current = resumed.events[0]?.id ?? ''
+    lastWinnerRef.current = resumed.winnerFactionId
     setGameState(resumed)
     setSelectedProvinceId(null)
     setSelectedSquadIds([])
@@ -656,9 +675,13 @@ export const App = () => {
         selectedProvinceId={selectedProvinceId}
         selectedSquadIds={selectedSquadIds}
         marchOrderArmed={marchOrderArmed}
-        onToggleMarchMode={() => setMarchOrderArmed((prev) => !prev)}
+        onToggleMarchMode={() => {
+          playSfx('click')
+          setMarchOrderArmed((prev) => !prev)
+        }}
         onToggleFortify={handleToggleFortify}
         onCancelMove={(ids) => {
+          playSfx('halt')
           setGameState((prev) => ids.reduce((s, id) => cancelMoveOrder(s, id), prev))
           setPlayerActionSeq((n) => n + 1)
         }}
@@ -668,7 +691,10 @@ export const App = () => {
         onGatherIntoGroup={handleGatherIntoGroup}
         onBuildUpgrade={handleBuildUpgrade}
         onQueueRecruitment={handleQueueRecruitment}
-        onOpenRoster={(provId) => setRosterProvinceId(provId)}
+        onOpenRoster={(provId) => {
+          playSfx('page')
+          setRosterProvinceId(provId)
+        }}
       />
 
       <TopBar
@@ -676,13 +702,23 @@ export const App = () => {
         mapMode={mapMode}
         muted={muted}
         setupOpen={setupOpen}
-        onToggleMapMode={() =>
+        onToggleMapMode={() => {
+          playSfx('page')
           setMapMode((prev) => (prev === 'political' ? 'terrain' : 'political'))
-        }
+        }}
         onToggleMute={handleToggleMute}
-        onTogglePause={() => setGameState((prev) => ({ ...prev, paused: !prev.paused }))}
-        onSetSpeed={(speed) => setGameState((prev) => ({ ...prev, speed }))}
-        onOpenSetup={() => setSetupOpen((prev) => !prev)}
+        onTogglePause={() => {
+          playSfx('click')
+          setGameState((prev) => ({ ...prev, paused: !prev.paused }))
+        }}
+        onSetSpeed={(speed) => {
+          playSfx('click')
+          setGameState((prev) => ({ ...prev, speed }))
+        }}
+        onOpenSetup={() => {
+          playSfx('page')
+          setSetupOpen((prev) => !prev)
+        }}
       />
 
       <AlertBanners alerts={alerts} onClickAlert={handleClickAlert} />
@@ -771,10 +807,12 @@ export const App = () => {
           completedMaps={completedMaps}
           onStartCampaign={handleStartCampaign}
           onOpenOptions={() => {
+            playSfx('page')
             setSetupOpen(false)
             setOptionsOpen(true)
           }}
           onOpenHelp={() => {
+            playSfx('page')
             setSetupOpen(false)
             setHelpOpen(true)
           }}
