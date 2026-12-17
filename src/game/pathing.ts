@@ -164,7 +164,8 @@ export const getSquadWorldPosition = (
   if (!sq.movement) return from.center
   const to = provinces[sq.movement.toProvinceId]
   if (!to) return from.center
-  const t = Math.max(0, Math.min(1, sq.movement.progress))
+  const rawT = Math.max(0, Math.min(1, sq.movement.progress))
+  const t = sq.movement.isRetreat ? rawT : 0.22 + rawT * 0.78
   return {
     x: from.center.x + (to.center.x - from.center.x) * t,
     z: from.center.z + (to.center.z - from.center.z) * t,
