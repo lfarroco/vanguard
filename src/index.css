@@ -908,7 +908,7 @@ body,
 }
 
 .title-heading {
-  margin: 0;
+  margin: 0 0 12px;
   font-size: clamp(28px, 6vw, 44px);
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -916,16 +916,6 @@ body,
   text-shadow:
     0 3px 0 #3f2b0d,
     0 6px 22px rgba(0, 0, 0, 0.95);
-}
-
-.title-subtitle {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #d6cbb8;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
-  margin-bottom: 14px;
 }
 
 .title-menu-box {

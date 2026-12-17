@@ -83,7 +83,6 @@ export const TitleScreen = ({
         <div className="title-hero">
           <div className="title-emblem">♛</div>
           <h1 className="font-display title-heading">CROWN &amp; VANGUARD</h1>
-          <div className="title-subtitle">Medieval Fantasy Grand Strategy</div>
 
           <div className="panel title-menu-box">
             {savedCampaign && (
