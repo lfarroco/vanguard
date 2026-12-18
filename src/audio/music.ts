@@ -1,37 +1,18 @@
 import { getSharedAudioContext, isSfxMuted } from './sfx'
+import {
+  buildExtraGameTracks,
+  makeTrackArray,
+  placeArpPattern,
+  placeChords,
+  placeDrums,
+  placeNotes,
+  type ChordSpec,
+  type DrumHit,
+  type NoteSpec,
+  type TrackScore,
+} from './gameTracks'
 
 export type MusicTrack = 'title' | 'game' | 'none'
-
-type NoteSpec = {
-  midi: number
-  steps: number
-  vel: number
-}
-
-type ChordSpec = {
-  notes: number[]
-  steps: number
-  vel: number
-}
-
-type DrumHit = {
-  kind: 'war' | 'soft' | 'timpani'
-  vel: number
-  midi?: number
-}
-
-type TrackScore = {
-  stepMs: number
-  length: number
-  leadStyle: 'horn' | 'lute'
-  padCutoff: number
-  lead: Array<NoteSpec | null>
-  counter: Array<NoteSpec | null>
-  arp: Array<NoteSpec | null>
-  bass: Array<NoteSpec | null>
-  chords: Array<ChordSpec | null>
-  drums: Array<DrumHit | null>
-}
 
 type MasterBus = {
   ctx: AudioContext
@@ -42,61 +23,6 @@ type MasterBus = {
 }
 
 const midiToFreq = (midi: number): number => 440 * Math.pow(2, (midi - 69) / 12)
-
-const n = (midi: number, steps = 2, vel = 0.85): NoteSpec => ({ midi, steps, vel })
-
-const makeTrackArray = <T,>(length: number): Array<T | null> => Array<T | null>(length).fill(null)
-
-const placeNotes = (
-  target: Array<NoteSpec | null>,
-  entries: Array<[number, number, number, number?]>,
-) => {
-  for (const [step, midi, steps, vel] of entries) {
-    if (step >= 0 && step < target.length) {
-      target[step] = n(midi, steps, vel ?? 0.85)
-    }
-  }
-}
-
-const placeChords = (
-  target: Array<ChordSpec | null>,
-  entries: Array<[number, number[], number, number?]>,
-) => {
-  for (const [step, notes, steps, vel] of entries) {
-    if (step >= 0 && step < target.length) {
-      target[step] = { notes, steps, vel: vel ?? 0.55 }
-    }
-  }
-}
-
-const placeArpPattern = (
-  target: Array<NoteSpec | null>,
-  startStep: number,
-  chordNotes: number[],
-  pattern: Array<number | null>,
-  vel = 0.65,
-  durSteps = 1.6,
-) => {
-  for (let i = 0; i < pattern.length; i++) {
-    const idx = pattern[i]
-    const pos = startStep + i
-    if (idx !== null && pos >= 0 && pos < target.length) {
-      const midi = chordNotes[idx % chordNotes.length]
-      target[pos] = n(midi, durSteps, vel)
-    }
-  }
-}
-
-const placeDrums = (
-  target: Array<DrumHit | null>,
-  entries: Array<[number, DrumHit['kind'], number, number?]>,
-) => {
-  for (const [step, kind, vel, midi] of entries) {
-    if (step >= 0 && step < target.length) {
-      target[step] = { kind, vel, midi }
-    }
-  }
-}
 
 const buildTitleTrack = (): TrackScore => {
   const length = 128
@@ -379,10 +305,9 @@ const buildGameTrack = (): TrackScore => {
   }
 }
 
-const SCORES: Record<'title' | 'game', TrackScore> = {
-  title: buildTitleTrack(),
-  game: buildGameTrack(),
-}
+const TITLE_SCORE: TrackScore = buildTitleTrack()
+const GAME_PLAYLIST_SCORES: TrackScore[] = [buildGameTrack(), ...buildExtraGameTracks()]
+const TRACK_BREATH_SEC = 1.75
 
 let masterBus: MasterBus | null = null
 let currentTrack: MusicTrack = 'none'
@@ -390,6 +315,45 @@ let stepIndex = 0
 let nextNoteTime = 0
 let timerId: number | null = null
 let musicEnabled = true
+let gameQueue: number[] = []
+let gameQueuePos = 0
+let lastGameTrackIdx = -1
+
+const buildShuffledQueue = (count: number, avoidFirst: number): number[] => {
+  const queue = Array.from({ length: count }, (_, idx) => idx)
+  for (let i = queue.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const tmp = queue[i]
+    queue[i] = queue[j]
+    queue[j] = tmp
+  }
+  if (count > 1 && avoidFirst >= 0 && queue[0] === avoidFirst) {
+    const swapIdx = 1 + Math.floor(Math.random() * (count - 1))
+    const tmp = queue[0]
+    queue[0] = queue[swapIdx]
+    queue[swapIdx] = tmp
+  }
+  return queue
+}
+
+const getActiveScore = (): TrackScore => {
+  if (currentTrack === 'title') return TITLE_SCORE
+  if (gameQueue.length === 0) {
+    gameQueue = buildShuffledQueue(GAME_PLAYLIST_SCORES.length, lastGameTrackIdx)
+    gameQueuePos = 0
+    lastGameTrackIdx = gameQueue[0]
+  }
+  return GAME_PLAYLIST_SCORES[gameQueue[gameQueuePos]]
+}
+
+const advanceGameTrack = () => {
+  gameQueuePos += 1
+  if (gameQueuePos >= gameQueue.length) {
+    gameQueue = buildShuffledQueue(GAME_PLAYLIST_SCORES.length, lastGameTrackIdx)
+    gameQueuePos = 0
+  }
+  lastGameTrackIdx = gameQueue[gameQueuePos]
+}
 
 const createNoiseBuffer = (ctx: AudioContext): AudioBuffer => {
   const sampleCount = Math.floor(ctx.sampleRate * 0.5)
@@ -834,8 +798,6 @@ const schedulerTick = () => {
   if (!ctx || ctx.state !== 'running') return
 
   const bus = getMasterBus(ctx)
-  const score = SCORES[currentTrack]
-  const stepSec = score.stepMs / 1000
   const lookAhead = 0.14
 
   if (nextNoteTime < ctx.currentTime - 0.1) {
@@ -843,9 +805,18 @@ const schedulerTick = () => {
   }
 
   while (nextNoteTime < ctx.currentTime + lookAhead) {
+    const score = getActiveScore()
+    const stepSec = score.stepMs / 1000
     scheduleStep(bus, score, stepIndex, nextNoteTime)
-    stepIndex = (stepIndex + 1) % score.length
+    stepIndex += 1
     nextNoteTime += stepSec
+    if (stepIndex >= score.length) {
+      stepIndex = 0
+      if (currentTrack === 'game') {
+        advanceGameTrack()
+        nextNoteTime += TRACK_BREATH_SEC
+      }
+    }
   }
 }
 
@@ -864,6 +835,11 @@ export const setMusicTrack = (track: MusicTrack) => {
   nextNoteTime = 0
   stopTimer()
   if (track === 'none') return
+  if (track === 'game') {
+    gameQueue = buildShuffledQueue(GAME_PLAYLIST_SCORES.length, lastGameTrackIdx)
+    gameQueuePos = 0
+    lastGameTrackIdx = gameQueue[0]
+  }
   const ctx = getSharedAudioContext()
   if (ctx) {
     nextNoteTime = ctx.currentTime + 0.06

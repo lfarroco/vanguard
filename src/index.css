@@ -749,10 +749,18 @@ body,
   pointer-events: none;
 }
 
-.radial-btn {
+.radial-btn-wrap {
   position: absolute;
   left: 0;
   top: 0;
+  pointer-events: auto;
+}
+
+.radial-btn-wrap:hover {
+  z-index: 4;
+}
+
+.radial-btn {
   width: 56px;
   height: 56px;
   border-radius: 999px;
@@ -771,6 +779,52 @@ body,
   cursor: pointer;
   pointer-events: auto;
   transition: filter 0.12s, border-color 0.12s, box-shadow 0.12s;
+}
+
+.radial-tooltip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: 240px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, rgba(36, 31, 25, 0.96) 0%, rgba(18, 15, 12, 0.98) 100%);
+  border: 1.5px solid #b59249;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 196, 0.2),
+    0 8px 20px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+  z-index: 8;
+  text-align: left;
+}
+
+.radial-tooltip-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.radial-tooltip-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fef08a;
+  white-space: nowrap;
+}
+
+.radial-tooltip-meta {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fbbf24;
+  white-space: nowrap;
+}
+
+.radial-tooltip-desc {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #e5dccb;
 }
 
 .radial-btn:hover:not(:disabled) {

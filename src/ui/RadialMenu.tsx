@@ -24,6 +24,9 @@ type RadialAction = {
   danger?: boolean
   gold?: boolean
   disabled?: boolean
+  tooltipTitle?: string
+  tooltipMeta?: string
+  tooltipDesc?: string
   onClick: () => void
 }
 
@@ -62,12 +65,14 @@ export const RadialMenu = ({
   onQueueRecruitment,
   onOpenRoster,
 }: RadialMenuProps) => {
-  const [subMenu, setSubMenu] = useState<'main' | 'recruit'>('main')
+  const [subMenu, setSubMenu] = useState<'main' | 'recruit' | 'build'>('main')
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null)
 
   const squadSelectionKey = selectedSquadIds.join(',')
 
   useEffect(() => {
     setSubMenu('main')
+    setHoveredKey(null)
   }, [selectedProvinceId, squadSelectionKey])
 
   const player = state.factions[state.playerFactionId]
@@ -235,13 +240,54 @@ export const RadialMenu = ({
           player.gold >= def.goldCost &&
           player.mana >= def.manaCost &&
           player.manpower >= def.manpowerCost
+        const atkText =
+          def.arcaneAttack > 0
+            ? `${def.meleeAttack}⚔ / ${def.arcaneAttack}✦`
+            : `${def.meleeAttack}⚔`
+        const costParts = [`${def.goldCost}g`]
+        if (def.manaCost > 0) costParts.push(`${def.manaCost}✦`)
+        costParts.push(`${def.manpowerCost}mp`)
+        const traits = [
+          `HP ${def.maxHp}`,
+          `Atk ${atkText}`,
+          `Def ${def.defense}`,
+          `Spd ${def.speed.toFixed(2)}`,
+        ]
+        if (def.siegePower > 0) traits.push(`Siege +${def.siegePower}`)
+        if (def.canFly) traits.push('Flying')
         actions.push({
           key: `rec-${uId}`,
           label: def.name.split(' ')[0],
           sublabel: `${def.goldCost}g${def.manaCost > 0 ? `·${def.manaCost}✦` : ''}`,
           icon: uId,
           disabled: !canAfford,
+          tooltipTitle: def.name,
+          tooltipMeta: `${costParts.join(' · ')} · ${Math.max(1, Math.round(def.trainTicks / 6))}d`,
+          tooltipDesc: traits.join(' · '),
           onClick: () => onQueueRecruitment(uId, selectedProv.id),
+        })
+      }
+    } else if (subMenu === 'build') {
+      for (const uId of ['fort', 'market', 'spire'] as ProvinceUpgradeId[]) {
+        const def = UPGRADE_DEFINITIONS[uId]
+        const built =
+          (uId === 'fort' && selectedProv.hasFort) ||
+          (uId === 'market' && selectedProv.hasMarket) ||
+          (uId === 'spire' && selectedProv.hasSpire)
+        const canAfford = !built && player.gold >= def.goldCost && player.mana >= def.manaCost
+        const costText =
+          def.manaCost > 0 ? `${def.goldCost}g · ${def.manaCost}✦` : `${def.goldCost}g`
+        actions.push({
+          key: `upg-${uId}`,
+          label: uId === 'fort' ? 'Fort' : uId === 'market' ? 'Guildhall' : 'Spire',
+          sublabel: built ? 'Built' : `${def.goldCost}g`,
+          icon: uId,
+          active: built,
+          disabled: !canAfford,
+          tooltipTitle: def.name,
+          tooltipMeta: built ? 'Already Built' : canAfford ? costText : `${costText} (Need resources)`,
+          tooltipDesc: def.summary,
+          onClick: () => onBuildUpgrade(selectedProv.id, uId),
         })
       }
     } else {
@@ -251,30 +297,35 @@ export const RadialMenu = ({
           label: 'Recruit',
           icon: 'recruit',
           gold: true,
+          tooltipTitle: 'Recruit Units',
+          tooltipDesc: 'Train new troops in this stronghold.',
           onClick: () => {
             playSfx('page')
+            setHoveredKey(null)
             setSubMenu('recruit')
           },
         })
       }
 
-      for (const uId of ['fort', 'market', 'spire'] as ProvinceUpgradeId[]) {
-        const def = UPGRADE_DEFINITIONS[uId]
-        const built =
-          (uId === 'fort' && selectedProv.hasFort) ||
-          (uId === 'market' && selectedProv.hasMarket) ||
-          (uId === 'spire' && selectedProv.hasSpire)
-        const canAfford = !built && player.gold >= def.goldCost && player.mana >= def.manaCost
-        actions.push({
-          key: `upg-${uId}`,
-          label: uId === 'fort' ? 'Fort' : uId === 'market' ? 'Guildhall' : 'Spire',
-          sublabel: built ? 'Built' : `${def.goldCost}g`,
-          icon: uId,
-          active: built,
-          disabled: !canAfford,
-          onClick: () => onBuildUpgrade(selectedProv.id, uId),
-        })
-      }
+      const builtCount =
+        (selectedProv.hasFort ? 1 : 0) +
+        (selectedProv.hasMarket ? 1 : 0) +
+        (selectedProv.hasSpire ? 1 : 0)
+      actions.push({
+        key: 'open-build',
+        label: 'Build',
+        sublabel: `${builtCount}/3`,
+        icon: 'market',
+        gold: builtCount < 3,
+        tooltipTitle: 'Build Improvements',
+        tooltipMeta: `${builtCount}/3 Built`,
+        tooltipDesc: 'Construct a Watchtower Fort, Guildhall, or Arcane Spire.',
+        onClick: () => {
+          playSfx('page')
+          setHoveredKey(null)
+          setSubMenu('build')
+        },
+      })
     }
   }
 
@@ -292,6 +343,7 @@ export const RadialMenu = ({
     ).length > 1
   const radius = hasExpandedSubStack ? 96 : actions.length >= 6 ? 84 : 68
   const startAngle = -Math.PI / 2
+  const hoveredAction = hoveredKey ? actions.find((a) => a.key === hoveredKey) ?? null : null
 
   return (
     <div
@@ -332,12 +384,33 @@ export const RadialMenu = ({
               className="radial-halo"
               style={{ width: radius * 2, height: radius * 2 }}
             />
-            {subMenu === 'recruit' && (
+            {hoveredAction && (hoveredAction.tooltipTitle || hoveredAction.tooltipDesc) && (
+              <div
+                className="radial-tooltip"
+                style={{
+                  transform: `translate(-50%, calc(-100% - ${radius + 38}px))`,
+                }}
+              >
+                <div className="radial-tooltip-header">
+                  <span className="radial-tooltip-title">
+                    {hoveredAction.tooltipTitle ?? hoveredAction.label}
+                  </span>
+                  {hoveredAction.tooltipMeta && (
+                    <span className="radial-tooltip-meta">{hoveredAction.tooltipMeta}</span>
+                  )}
+                </div>
+                {hoveredAction.tooltipDesc && (
+                  <div className="radial-tooltip-desc">{hoveredAction.tooltipDesc}</div>
+                )}
+              </div>
+            )}
+            {(subMenu === 'recruit' || subMenu === 'build') && (
               <button
                 className="radial-center-back"
                 onClick={(e) => {
                   e.stopPropagation()
                   playSfx('click')
+                  setHoveredKey(null)
                   setSubMenu('main')
                 }}
               >
@@ -349,22 +422,30 @@ export const RadialMenu = ({
               const x = Math.round(Math.cos(angle) * radius)
               const y = Math.round(Math.sin(angle) * radius)
               return (
-                <button
+                <div
                   key={act.key}
-                  className={`radial-btn ${act.active ? 'active' : ''} ${act.gold ? 'gold' : ''} ${act.danger ? 'danger' : ''}`}
+                  className="radial-btn-wrap"
                   style={{
                     transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`,
                   }}
-                  disabled={act.disabled}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    act.onClick()
-                  }}
+                  onMouseEnter={() => setHoveredKey(act.key)}
+                  onMouseLeave={() =>
+                    setHoveredKey((prev) => (prev === act.key ? null : prev))
+                  }
                 >
-                  <GameIcon id={act.icon} size={22} rounded={99} />
-                  <span className="radial-label">{act.label}</span>
-                  {act.sublabel && <span className="radial-sublabel">{act.sublabel}</span>}
-                </button>
+                  <button
+                    className={`radial-btn ${act.active ? 'active' : ''} ${act.gold ? 'gold' : ''} ${act.danger ? 'danger' : ''}`}
+                    disabled={act.disabled}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      act.onClick()
+                    }}
+                  >
+                    <GameIcon id={act.icon} size={22} rounded={99} />
+                    <span className="radial-label">{act.label}</span>
+                    {act.sublabel && <span className="radial-sublabel">{act.sublabel}</span>}
+                  </button>
+                </div>
               )
             })}
           </>
