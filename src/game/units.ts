@@ -217,11 +217,11 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     role: 'flank',
     icon: '🐉',
     color: '#ef4444',
-    maxHp: 1450,
+    maxHp: 1650,
     maxOrg: 220,
-    meleeAttack: 108,
-    arcaneAttack: 96,
-    defense: 88,
+    meleeAttack: 112,
+    arcaneAttack: 100,
+    defense: 92,
     breakthrough: 96,
     speed: 1.5,
     siegePower: 10,
@@ -262,11 +262,11 @@ export const NEUTRAL_CAMP_ROSTERS: Record<CampTier, { name: string; units: UnitT
   bandits: { name: 'Bandit Gang', units: ['bandits', 'bandits', 'bandits'] },
   ogres: { name: 'Ogre Warband', units: ['ogres', 'ogres', 'ogres'] },
   golems: { name: 'Runic Golems', units: ['golems', 'golems', 'golems'] },
-  dragon: { name: 'Elder Dragon', units: ['golems', 'dragon'] },
+  dragon: { name: 'Elder Dragon', units: ['dragon'] },
 }
 
-export const MARKET_GOLD_BONUS = 5
-export const MARKET_MANPOWER_BONUS = 3
+export const MARKET_GOLD_BONUS = 4
+export const MARKET_MANPOWER_BONUS = 2
 export const SPIRE_MANA_BONUS = 6
 
 export const UPGRADE_DEFINITIONS: Record<
@@ -294,7 +294,7 @@ export const UPGRADE_DEFINITIONS: Record<
     id: 'market',
     name: 'Guildhall',
     icon: '⚒',
-    goldCost: 120,
+    goldCost: 140,
     manaCost: 0,
     buildTicks: 26,
     summary: `+${MARKET_GOLD_BONUS} Gold and +${MARKET_MANPOWER_BONUS} Manpower per income cycle.`,

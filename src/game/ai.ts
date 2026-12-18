@@ -4,6 +4,7 @@ import {
   isSquadFlying,
   MARKET_GOLD_BONUS,
   MAX_GROUP_SIZE,
+  SPIRE_MANA_BONUS,
   TERRAIN_MODIFIERS,
   UNIT_TYPE_LIST,
   UNIT_TYPES,
@@ -160,6 +161,10 @@ export const planAiActions = (state: GameState): AiAction[] => {
       (sum, p) => sum + p.goldIncome + (p.hasMarket ? MARKET_GOLD_BONUS : 0),
       0,
     )
+    const manaIncome = ownedProvs.reduce(
+      (sum, p) => sum + p.manaIncome + (p.hasSpire ? SPIRE_MANA_BONUS : 0),
+      0,
+    )
     const activeBuilds = (state.constructionQueue ?? []).filter((c) => c.factionId === factionId)
     const isBuilding = (provId: string, upg: 'fort' | 'market' | 'spire') =>
       activeBuilds.some((c) => c.provinceId === provId && c.upgradeId === upg)
@@ -167,6 +172,11 @@ export const planAiActions = (state: GameState): AiAction[] => {
       (sum, s) => sum + computeSquadUpkeep(s.members).gold,
       0,
     )
+    const currentManaUpkeep = factionSquads.reduce(
+      (sum, s) => sum + computeSquadUpkeep(s.members).mana,
+      0,
+    )
+    const netManaIncome = manaIncome - currentManaUpkeep
     const totalUnits =
       factionSquads.reduce((sum, s) => sum + s.members.length, 0) + activeOrders.length
     const maxUnits = state.difficulty === 'brutal' ? 32 : state.difficulty === 'standard' ? 24 : 16
@@ -221,25 +231,52 @@ export const planAiActions = (state: GameState): AiAction[] => {
       availMp -= def.manpowerCost
     }
 
-    if (!savingForRecruit && availGold >= 135) {
+    if (!savingForRecruit && !savingForCapitalMarket && availGold >= 115) {
+      const marketCount =
+        ownedProvs.filter((p) => p.hasMarket).length +
+        activeBuilds.filter((c) => c.upgradeId === 'market').length
+      const fortCount =
+        ownedProvs.filter((p) => p.hasFort).length +
+        activeBuilds.filter((c) => c.upgradeId === 'fort').length
+      const maxAiMarkets = Math.max(4, Math.ceil(ownedProvs.length * 0.45))
+      const maxAiForts = Math.max(3, Math.ceil(ownedProvs.length * 0.35))
+
       const citadelWithoutMarket = recruitHubs.find(
         (p) => !p.hasMarket && !isBuilding(p.id, 'market'),
       )
       const provWithoutMarket =
-        citadelWithoutMarket ??
-        ownedProvs.find((p) => !p.hasMarket && !isBuilding(p.id, 'market'))
-      const citadelWithoutSpire = recruitHubs.find(
-        (p) => !p.hasSpire && !isBuilding(p.id, 'spire'),
-      )
-      const borderWithoutFort = ownedProvs.find(
-        (p) =>
-          !p.hasFort &&
-          !isBuilding(p.id, 'fort') &&
-          (p.isCapital ||
-            p.isControlPoint ||
-            p.neighbors.some((nId) => state.provinces[nId]?.ownerId !== factionId)),
-      )
-      if (provWithoutMarket && availGold >= UPGRADE_DEFINITIONS.market.goldCost + 25) {
+        marketCount < maxAiMarkets
+          ? (citadelWithoutMarket ??
+            ownedProvs.find((p) => !p.hasMarket && !isBuilding(p.id, 'market')))
+          : undefined
+      const provWithoutSpire =
+        recruitHubs.find((p) => !p.hasSpire && !isBuilding(p.id, 'spire')) ??
+        ownedProvs.find((p) => !p.hasSpire && !isBuilding(p.id, 'spire'))
+      const borderWithoutFort =
+        fortCount < maxAiForts
+          ? ownedProvs.find(
+              (p) =>
+                !p.hasFort &&
+                !isBuilding(p.id, 'fort') &&
+                (p.isCapital ||
+                  p.isControlPoint ||
+                  p.neighbors.some((nId) => state.provinces[nId]?.ownerId !== factionId)),
+            )
+          : undefined
+
+      if (
+        netManaIncome < 2 &&
+        provWithoutSpire &&
+        availGold >= UPGRADE_DEFINITIONS.spire.goldCost &&
+        availMana >= UPGRADE_DEFINITIONS.spire.manaCost
+      ) {
+        actions.push({
+          type: 'upgrade',
+          factionId,
+          provinceId: provWithoutSpire.id,
+          upgradeId: 'spire',
+        })
+      } else if (provWithoutMarket && availGold >= UPGRADE_DEFINITIONS.market.goldCost + 20) {
         actions.push({
           type: 'upgrade',
           factionId,
@@ -247,14 +284,14 @@ export const planAiActions = (state: GameState): AiAction[] => {
           upgradeId: 'market',
         })
       } else if (
-        citadelWithoutSpire &&
+        provWithoutSpire &&
         availGold >= UPGRADE_DEFINITIONS.spire.goldCost + 35 &&
         availMana >= UPGRADE_DEFINITIONS.spire.manaCost
       ) {
         actions.push({
           type: 'upgrade',
           factionId,
-          provinceId: citadelWithoutSpire.id,
+          provinceId: provWithoutSpire.id,
           upgradeId: 'spire',
         })
       } else if (borderWithoutFort && availGold >= UPGRADE_DEFINITIONS.fort.goldCost + 45) {

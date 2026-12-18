@@ -31,6 +31,7 @@ export type PromotionPopupItem = {
 type MapOverlaysProps = {
   state: GameState
   overlayRegistry: OverlayRegistry | null
+  selectedProvinceId: string | null
   selectedSquadIds: string[]
   marchOrderArmed: boolean
   hoveredProvinceId: string | null
@@ -152,6 +153,7 @@ const buildNameplateGroups = (
 export const MapOverlays = ({
   state,
   overlayRegistry,
+  selectedProvinceId,
   selectedSquadIds,
   marchOrderArmed,
   hoveredProvinceId,
@@ -502,12 +504,13 @@ export const MapOverlays = ({
       {Object.values(state.provinces)
         .filter(
           (prov) =>
-            state.recruitmentQueue.some(
+            !(selectedProvinceId === prov.id && selectedSquadIds.length === 0) &&
+            (state.recruitmentQueue.some(
               (r) => r.provinceId === prov.id && r.factionId === state.playerFactionId,
             ) ||
-            (state.constructionQueue ?? []).some(
-              (c) => c.provinceId === prov.id && c.factionId === state.playerFactionId,
-            ),
+              (state.constructionQueue ?? []).some(
+                (c) => c.provinceId === prov.id && c.factionId === state.playerFactionId,
+              )),
         )
         .map((prov) => {
           const orders = state.recruitmentQueue.filter(

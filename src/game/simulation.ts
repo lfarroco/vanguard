@@ -485,13 +485,29 @@ export const advanceTick = (state: GameState): GameState => {
       }
       goldUpkeep = Math.round(goldUpkeep * upkeepMult)
       manaUpkeep = Math.round(manaUpkeep * upkeepMult)
-      const nextGold = Math.max(0, f.gold + Math.round(inc.gold * mult * resMult) - goldUpkeep)
-      const nextMana = Math.max(0, f.mana + Math.round(inc.mana * mult * resMult) - manaUpkeep)
+      const earnedGold = Math.round(inc.gold * mult * resMult)
+      const earnedMana = Math.round(inc.mana * mult * resMult)
+      const goldDeficit = f.gold + earnedGold < goldUpkeep
+      const manaDeficit = f.mana + earnedMana < manaUpkeep
+      const nextGold = Math.max(0, f.gold + earnedGold - goldUpkeep)
+      const nextMana = Math.max(0, f.mana + earnedMana - manaUpkeep)
       factions[fId] = {
         ...f,
         gold: nextGold,
         mana: nextMana,
         manpower: f.manpower + Math.round(inc.manpower * mult * resMult * mpMult),
+      }
+      if (goldDeficit || manaDeficit) {
+        const orgPenalty = (goldDeficit ? 6 : 0) + (manaDeficit ? 3 : 0)
+        for (const sqId of Object.keys(squads)) {
+          const sq = squads[sqId]
+          if (sq.factionId !== fId || sq.status === 'fighting') continue
+          const floorOrg = Math.max(8, sq.maxOrg * 0.2)
+          squads[sqId] = {
+            ...sq,
+            org: Math.max(floorOrg, Number((sq.org - orgPenalty).toFixed(2))),
+          }
+        }
       }
     }
   }
@@ -1321,6 +1337,10 @@ export const advanceTick = (state: GameState): GameState => {
     }
   }
 
+  const validConstructionQueue = nextConstructionQueue.filter(
+    (order) => provinces[order.provinceId]?.ownerId === order.factionId,
+  )
+
   let nextState: GameState = {
     ...state,
     tick: nextTick,
@@ -1330,7 +1350,7 @@ export const advanceTick = (state: GameState): GameState => {
     squads,
     battles,
     recruitmentQueue: nextQueue,
-    constructionQueue: nextConstructionQueue,
+    constructionQueue: validConstructionQueue,
     events,
     stats,
   }

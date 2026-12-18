@@ -667,6 +667,7 @@ export const App = () => {
       <MapOverlays
         state={gameState}
         overlayRegistry={overlayRegistry}
+        selectedProvinceId={selectedProvinceId}
         selectedSquadIds={selectedSquadIds}
         marchOrderArmed={marchOrderArmed}
         hoveredProvinceId={hoveredProvinceId}
