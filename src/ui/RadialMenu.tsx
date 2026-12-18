@@ -268,24 +268,37 @@ export const RadialMenu = ({
         })
       }
     } else if (subMenu === 'build') {
+      const provBuilds = (state.constructionQueue ?? []).filter(
+        (c) => c.provinceId === selectedProv.id,
+      )
       for (const uId of ['fort', 'market', 'spire'] as ProvinceUpgradeId[]) {
         const def = UPGRADE_DEFINITIONS[uId]
         const built =
           (uId === 'fort' && selectedProv.hasFort) ||
           (uId === 'market' && selectedProv.hasMarket) ||
           (uId === 'spire' && selectedProv.hasSpire)
-        const canAfford = !built && player.gold >= def.goldCost && player.mana >= def.manaCost
+        const activeBuild = provBuilds.find((c) => c.upgradeId === uId) ?? null
+        const canAfford =
+          !built && !activeBuild && player.gold >= def.goldCost && player.mana >= def.manaCost
         const costText =
-          def.manaCost > 0 ? `${def.goldCost}g · ${def.manaCost}✦` : `${def.goldCost}g`
+          def.manaCost > 0
+            ? `${def.goldCost}g · ${def.manaCost}✦ · ${def.buildTicks}t`
+            : `${def.goldCost}g · ${def.buildTicks}t`
         actions.push({
           key: `upg-${uId}`,
           label: uId === 'fort' ? 'Fort' : uId === 'market' ? 'Guildhall' : 'Spire',
-          sublabel: built ? 'Built' : `${def.goldCost}g`,
+          sublabel: built ? 'Built' : activeBuild ? `${activeBuild.ticksRemaining}t` : `${def.goldCost}g`,
           icon: uId,
-          active: built,
+          active: built || Boolean(activeBuild),
           disabled: !canAfford,
           tooltipTitle: def.name,
-          tooltipMeta: built ? 'Already Built' : canAfford ? costText : `${costText} (Need resources)`,
+          tooltipMeta: built
+            ? 'Already Built'
+            : activeBuild
+              ? `Building (${activeBuild.ticksRemaining}t left)`
+              : canAfford
+                ? costText
+                : `${costText} (Need resources)`,
           tooltipDesc: def.summary,
           onClick: () => onBuildUpgrade(selectedProv.id, uId),
         })

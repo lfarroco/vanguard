@@ -180,6 +180,15 @@ export type RecruitmentOrder = {
   totalTicks: number
 }
 
+export type ConstructionOrder = {
+  id: string
+  factionId: FactionId
+  upgradeId: ProvinceUpgradeId
+  provinceId: string
+  ticksRemaining: number
+  totalTicks: number
+}
+
 export type Faction = {
   id: FactionId
   name: string
@@ -207,7 +216,7 @@ export type GameEvent = {
   id: string
   tick: number
   text: string
-  kind: 'combat' | 'conquest' | 'recruit' | 'retreat' | 'shatter' | 'promote' | 'truce_end'
+  kind: 'combat' | 'conquest' | 'recruit' | 'build' | 'retreat' | 'shatter' | 'promote' | 'truce_end'
   factionId?: FactionId
   previousOwnerId?: FactionId
   provinceId?: string
@@ -244,6 +253,7 @@ export type GameState = {
   squads: Record<string, Squad>
   battles: Record<string, Battle>
   recruitmentQueue: RecruitmentOrder[]
+  constructionQueue: ConstructionOrder[]
   events: GameEvent[]
   stats: MatchStats
   nextEntityId: number

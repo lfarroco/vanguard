@@ -11,9 +11,13 @@ import {
   computeSquadStats,
   formatStars,
   isSquadFlying,
+  MARKET_GOLD_BONUS,
+  MARKET_MANPOWER_BONUS,
   MAX_GROUP_SIZE,
+  SPIRE_MANA_BONUS,
   TERRAIN_MODIFIERS,
   UNIT_TYPES,
+  UPGRADE_DEFINITIONS,
 } from '../game/units'
 import { FactionFlag } from './FactionFlag'
 import { GameIcon, squadIconId } from './GameIcon'
@@ -201,6 +205,7 @@ export const EntityTooltip = ({ state, entity, onDismiss }: EntityTooltipProps) 
   const playerCount = provSquads.filter((s) => s.factionId === state.playerFactionId).length
   const attrition = computeAttritionRate(playerCount, supplyLimit)
   const training = state.recruitmentQueue.filter((r) => r.provinceId === prov.id)
+  const building = (state.constructionQueue ?? []).filter((c) => c.provinceId === prov.id)
   const factionIds: FactionId[] = ['valoria', 'ironhold', 'neutral']
   const totalUnitsHere = provSquads.reduce((sum, s) => sum + s.members.length, 0)
 
@@ -245,9 +250,9 @@ export const EntityTooltip = ({ state, entity, onDismiss }: EntityTooltipProps) 
           </div>
 
           <div style={{ display: 'flex', gap: 8, fontSize: 10.5, fontWeight: 700 }}>
-            <span style={{ color: '#facc15' }}>+{prov.goldIncome + (prov.hasMarket ? 4 : 0)}g</span>
-            <span style={{ color: '#c084fc' }}>+{prov.manaIncome + (prov.hasSpire ? 6 : 0)}✦</span>
-            <span style={{ color: '#93c5fd' }}>+{prov.manpowerIncome + (prov.hasMarket ? 2 : 0)}mp</span>
+            <span style={{ color: '#facc15' }}>+{prov.goldIncome + (prov.hasMarket ? MARKET_GOLD_BONUS : 0)}g</span>
+            <span style={{ color: '#c084fc' }}>+{prov.manaIncome + (prov.hasSpire ? SPIRE_MANA_BONUS : 0)}✦</span>
+            <span style={{ color: '#93c5fd' }}>+{prov.manpowerIncome + (prov.hasMarket ? MARKET_MANPOWER_BONUS : 0)}mp</span>
           </div>
 
           {(prov.hasFort || prov.hasMarket || prov.hasSpire) && (
@@ -267,6 +272,16 @@ export const EntityTooltip = ({ state, entity, onDismiss }: EntityTooltipProps) 
           {prov.siegeProgress > 0 && (
             <div style={{ fontSize: 10, color: '#f87171', fontWeight: 700 }}>
               🔥 Under Siege: {Math.round(prov.siegeProgress)}%
+            </div>
+          )}
+
+          {building.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              {building.slice(0, 2).map((o) => (
+                <div key={o.id} style={{ fontSize: 10, color: '#fbbf24' }}>
+                  🔨 Building {UPGRADE_DEFINITIONS[o.upgradeId]?.name} ({o.ticksRemaining}t)
+                </div>
+              ))}
             </div>
           )}
 

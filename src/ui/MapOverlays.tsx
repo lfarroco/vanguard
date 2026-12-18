@@ -500,19 +500,38 @@ export const MapOverlays = ({
       )}
 
       {Object.values(state.provinces)
-        .filter((prov) =>
-          state.recruitmentQueue.some(
-            (r) => r.provinceId === prov.id && r.factionId === state.playerFactionId,
-          ),
+        .filter(
+          (prov) =>
+            state.recruitmentQueue.some(
+              (r) => r.provinceId === prov.id && r.factionId === state.playerFactionId,
+            ) ||
+            (state.constructionQueue ?? []).some(
+              (c) => c.provinceId === prov.id && c.factionId === state.playerFactionId,
+            ),
         )
         .map((prov) => {
           const orders = state.recruitmentQueue.filter(
             (r) => r.provinceId === prov.id && r.factionId === state.playerFactionId,
           )
-          const active = orders[0]
-          const pct = Math.round(
-            ((active.totalTicks - active.ticksRemaining) / Math.max(1, active.totalTicks)) * 100,
+          const builds = (state.constructionQueue ?? []).filter(
+            (c) => c.provinceId === prov.id && c.factionId === state.playerFactionId,
           )
+          const activeTrain = orders[0] ?? null
+          const activeBuild = builds[0] ?? null
+          const trainPct = activeTrain
+            ? Math.round(
+                ((activeTrain.totalTicks - activeTrain.ticksRemaining) /
+                  Math.max(1, activeTrain.totalTicks)) *
+                  100,
+              )
+            : 0
+          const buildPct = activeBuild
+            ? Math.round(
+                ((activeBuild.totalTicks - activeBuild.ticksRemaining) /
+                  Math.max(1, activeBuild.totalTicks)) *
+                  100,
+              )
+            : 0
           return (
             <div
               key={`train-${prov.id}`}
@@ -525,17 +544,35 @@ export const MapOverlays = ({
                 )
               }}
             >
-              <div className="train-pill">
-                <GameIcon id={active.unitType} size={20} rounded={2} />
-                <div style={{ width: 52, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: '#fef08a', fontWeight: 700 }}>
-                    <span>{orders.length > 1 ? `×${orders.length}` : 'Train'}</span>
-                    <span>{active.ticksRemaining}t</span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'center' }}>
+                {activeBuild && (
+                  <div className="train-pill" style={{ borderColor: '#34d399' }}>
+                    <GameIcon id={activeBuild.upgradeId} size={20} rounded={2} />
+                    <div style={{ width: 52, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: '#6ee7b7', fontWeight: 700 }}>
+                        <span>{builds.length > 1 ? `Bld×${builds.length}` : 'Build'}</span>
+                        <span>{activeBuild.ticksRemaining}t</span>
+                      </div>
+                      <div className="bar-track" style={{ height: 4 }}>
+                        <div className="bar-fill" style={{ width: `${buildPct}%`, background: '#34d399' }} />
+                      </div>
+                    </div>
                   </div>
-                  <div className="bar-track" style={{ height: 4 }}>
-                    <div className="bar-fill" style={{ width: `${pct}%`, background: '#facc15' }} />
+                )}
+                {activeTrain && (
+                  <div className="train-pill">
+                    <GameIcon id={activeTrain.unitType} size={20} rounded={2} />
+                    <div style={{ width: 52, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: '#fef08a', fontWeight: 700 }}>
+                        <span>{orders.length > 1 ? `×${orders.length}` : 'Train'}</span>
+                        <span>{activeTrain.ticksRemaining}t</span>
+                      </div>
+                      <div className="bar-track" style={{ height: 4 }}>
+                        <div className="bar-fill" style={{ width: `${trainPct}%`, background: '#facc15' }} />
+                      </div>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             </div>
           )

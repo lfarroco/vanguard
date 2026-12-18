@@ -2,6 +2,7 @@ import type { FactionId, GameState, ProvinceUpgradeId, Squad, UnitTypeId } from 
 import {
   computeSquadUpkeep,
   isSquadFlying,
+  MARKET_GOLD_BONUS,
   MAX_GROUP_SIZE,
   TERRAIN_MODIFIERS,
   UNIT_TYPE_LIST,
@@ -155,7 +156,13 @@ export const planAiActions = (state: GameState): AiAction[] => {
     const busyHubIds = new Set(activeOrders.map((r) => r.provinceId))
     const freeHubs = recruitHubs.filter((h) => !busyHubIds.has(h.id))
 
-    const goldIncome = ownedProvs.reduce((sum, p) => sum + p.goldIncome + (p.hasMarket ? 4 : 0), 0)
+    const goldIncome = ownedProvs.reduce(
+      (sum, p) => sum + p.goldIncome + (p.hasMarket ? MARKET_GOLD_BONUS : 0),
+      0,
+    )
+    const activeBuilds = (state.constructionQueue ?? []).filter((c) => c.factionId === factionId)
+    const isBuilding = (provId: string, upg: 'fort' | 'market' | 'spire') =>
+      activeBuilds.some((c) => c.provinceId === provId && c.upgradeId === upg)
     const currentUpkeep = factionSquads.reduce(
       (sum, s) => sum + computeSquadUpkeep(s.members).gold,
       0,
@@ -170,12 +177,9 @@ export const planAiActions = (state: GameState): AiAction[] => {
     let availMp = faction.manpower
     const queuedUnitTypes = activeOrders.map((o) => o.unitType)
 
-    if (
-      capital &&
-      !capital.hasMarket &&
-      availGold >= UPGRADE_DEFINITIONS.market.goldCost + 15 &&
-      totalUnits >= 5
-    ) {
+    const wantsCapitalMarket =
+      Boolean(capital) && !capital!.hasMarket && !isBuilding(capital!.id, 'market') && totalUnits >= 5
+    if (wantsCapitalMarket && capital && availGold >= UPGRADE_DEFINITIONS.market.goldCost) {
       actions.push({
         type: 'upgrade',
         factionId,
@@ -185,8 +189,12 @@ export const planAiActions = (state: GameState): AiAction[] => {
       availGold -= UPGRADE_DEFINITIONS.market.goldCost
     }
 
+    const savingForCapitalMarket =
+      wantsCapitalMarket && availGold < UPGRADE_DEFINITIONS.market.goldCost && availGold >= 60
+
     let savingForRecruit = false
     for (const hub of freeHubs) {
+      if (savingForCapitalMarket) break
       if (totalUnits + queuedUnitTypes.length - activeOrders.length >= maxUnits) break
       if (currentUpkeep >= upkeepCap) break
       const unitType = pickDiverseUnit(
@@ -214,12 +222,19 @@ export const planAiActions = (state: GameState): AiAction[] => {
     }
 
     if (!savingForRecruit && availGold >= 135) {
-      const citadelWithoutMarket = recruitHubs.find((p) => !p.hasMarket)
-      const provWithoutMarket = citadelWithoutMarket ?? ownedProvs.find((p) => !p.hasMarket)
-      const citadelWithoutSpire = recruitHubs.find((p) => !p.hasSpire)
+      const citadelWithoutMarket = recruitHubs.find(
+        (p) => !p.hasMarket && !isBuilding(p.id, 'market'),
+      )
+      const provWithoutMarket =
+        citadelWithoutMarket ??
+        ownedProvs.find((p) => !p.hasMarket && !isBuilding(p.id, 'market'))
+      const citadelWithoutSpire = recruitHubs.find(
+        (p) => !p.hasSpire && !isBuilding(p.id, 'spire'),
+      )
       const borderWithoutFort = ownedProvs.find(
         (p) =>
           !p.hasFort &&
+          !isBuilding(p.id, 'fort') &&
           (p.isCapital ||
             p.isControlPoint ||
             p.neighbors.some((nId) => state.provinces[nId]?.ownerId !== factionId)),

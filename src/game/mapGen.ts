@@ -204,13 +204,13 @@ const TERRAIN_ECONOMY: Record<
   TerrainType,
   { gold: number; mana: number; manpower: number }
 > = {
-  plains: { gold: 4, mana: 1, manpower: 2 },
-  forest: { gold: 3, mana: 2, manpower: 1 },
-  hills: { gold: 4, mana: 1, manpower: 2 },
-  mountains: { gold: 3, mana: 2, manpower: 1 },
+  plains: { gold: 2, mana: 0, manpower: 1 },
+  forest: { gold: 2, mana: 1, manpower: 1 },
+  hills: { gold: 2, mana: 0, manpower: 1 },
+  mountains: { gold: 2, mana: 1, manpower: 1 },
   peaks: { gold: 0, mana: 1, manpower: 0 },
-  marsh: { gold: 3, mana: 2, manpower: 1 },
-  citadel: { gold: 13, mana: 3, manpower: 4 },
+  marsh: { gold: 1, mana: 2, manpower: 1 },
+  citadel: { gold: 10, mana: 2, manpower: 3 },
 }
 
 export const createInitialFactions = (): Record<FactionId, Faction> => ({
@@ -221,9 +221,9 @@ export const createInitialFactions = (): Record<FactionId, Faction> => ({
     color: '#3b82f6',
     secondaryColor: '#facc15',
     emblem: '♛',
-    gold: 140,
-    mana: 45,
-    manpower: 180,
+    gold: 125,
+    mana: 35,
+    manpower: 140,
     hasDragonbane: false,
     isPlayer: true,
   },
@@ -234,9 +234,9 @@ export const createInitialFactions = (): Record<FactionId, Faction> => ({
     color: '#dc2626',
     secondaryColor: '#e2e8f0',
     emblem: '⚔',
-    gold: 140,
-    mana: 45,
-    manpower: 180,
+    gold: 125,
+    mana: 35,
+    manpower: 140,
     hasDragonbane: false,
     isPlayer: false,
   },
@@ -694,6 +694,7 @@ export const createInitialGameState = (
     squads,
     battles: {},
     recruitmentQueue: [],
+    constructionQueue: [],
     events: [
       {
         id: 'evt-0',

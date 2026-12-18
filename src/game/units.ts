@@ -217,12 +217,12 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitDefinition> = {
     role: 'flank',
     icon: '🐉',
     color: '#ef4444',
-    maxHp: 680,
-    maxOrg: 115,
-    meleeAttack: 54,
-    arcaneAttack: 48,
-    defense: 44,
-    breakthrough: 48,
+    maxHp: 1450,
+    maxOrg: 220,
+    meleeAttack: 108,
+    arcaneAttack: 96,
+    defense: 88,
+    breakthrough: 96,
     speed: 1.5,
     siegePower: 10,
     canFly: true,
@@ -265,6 +265,10 @@ export const NEUTRAL_CAMP_ROSTERS: Record<CampTier, { name: string; units: UnitT
   dragon: { name: 'Elder Dragon', units: ['golems', 'dragon'] },
 }
 
+export const MARKET_GOLD_BONUS = 5
+export const MARKET_MANPOWER_BONUS = 3
+export const SPIRE_MANA_BONUS = 6
+
 export const UPGRADE_DEFINITIONS: Record<
   ProvinceUpgradeId,
   {
@@ -273,6 +277,7 @@ export const UPGRADE_DEFINITIONS: Record<
     icon: string
     goldCost: number
     manaCost: number
+    buildTicks: number
     summary: string
   }
 > = {
@@ -282,6 +287,7 @@ export const UPGRADE_DEFINITIONS: Record<
     icon: '🏰',
     goldCost: 110,
     manaCost: 0,
+    buildTicks: 24,
     summary: '+20% Defense and -12% enemy attack in this province.',
   },
   market: {
@@ -290,7 +296,8 @@ export const UPGRADE_DEFINITIONS: Record<
     icon: '⚒',
     goldCost: 120,
     manaCost: 0,
-    summary: '+4 Gold and +2 Manpower per income cycle.',
+    buildTicks: 26,
+    summary: `+${MARKET_GOLD_BONUS} Gold and +${MARKET_MANPOWER_BONUS} Manpower per income cycle.`,
   },
   spire: {
     id: 'spire',
@@ -298,7 +305,8 @@ export const UPGRADE_DEFINITIONS: Record<
     icon: '🔮',
     goldCost: 90,
     manaCost: 25,
-    summary: '+6 Mana per cycle and +50% Morale recovery for stationed squads.',
+    buildTicks: 30,
+    summary: `+${SPIRE_MANA_BONUS} Mana per cycle and +50% Morale recovery for stationed squads.`,
   },
 }
 

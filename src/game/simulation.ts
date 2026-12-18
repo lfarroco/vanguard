@@ -17,6 +17,7 @@ import { createInitialGameState, createSquadFromMembers, MAP_DEFINITIONS } from 
 import type {
   Battle,
   CampReward,
+  ConstructionOrder,
   Faction,
   FactionId,
   GameEvent,
@@ -55,6 +56,9 @@ import {
   createUnitMember,
   formatStars,
   isSquadFlying,
+  MARKET_GOLD_BONUS,
+  MARKET_MANPOWER_BONUS,
+  SPIRE_MANA_BONUS,
   TERRAIN_MODIFIERS,
   UNIT_TYPES,
   UPGRADE_DEFINITIONS,
@@ -346,6 +350,15 @@ export const buildProvinceUpgrade = (
   if (upgradeId === 'market' && prov.hasMarket) return state
   if (upgradeId === 'spire' && prov.hasSpire) return state
 
+  const existingQueue = state.constructionQueue ?? []
+  if (
+    existingQueue.some(
+      (o) => o.provinceId === provinceId && o.upgradeId === upgradeId,
+    )
+  ) {
+    return state
+  }
+
   const def = UPGRADE_DEFINITIONS[upgradeId]
   if (faction.gold < def.goldCost || faction.mana < def.manaCost) return state
 
@@ -354,11 +367,13 @@ export const buildProvinceUpgrade = (
     gold: faction.gold - def.goldCost,
     mana: faction.mana - def.manaCost,
   }
-  const nextProv: Province = {
-    ...prov,
-    hasFort: upgradeId === 'fort' ? true : prov.hasFort,
-    hasMarket: upgradeId === 'market' ? true : prov.hasMarket,
-    hasSpire: upgradeId === 'spire' ? true : prov.hasSpire,
+  const order: ConstructionOrder = {
+    id: `bld-${state.nextEntityId}`,
+    factionId,
+    upgradeId,
+    provinceId,
+    ticksRemaining: def.buildTicks,
+    totalTicks: def.buildTicks,
   }
 
   const nextEvents =
@@ -366,18 +381,20 @@ export const buildProvinceUpgrade = (
       ? pushEvent(
           state.events,
           state.tick,
-          state.nextEntityId,
-          `Built ${def.name} in ${prov.name}.`,
-          'recruit',
+          state.nextEntityId + 1,
+          `Started constructing ${def.name} in ${prov.name} (${def.buildTicks}t).`,
+          'build',
           prov.id,
+          undefined,
+          factionId,
         )
       : state.events
 
   return {
     ...state,
-    nextEntityId: state.nextEntityId + 1,
+    nextEntityId: state.nextEntityId + 2,
     factions: { ...state.factions, [factionId]: nextFaction },
-    provinces: { ...state.provinces, [provinceId]: nextProv },
+    constructionQueue: [...existingQueue, order],
     events: nextEvents,
   }
 }
@@ -445,9 +462,9 @@ export const advanceTick = (state: GameState): GameState => {
     for (const prov of Object.values(provinces)) {
       if (prov.ownerId === 'neutral') continue
       const inc = incomeMap[prov.ownerId]
-      inc.gold += prov.goldIncome + (prov.hasMarket ? 4 : 0)
-      inc.mana += prov.manaIncome + (prov.hasSpire ? 6 : 0)
-      inc.manpower += prov.manpowerIncome + (prov.hasMarket ? 2 : 0)
+      inc.gold += prov.goldIncome + (prov.hasMarket ? MARKET_GOLD_BONUS : 0)
+      inc.mana += prov.manaIncome + (prov.hasSpire ? SPIRE_MANA_BONUS : 0)
+      inc.manpower += prov.manpowerIncome + (prov.hasMarket ? MARKET_MANPOWER_BONUS : 0)
     }
     const aiMult =
       state.difficulty === 'brutal' ? 1.2 : state.difficulty === 'skirmish' ? 0.8 : 1.0
@@ -521,6 +538,42 @@ export const advanceTick = (state: GameState): GameState => {
         `${def.name} deployed in ${deployProv.name}.`,
         'recruit',
         deployProv.id,
+        undefined,
+        order.factionId,
+      )
+    }
+  }
+
+  const nextConstructionQueue: ConstructionOrder[] = []
+  const tickedBuildProvs = new Set<string>()
+  for (const order of state.constructionQueue ?? []) {
+    const prov = provinces[order.provinceId]
+    if (!prov || prov.ownerId !== order.factionId) continue
+    if (tickedBuildProvs.has(order.provinceId)) {
+      nextConstructionQueue.push(order)
+      continue
+    }
+    tickedBuildProvs.add(order.provinceId)
+    const remaining = order.ticksRemaining - 1
+    if (remaining > 0) {
+      nextConstructionQueue.push({ ...order, ticksRemaining: remaining })
+      continue
+    }
+    const def = UPGRADE_DEFINITIONS[order.upgradeId]
+    provinces[prov.id] = {
+      ...prov,
+      hasFort: order.upgradeId === 'fort' ? true : prov.hasFort,
+      hasMarket: order.upgradeId === 'market' ? true : prov.hasMarket,
+      hasSpire: order.upgradeId === 'spire' ? true : prov.hasSpire,
+    }
+    if (order.factionId === state.playerFactionId && def) {
+      events = pushEvent(
+        events,
+        nextTick,
+        nextEntityId++,
+        `${def.name} completed in ${prov.name}!`,
+        'build',
+        prov.id,
         undefined,
         order.factionId,
       )
@@ -1277,6 +1330,7 @@ export const advanceTick = (state: GameState): GameState => {
     squads,
     battles,
     recruitmentQueue: nextQueue,
+    constructionQueue: nextConstructionQueue,
     events,
     stats,
   }

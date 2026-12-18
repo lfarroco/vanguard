@@ -190,11 +190,27 @@ export const computeAlerts = (state: GameState): GameAlert[] => {
     UPGRADE_DEFINITIONS.spire.goldCost,
   )
   if (faction.gold >= minUpgradeGold) {
+    const buildQueue = state.constructionQueue ?? []
+    const isQueued = (provId: string, upg: 'fort' | 'market' | 'spire') =>
+      buildQueue.some((c) => c.provinceId === provId && c.upgradeId === upg)
     const upgradable = ownedProvs.filter((p) => {
-      if (!p.hasMarket && faction.gold >= UPGRADE_DEFINITIONS.market.goldCost) return true
-      if (!p.hasFort && faction.gold >= UPGRADE_DEFINITIONS.fort.goldCost) return true
+      if (
+        !p.hasMarket &&
+        !isQueued(p.id, 'market') &&
+        faction.gold >= UPGRADE_DEFINITIONS.market.goldCost
+      ) {
+        return true
+      }
+      if (
+        !p.hasFort &&
+        !isQueued(p.id, 'fort') &&
+        faction.gold >= UPGRADE_DEFINITIONS.fort.goldCost
+      ) {
+        return true
+      }
       if (
         !p.hasSpire &&
+        !isQueued(p.id, 'spire') &&
         faction.gold >= UPGRADE_DEFINITIONS.spire.goldCost &&
         faction.mana >= UPGRADE_DEFINITIONS.spire.manaCost
       ) {

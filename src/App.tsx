@@ -328,6 +328,12 @@ export const App = () => {
         playSfx('retreat')
       } else if (evt.kind === 'recruit' && evt.factionId === gameState.playerFactionId) {
         playSfx('deploy')
+      } else if (
+        evt.kind === 'build' &&
+        evt.factionId === gameState.playerFactionId &&
+        evt.text.includes('completed')
+      ) {
+        playSfx('build')
       }
 
       if (evt.loot && evt.provinceId && evt.factionId === gameState.playerFactionId) {
@@ -586,7 +592,12 @@ export const App = () => {
   const handleContinueCampaign = () => {
     if (!savedCampaign) return
     playSfx('click')
-    const resumed: GameState = { ...savedCampaign, paused: true, settings }
+    const resumed: GameState = {
+      ...savedCampaign,
+      constructionQueue: savedCampaign.constructionQueue ?? [],
+      paused: true,
+      settings,
+    }
     lastEventIdRef.current = resumed.events[0]?.id ?? ''
     lastWinnerRef.current = resumed.winnerFactionId
     setGameState(resumed)

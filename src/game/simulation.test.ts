@@ -337,7 +337,15 @@ describe('halfway combat simulation', () => {
       (p) => p.ownerId === 'valoria' && !TERRAIN_MODIFIERS[p.terrain].isImpassable,
     )!
     state = buildProvinceUpgrade(state, 'valoria', valoriaProv.id, 'fort')
+    expect(state.provinces[valoriaProv.id].hasFort).toBe(false)
+    expect(state.constructionQueue.length).toBe(1)
+    const buildTicks = state.constructionQueue[0].totalTicks
+    expect(buildTicks).toBeGreaterThanOrEqual(20)
+    for (let t = 0; t < buildTicks; t++) {
+      state = advanceTick(state)
+    }
     expect(state.provinces[valoriaProv.id].hasFort).toBe(true)
+    expect(state.constructionQueue.filter((c) => c.factionId === 'valoria').length).toBe(0)
 
     const isolatedProv = Object.values(state.provinces).find(
       (p) =>
@@ -361,7 +369,7 @@ describe('halfway combat simulation', () => {
       state = advanceTick(state)
     }
 
-    expect(state.tick).toBe(120)
+    expect(state.tick).toBe(120 + buildTicks)
     expect(Number.isFinite(state.factions.valoria.gold)).toBe(true)
     expect(Number.isFinite(state.factions.ironhold.gold)).toBe(true)
     for (const sq of Object.values(state.squads)) {
@@ -401,7 +409,7 @@ describe('halfway combat simulation', () => {
 
     expect(state.provinces[banditProv.id].ownerId).toBe('valoria')
     expect(state.provinces[banditProv.id].campReward).toBeNull()
-    expect(state.factions.valoria.gold).toBeGreaterThan(goldBefore + 45)
+    expect(state.factions.valoria.gold).toBeGreaterThan(goldBefore + 20)
   })
 
   it('uses 15-day truce duration, enforces Citadel recruitment, and besieges fortified provinces', () => {
@@ -528,6 +536,13 @@ describe('halfway combat simulation', () => {
     expect(formedGroup.leaderId).toBe(veteranMember.id)
     expect(formedGroup.name).toContain('Sir Aldric')
 
+    state = {
+      ...state,
+      factions: {
+        ...state.factions,
+        valoria: { ...state.factions.valoria, gold: 400, manpower: 400 },
+      },
+    }
     const beforeQueueLen = state.recruitmentQueue.length
     state = queueRecruitment(state, 'valoria', 'footmen', valenhold.id)
     state = queueRecruitment(state, 'valoria', 'archers', valenhold.id)
@@ -657,7 +672,7 @@ describe('halfway combat simulation', () => {
     expect(combinedFc.ratio).toBeGreaterThan(soloFc.ratio)
 
     let truceSim = createInitialGameState(1042, 'standard', DEFAULT_TRUCE_TICKS)
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 120; i++) {
       truceSim = advanceTick(truceSim)
     }
     const ironProvs = Object.values(truceSim.provinces).filter((p) => p.ownerId === 'ironhold')
@@ -666,8 +681,11 @@ describe('halfway combat simulation', () => {
     const ironTotalUnits =
       ironSquads.reduce((sum, s) => sum + s.members.length, 0) +
       truceSim.recruitmentQueue.filter((r) => r.factionId === 'ironhold').length
+    const ironBuildingMarket = truceSim.constructionQueue.some(
+      (c) => c.provinceId === ironCapital.id && c.upgradeId === 'market',
+    )
     expect(ironProvs.length).toBeGreaterThanOrEqual(4)
-    expect(ironCapital.hasMarket).toBe(true)
+    expect(ironCapital.hasMarket || ironBuildingMarket).toBe(true)
     expect(ironTotalUnits).toBeGreaterThanOrEqual(6)
   })
 

@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
 import { computeFactionUpkeep } from '../game/simulation'
 import type { GameState, MapMode } from '../game/types'
-import { TERRAIN_MODIFIERS } from '../game/units'
+import {
+  MARKET_GOLD_BONUS,
+  MARKET_MANPOWER_BONUS,
+  SPIRE_MANA_BONUS,
+  TERRAIN_MODIFIERS,
+} from '../game/units'
 import { GameIcon } from './GameIcon'
 import { Tooltip } from './Tooltip'
 
@@ -45,12 +50,18 @@ export const TopBar = ({
   const inTruce = truceTicksLeft > 0
 
   const upkeep = computeFactionUpkeep(state.playerFactionId, state)
-  const grossGold = ownedProvs.reduce((s, p) => s + p.goldIncome + (p.hasMarket ? 4 : 0), 0)
-  const grossMana = ownedProvs.reduce((s, p) => s + p.manaIncome + (p.hasSpire ? 6 : 0), 0)
+  const grossGold = ownedProvs.reduce(
+    (s, p) => s + p.goldIncome + (p.hasMarket ? MARKET_GOLD_BONUS : 0),
+    0,
+  )
+  const grossMana = ownedProvs.reduce(
+    (s, p) => s + p.manaIncome + (p.hasSpire ? SPIRE_MANA_BONUS : 0),
+    0,
+  )
   const goldIncome = grossGold - upkeep.gold
   const manaIncome = grossMana - upkeep.mana
   const manpowerIncome = ownedProvs.reduce(
-    (s, p) => s + p.manpowerIncome + (p.hasMarket ? 2 : 0),
+    (s, p) => s + p.manpowerIncome + (p.hasMarket ? MARKET_MANPOWER_BONUS : 0),
     0,
   )
 
